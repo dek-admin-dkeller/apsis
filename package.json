@@ -1,8 +1,8 @@
 {
-  "name": "orbithash",
+  "name": "apsis",
   "private": true,
   "version": "1.0.0",
-  "description": "Real-time satellite conjunction screening with a 3D spatial hash grid (CSC 2710 hashing project)",
+  "description": "Every tracked object in Earth orbit and the solar system, live in the browser, with close-approach screening on a 3D spatial hash grid",
   "type": "module",
   "engines": {
     "node": ">=22.18"

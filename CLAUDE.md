@@ -1,17 +1,25 @@
-# Apsis (repository name: OrbitHash) — guide for an AI agent or a new developer
+# Apsis — guide for an AI agent or a new developer
 
 Read this first. `README.md` is the user-facing description (features, the hashing
 explanation, limits); this file is how the project is put together and how to work on it.
+`docs/` holds the plans: `docs/ROADMAP.md` (what is next, known problems, ideas saved for
+later) and `docs/PLANETARIUM.md` (the planetarium dome work). Long sections below named
+"… pass (Nov 2026)" are dated records of what was built then and the rules the owner set
+while it was built: the rules still hold.
 
 ## What this is
 
 A static, no-backend web app that shows every tracked object in Earth orbit (~19,500) on a
-3D globe and screens them for close approaches in real time. It began as a university
-algorithms project on **hashing**: the core algorithm is a 3D spatial hash grid
-(`src/hashing/SpatialHash.ts`). The app presents itself as **Apsis**; "OrbitHash" is the
-project/package name. Live site: GitHub Pages, deployed by `.github/workflows/deploy.yml`.
+3D globe, screens them for close approaches in real time, and zooms out into the solar
+system. The core algorithm is a 3D spatial hash grid (`src/hashing/SpatialHash.ts`). It began
+in autumn 2026 as a university algorithms project on hashing; that project is finished
+(presented and well received) and Apsis is now developed as a product of its own, with a
+planetarium dome as the first new direction (`docs/PLANETARIUM.md`). "OrbitHash" was the
+first name and survives in a few identifiers (`orbithash.settings.v2`, the launch
+configuration's name); the repository and the site are `apsis`. Live site: GitHub Pages,
+deployed by `.github/workflows/deploy.yml`.
 
-Hard constraints that came with the project (keep them):
+Ground rules (they came with the project and have served it well; keep them):
 
 - Vite + TypeScript (strict), **vanilla** — no React or other UI framework. Libraries:
   `three` (+ `examples/jsm`), `satellite.js` (SGP4), `qrcode-generator`, bundled fonts.
@@ -20,9 +28,9 @@ Hard constraints that came with the project (keep them):
 - **Be polite to CelesTrak**: download once, never poll. `scripts/fetch-data.mjs` refuses to
   re-download orbital data younger than 2 hours; the app itself only fetches CelesTrak when
   the user presses "Download current elements".
-- The code must be presentable in a class walkthrough: small modules, a header comment in
-  every file saying what it is for, comments that explain *why*. `SpatialHash.ts` is
-  standalone and heavily commented on purpose.
+- The code stays readable by someone new to it: small modules, a header comment in every
+  file saying what it is for, comments that explain *why*. `SpatialHash.ts` is standalone
+  and heavily commented on purpose: it is still the clearest explanation of the method.
 - `npm run bench` must always report identical results for hash vs brute force.
 
 ## Commands
@@ -112,7 +120,7 @@ worker/lookahead.worker.ts: started on demand for the "Coming hours" scan (hashi
 - A user-designed satellite is appended to the snapshot (`customRecord`) and the catalogue
   is rebuilt with `rebuildCatalog()`; its NORAD id is 99001.
 
-## The algorithms (what the class project is about)
+## The algorithms (the heart of the app)
 
 - `hashing/SpatialHash.ts`: cell size = screening distance `d`; cell coordinate
   `floor(v/d) + 2^16`; key `(ix·R + iy)·R + iz` with `R = 2^17` (< 2^53, exact); 27-cell
@@ -155,7 +163,7 @@ src/hashing/                SpatialHash, conjunction, lookahead, benchmark, grou
 src/worker/                 sim.worker (+ SimClient, protocol, propagate), lookahead.worker, tonight.worker (visible passes),
                             unseen.worker (the never-photographed parts of a few worlds, guessed)
 src/render/                 space/spaceView + space/bodyMesh (the scenes away from the tracker; see "Places"),
-                            scene (renderer, bloom, quality presets, the dissolve between scenes), globe (Earth shader), tiles (close-up ground:
+                            scene (renderer, bloom, quality presets, the dissolve between scenes), dome (the planetarium fisheye: see "The planetarium dome"), globe (Earth shader), tiles (close-up ground:
                             NASA GIBS map tiles streamed in below ~6,000 km), geoOverlay (borders, grid, terminator), sky (Milky Way, stars, constellations, planets, Sun, Moon), aurora, satellites
                             (the point cloud, colour modes, highlighting, picking), satModels + modelParts + observatoryModels +
                             deepModels + planetaryModels + constellationModels + vehicleModels + rocketModels + missionModels + planetMissionModels + historicModels + fleetModels (127 procedural models: see "3D models"; satModels also holds the
@@ -167,7 +175,7 @@ src/space/                  beyond Earth orbit (see "Beyond Earth orbit"): types
                             dsn (live Deep Space Network), showers (annual meteor showers)
 src/features/               optional modules installed through the App interface (see "Feature modules"): radio, changes,
                             weather, launches, tonight (+ tonightWords), report (+ reportPage), growth, commands (+ commandParse),
-                            flybys, fireballs, showers, dsn (the four share beyond.css)
+                            flybys, fireballs, showers, dsn (the four share beyond.css), dome (the planetarium dome)
 src/ui/                     places (+ space.css: the moves between the tracker, another world and the solar system; see "Places"),
                             placeWatch (the close-approach monitor of another world), globeIcon (a world drawn as a lit globe, for icons),
                             app (the App interface), featureList (every feature, drawn on the home page), objectTabs (the
@@ -245,7 +253,7 @@ it (the owner found a text-only page bland):
   alone for 20 s, and never runs with "reduce motion". It must not change the page's length:
   on a wide screen the figure's height is held while the phone picture shows; on a narrow one
   the slideshow passes over the phone picture (its tab still shows it).
-- **How it works:** eight scenes (`src/ui/howSlides.ts`, see "Presentation pass"), then
+- **How it works:** eight scenes (`src/ui/howSlides.ts`, see "Home page and overview pass"), then
   `src/ui/hashDemo.ts`, a 2D canvas that files dots in the real `SpatialHash` and draws either
   every pair or only the neighbours the table offers.
 - **Spacecraft plate:** `modelThumbnail()` for six kinds (`PLATE` in `landing.ts`; the owner
@@ -628,6 +636,7 @@ tracker. Each module draws inside an empty element reserved for it in `index.htm
 | `dsn.ts` | `#dsn-body` | Live Deep Space Network links (`space/dsn.ts`): one read 4 s after start for the tile, then once a minute only while on screen |
 | `ascent.ts` | `.ascent-tags` (its own layer), objects in `app.eciGroup` | Estimated climbs of launches (`data/ascent.ts`) on the simulated clock; `watchLaunch()` is used by `launches.ts` and `bell.ts` |
 | `bell.ts` | `#bell`, `#bell-menu` (top bar; phones: the menu's "Live and coming up") | Three kinds of row on the REAL clock: alerts (a launch in flight or within 20 min, a shower within a day of its peak, an asteroid within 6 h; counted on the bell), ongoing (DSN contacts, a shower in its active weeks: routine, never counted, the owner's rule) and coming up (next launches, asteroid, shower peak); each row goes there (`app.showDeepCraft`, `app.goEarth`). Launch list through `loadLaunches()` (its hour-old copy, so at most one request an hour), DSN feed once every 5 min while the tab is visible |
+| `dome.ts` | `#dome-body` (Objects → Tools, computers only) | The planetarium dome: a second window drawn as a domemaster fisheye (`render/dome.ts`), "View here" over this window, recording, calibration. See "The planetarium dome" |
 
 To add a feature: write the module, reserve an element if it needs one (in the Objects panel:
 a `<details class="sec" data-tab data-section>` in the right tab), add one import and one name
@@ -790,10 +799,9 @@ like the rest of the product, with no scores or game screens.
 - "Watch the approach" puts the clock a minute before and opens the close-approach view: the two
   closing in their cells of the grid. "Clear simulation" removes it all.
 
-## Presentation pass (Nov 2026): the home page, the overview, and the rules they brought
+## Home page and overview pass (Nov 2026): the launch screen, How it works, the guided overview
 
-Made for presenting the project in class, written as a product (the owner: "Apsis uses hashing
-to…", never "we learned in class"). On the branch `claude/presentation-walkthrough`.
+Written as a product (the owner: "Apsis uses hashing to…", never "we learned in class").
 
 - **The launch screen comes first** on a visit to the home page (`html.intro`, set by the inline
   script in `index.html`; `LoadingScreen.introLiftoff`; the `intro` block at the start of
@@ -940,7 +948,7 @@ to…", never "we learned in class"). On the branch `claude/presentation-walkthr
   the solar system like Escape at any other world. Overlays that close on Escape stop the key
   (`stopImmediatePropagation`) so closing one does not also leave the Earth.
 - **Autoplay away from the tracker** is the guided overview (`ui/spaceTour.ts`, see
-  "Presentation pass"), made only of `Places` journeys (`visit`, `visitSystem`); any real input
+  "Home page and overview pass"), made only of `Places` journeys (`visit`, `visitSystem`); any real input
   stops it where it is. The tracker's own autopilot (`cinema.ts`) is unchanged.
 - **Coming back into the tracker** its name tags wait (`body.arriving`, set in `Places.chrome`,
   removed when the dissolve ends): they used to appear at once over the solar system's dive.
@@ -1005,7 +1013,7 @@ Enter always runs the best match overall.
 `orbithash.settings.v2` (settings), `apsis.watchlist`, `apsis.stations`,
 `apsis.tour.seen`, `apsis.location.consent`, `apsis.weather` (NOAA readings, 3 h),
 `apsis.launches` (launch list, 1 h), `apsis.reloads` (the one-reload guard after a lost
-graphics context).
+graphics context), `apsis.dome` (the planetarium dome's calibration: field of view, aim, tilt …).
 
 ## Outside services (all optional at run time; the app works offline without them)
 
@@ -1478,17 +1486,49 @@ so the site works from any sub-path.
   (a wrapped block, not a one-line field that hid most of it). Measured with the published
   address at 1280, 1440, 1920 and 390 px wide. A shorter address needs a custom domain.
 
+## The planetarium dome (`render/dome.ts`, `features/dome.ts`, Nov 2026)
+
+The first direction after the class project: Apsis on the dome of HPU's Culp Planetarium (a
+Spitz SciDome, 50 ft, tilted 23°, two 4K laser projectors). The research, the options and the
+plan are in `docs/PLANETARIUM.md`; this is how the code works.
+
+- **A domemaster** is the circular fisheye every fulldome system takes: azimuthal equidistant
+  (distance from the centre ∝ angle from the dome's top), the centre the dome's zenith, the rim
+  its springline at 180°, **the bottom of the image the FRONT of the dome**, black outside.
+  `render/dome.ts` draws the scene with up to six 92° cameras (a cube; the face behind the
+  audience only when the field of view is over 180°) into half-float targets sized so their
+  pixels match the fisheye's at the zenith (capped by `maxFace`), then one pass folds them into
+  the circle; bloom, the NaN guard and the output pass follow, as in `scene.ts`.
+- **It mirrors the app; nothing is synchronised.** `DomeRenderer` has a WebGL renderer of its
+  own, on a canvas in another window (`window.open` of about:blank, same origin) or over this
+  one ("View here"), and draws `kit.picture()` — the very scene, camera and dissolve the main
+  view just drew — from `kit.afterRender` (`App.onRendered`). Everything (flights, places, the
+  dissolve between scenes, selections, time) appears on the dome with no protocol to maintain.
+  three.js keeps each renderer's GPU copies of shared geometries, materials and textures apart.
+  **The one exception:** a texture rendered into a `WebGLRenderTarget` exists only in the
+  renderer that drew it. The baked Milky Way was the only such texture in a scene; `Sky.shareable()`
+  (`App.shareTextures()`, called before the first dome frame) reads it back once into a
+  DataTexture. Anything new that puts a render-target texture into a scene must do the same.
+- **How the dome is pointed** (`DomeAim`): normally it follows the camera, with the line of
+  sight `aimDeg` above the front rim (default 35°, IMERSA's "safe action" band is 10–60°); in
+  the sky view (`App.ground()`) it is level with the real horizon, the dome's top leaning
+  `tiltDeg` towards the audience's front so a tilted dome shows a level horizon.
+- **Things for a flat screen only** carry `userData.screenOnly` and are hidden while the faces
+  are drawn (the Sun's lens-flare ghosts). **Point sprites** (anything whose material has a
+  `uPixelRatio` uniform) are drawn `dotScale` times larger on the dome. DOM overlays (name tags,
+  the place captions, cards) are not on the dome at all; in-scene labels are on the roadmap.
+- The dome is drawn from the main window's frame loop: if that window is hidden or minimised,
+  the dome freezes (the dome window's hint says so). Keys pressed in the dome window are passed
+  on to the app, except F (full screen) and G (the calibration grid).
+- **Record** is `MediaRecorder` on the dome canvas (WebM, ~10 bits per pixel per second): real
+  time, so it is only as smooth as the machine. A frame-exact offline render (fixed time step,
+  PNG sequence) is the next step on the roadmap for films a planetarium will play.
+- Never verified on real hardware: a dome, a second display in full screen, a capture card.
+  Verified in a browser: the fisheye geometry (the line of sight lands at the set height; rings
+  and spokes of the grid where they belong), the sky view's level horizon, the solar system and
+  the dissolve into it, closing.
+
 ## Ideas not built yet
 
-Saved for later at the owner's request (Nov 2026): **offline use and installing as an app**
-through a service worker (the manifest exists; a worker would cache the shell and the data
-files and serve them when offline), and **a calendar export (.ics)** of upcoming launches and
-eclipses from the bell.
-
-Beyond Earth orbit: a camera lock switch on a craft's card (today closing the card lets go
-of it).
-
-Multiplayer games on a separate `/play` page (needs a small real-time service such as
-Firebase or Supabase; Pages cannot provide one),
-a rewind of historic collisions, a congestion dashboard, poster export, pointing the phone
-sky view at a chosen pass.
+They are kept in `docs/ROADMAP.md` (with what is planned next and the known problems). Add new
+ones there, not here.

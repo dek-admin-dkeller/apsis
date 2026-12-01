@@ -1,0 +1,306 @@
+# Apsis on a planetarium dome
+
+The first direction for Apsis after the class project: running it on the dome of High Point
+University's **Culp Planetarium**. This document is the research, what has been built, what we
+think is worth doing on a dome, and the plan. Research done 30 Nov 2026; anything marked
+*unconfirmed* should be checked with the planetarium before it is relied on.
+
+## In short
+
+- The planetarium has a **Spitz SciDome** with **two 4K laser projectors**. "Spitz SkyDome" is
+  not a product name; it is almost certainly the SciDome. Its software is Starry Night (the
+  sky), The Layered Earth and Zygote Body. Spitz's show-control software is called ATM-4.
+- With two projectors, the image is cut, warped and blended by Spitz's own computers. A web
+  browser **cannot simply be shown full screen on it** the way it could on a single fisheye
+  projector. There are three ways in:
+  1. **A fulldome film:** a square "domemaster" video. This works on every dome and is the
+     lowest-risk route.
+  2. **A live video input,** if their installation has one. This is not documented for SciDome,
+     so it has to be asked.
+  3. **Running on their show computer:** unlikely, and their decision.
+- **What is built now** (Objects → Tools → Dome):
+  - Apsis draws a real domemaster, live, in a second window that follows everything the
+    operator does in the normal window.
+  - It can also show that picture over its own window.
+  - It can record the picture as a 2K or 4K square video.
+  - It has calibration settings (aim, field of view, tilt, turn, dot size, a grid) and a "real
+    sky" mode for the sky view.
+  - Together these cover route 1 today (record, then convert), and route 2 the moment we learn
+    what input they have.
+- **What to do next:**
+  - Answer the questions below with the director.
+  - Bring them a 2–3 minute test film and a laptop demo.
+  - Build the frame-exact film renderer and on-dome labels, so the films are smooth and
+    readable.
+
+## The Culp Planetarium
+
+Confirmed, from HPU's own pages unless noted:
+
+| | |
+| --- | --- |
+| Where | Wanek School of Natural Sciences, High Point University, High Point NC. Opened for the 2019–20 year (dedicated 25 Sep 2019); a $1 million gift from the Culp family |
+| Dome | 50 ft (15.2 m) NanoSeam dome, **tilted 23°** (one dome directory says 15°; HPU's figure is used here) |
+| Projection | Spitz SciDome, two laser DLP projectors, 24,000 lumens, 4K. Likely the "SciDome XL Laser" model (a dome directory says so; *unconfirmed*). Also an inset LCD projector for classes, 5.0 sound, LED cove lighting |
+| Software | Starry Night, The Layered Earth, Zygote Body |
+| Seats | 112 reclining seats with writing tablets (current page; older pages say 125). A 23° tilt with reclining seats means **seats facing one way**, toward a "front" (*inference*) |
+| Programmes | 28 fulldome films; classes and K–12 groups; theatre and music (an opera premiered there in 2022); **"Fulldome Fridays"**, a live tour of tonight's sky in Starry Night followed by a film, for HPU students and staff; a 20 ft inflatable mobile dome (Digitalis Nightshade) for schools |
+| People | **Erin Brady, Director of the Culp Planetarium** (HPU physics; she makes shows and ran the "Cosmic Classroom" series). Staff page also lists Alex Sobotka, Assistant Professor of Physics. Physics department interim chair: Jacob Brooks |
+| Observing | No campus observatory found; HPU is a member of the SMARTS telescope consortium (Cerro Tololo, Chile) |
+
+Sources:
+- <https://www.highpoint.edu/planetarium>
+- <https://www.highpoint.edu/academics/facilities/culp-planetarium/>
+- <https://www.highpoint.edu/planetarium/fulldome-fridays/>
+- <https://www.highpoint.edu/planetarium/mobile-planetarium/>
+- <https://www.highpoint.edu/planetarium/staff/>
+- <https://www.highpoint.edu/faculty-staff/physics-and-astronomy/erin-brady>
+- <https://www.highpoint.edu/blog/2019/09/hpu-honors-the-culp-family-during-planetarium-ceremony/>
+
+Why this is a good fit:
+- They already run live sky shows, and the director builds her own shows.
+- They do outreach to schools, where a free browser tool that pupils can open again afterwards
+  is worth something.
+- Starry Night shows the sky. Apsis shows what is *in orbit*: every one of ~19,500 tracked
+  objects, the ISS and Starlink trains as they really are tonight, the debris problem and the
+  close approaches, and the solar system with real spacecraft in it. The two complement each
+  other rather than compete.
+
+## How a Spitz dome takes content
+
+**The company.** Spitz and Evans & Sutherland are both Cosm companies now. SciDome is called
+the "legacy" Spitz system; new installations are Digistar. Spitz still services SciDomes.
+- <https://www.spitzinc.com/planetarium/>
+- <https://tech.cosm.com/products/projection-domes>
+
+**How a SciDome is put together.** Starry Night on a SciDome runs as "Preflight" on the
+operator's computer and "Renderbox" machines that drive the projectors. On a two-projector
+system each projector shows its own warped and blended part of the dome. That is why the
+desktop of their computers is not a plain fisheye picture.
+
+**The domemaster standard** (IMERSA, <https://imersa.org/guidelines>; Paul Bourke,
+<https://paulbourke.net/dome/fisheye/>):
+- **The picture:** a square image holding a circle, black outside it. The projection is
+  azimuthal equidistant: distance from the centre is proportional to the angle from the dome's
+  top.
+- **Orientation:** the centre is the top of the dome, and the edge is the rim (180°). **The
+  bottom of the image is the front of the dome**, where the audience faces; left is left.
+- **Sizes and frame rates:** 2K (2048²) and 4K (4096²); 30 fps is standard, 60 fps is better
+  for moving starfields.
+- **Where things go:** for seats that face one way, the "safe action" area is roughly ±90°
+  either side of the front, from 10° to 60° up the dome.
+
+**Formats older SciDomes are said to take.** MPEG-2 for the 2560 and 4096 models. This comes
+from a distributor's list seen only in search results, so it is *unconfirmed*. Ask.
+
+**Motion.** Movement looks much faster on a dome. Spitz's own guidance is to slow camera moves
+3–5× compared with what looks right on a monitor. Moving the camera *downwards* makes people
+queasy fastest.
+
+**Live input.** This is documented for Digistar: it can stream the host computer's desktop,
+has an 8K video input, and has NDI. Nothing was found for SciDome, which is why we have to ask.
+
+**Precedent:**
+- Gaia Sky and Stellarium both render a cube map and fold it into a fisheye, which is exactly
+  what Apsis now does.
+  - Gaia Sky: <https://gaia.ari.uni-heidelberg.de/gaiasky/docs/master/Planetarium-mode.html>
+  - Stellarium: <https://paulbourke.net/dome/stellarium>
+- No three.js app was found running live on a Spitz or Digistar dome, so this would be new.
+
+## What is built: the dome output
+
+The dome controls are in Objects → Tools → **Dome**, on a computer. The code is in
+`src/render/dome.ts` and `src/features/dome.ts`; CLAUDE.md, "The planetarium dome", explains
+how it works.
+
+- **Open dome window.** A second browser window shows the domemaster.
+  - Move it to the display, projector input or capture input that feeds the dome, then
+    double-click it (or press F) for full screen.
+  - Keep using Apsis in your own window: everything appears on the dome at once. That
+    includes flying, selecting, time, close approaches, the solar system and the dissolve
+    between scenes.
+  - Keys pressed in the dome window still work (Space, the views…); G toggles the grid.
+  - Keep the Apsis window visible: the dome is drawn from it.
+- **View here.** The same picture over Apsis's own window. Use it when the only display *is*
+  the dome, or to try the settings. Dragging and zooming still move the camera.
+- **Record.** Saves the dome picture as a WebM video at the chosen size: Window, 2K or 4K
+  square. It records in real time, so it is only as smooth as the computer. See "Turning a
+  recording into a dome film" below.
+- **Settings** (kept per computer):
+  - **Line of sight above the front** (default 35°): where whatever the camera looks at
+    appears on the dome. 0° is the front rim and 90° the top.
+  - **Field of view** (180°).
+  - **Dome tilt:** used in the sky view. Set 23 for the Culp dome.
+  - **Turn the picture:** for a system whose "front" is not at the bottom of the image.
+  - **Dot size:** satellites and stars, larger than on a screen.
+  - **Calibration grid:** rings every 10° of height, spokes every 30°, the rim in cyan, the
+    front in orange.
+- **Real sky in the sky view.** In the sky view (key 4, standing at the ground station) the
+  dome is level with the real horizon instead of following the camera. The built-in ground
+  station is already High Point. Under a tilted dome, the tilt setting keeps the horizon
+  level for the audience. This is the planetarium's own kind of picture, with every satellite
+  in it.
+
+**What is not on the dome yet:** the name tags, captions and cards. They are drawn by the web
+page, not in 3D, so they exist only in the operator's window. Labels drawn into the 3D scene
+are the first item of the plan.
+
+Verified so far: in a browser on a laptop, not on any dome.
+
+## What Apsis could do on a dome
+
+Roughly in order of value for HPU, and of effort.
+
+1. **"Tonight over High Point."** The sky view on the dome:
+   - every satellite crossing the real sky above the planetarium, tonight;
+   - the next ISS pass, a Starlink train if one is due, the arc of geostationary satellites
+     across the south;
+   - the clock run forward an hour in a minute.
+   It slots straight into Fulldome Fridays, after the Starry Night sky tour.
+2. **"The crowded orbit."** A 5–10 minute flight, built on the existing guided overview:
+   - the whole Earth with 19,500 objects;
+   - down to a single piece of Cosmos 2251 debris;
+   - the geostationary ring;
+   - the 2009 Iridium–Cosmos collision and the debris cloud it left (needs the "rewind of
+     historic collisions" idea);
+   - out to the solar system.
+   It can run live or as a film for school groups.
+3. **"How do you find two satellites about to collide?"** The hashing story as a dome lesson,
+   for CS, physics and maths classes:
+   - space cut into cells;
+   - the 27-cell search drawn around a real object;
+   - a live close approach;
+   - the collision designer's impact and the cloud it leaves.
+   Few planetariums can show an algorithm. This is where the project came from, and it is
+   unique.
+4. **Live events:**
+   - a launch climbing to orbit on the dome while it happens;
+   - an eclipse's shadow crossing the Earth;
+   - an asteroid fly-by on its real path.
+   The bell already finds these.
+5. **The solar system with real spacecraft:** Voyager, Webb at L2, the Mars rovers on their
+   driven paths. This overlaps Starry Night more, so it ranks lower, but the dissolve from
+   the Earth to the solar system is striking on a dome.
+6. **Interactive sessions:** a class or club drives it live, with an operator on the laptop
+   taking requests ("show me Hubble", "what's above us right now?").
+
+## The plan
+
+### Step 0: before the meeting (now)
+- [x] Research the dome and the system (this document).
+- [x] A live domemaster output with calibration, a real-sky mode and recording.
+- [ ] Record a **2–3 minute test film** at 2K, with slow moves:
+  - the whole Earth;
+  - the sky over High Point with the grid off;
+  - the move to the solar system and back.
+  Convert it to MP4 (below) and bring it on a USB stick.
+- [ ] Bring a **laptop with Apsis** to show the dome window on any spare projector or
+  display, and the calibration grid.
+- [ ] Ask the questions below.
+
+### Step 1: films that look right on a dome (about 1–2 weeks of work)
+- **A frame-exact film renderer.** A fixed time step per frame (1/30 or 1/60 s of simulated
+  and camera time), each frame waits for the positions it needs, and frames are written as a
+  numbered PNG sequence through the browser's folder access (Chrome) or a zip. It is perfectly
+  smooth at 4K on any computer, however slow. Real-time recording cannot promise that.
+- **Labels in the 3D scene:** names of satellites, planets and places, drawn as textures in
+  3D so they appear on the dome. Sized in degrees of dome, not pixels.
+- **Camera paths for films:** key views (an existing view, a selected object, a place) joined
+  by slow, eased moves within the dome's motion limits. Saved as a small "show script" that
+  can be edited and replayed. The autopilot and the guided overview become such scripts.
+- **A dome-safe motion mode** for live use: camera speeds capped, no fast downward swoops.
+
+### Step 2: live on the dome (depends on their answers)
+- **If they have a capture input (HDMI/SDI):** use a laptop's second output at the size they
+  ask for, with the dome window full screen on it. Test the warp and blend with the grid.
+- **If they take NDI (more likely on Digistar):** OBS captures the dome window and sends it as
+  NDI. An NDI sender built into Apsis would need a small desktop wrapper; a browser alone
+  cannot send NDI.
+- **Operator comforts:**
+  - a small live preview of the dome in the operator's window;
+  - bookmarked views to jump between;
+  - a presenter remote (the keys already pass through);
+  - a "safe" switch that freezes the dome on a calm view if something goes wrong.
+
+### Step 3: beyond HPU (product direction)
+- **A desktop build** (Electron or Tauri) that runs offline, holds its data, can send NDI or
+  Spout, and can go full screen on a chosen display without a browser's limits.
+- **Packaged show films** at 4K/60 for planetariums without live input, refreshed with new
+  data. This is the kind of content the fulldome film market sells.
+- **Integration with the big dome platforms:**
+  - Digistar (Spitz's current system) has desktop streaming and Unreal integration;
+  - OpenSpace runs on Digistar clusters and shows how a third-party real-time app gets there:
+    <https://docs.openspaceproject.com/latest/using-openspace/installers/cosm.html>.
+  - Multi-projector output through MPCDI warp files is the professional route.
+- **A licence for planetariums and schools:** live data, the hashing lesson, shows.
+
+## Questions for the planetarium director
+
+1. Which system exactly?
+   - Which SciDome model and version (XL Laser? IQ?), or has it moved to Digistar?
+   - How many computers drive it?
+2. Seating: one direction toward a front, or in circles? And is the tilt 23° or 15°?
+3. Films:
+   - Does it play third-party fulldome films?
+   - At what size (2K, 4K), codec (MPEG-2, H.264, H.265, HAP), frame rate (30 or 60) and
+     layout: one movie file, or a folder of frames?
+   - How is a film loaded: through ATM-4, or Starry Night?
+4. Live input:
+   - Does the installation take a live video input (HDMI, SDI, a capture card, NDI, Spout),
+     shown as a fisheye on the dome?
+   - At what resolution and frame rate?
+   - Could a laptop be plugged in for a test?
+5. Their computers:
+   - Could Chrome (or a small desktop build of Apsis) run on a show computer?
+   - Do those computers reach the internet? Apsis loads fresh tracking data and, when zoomed
+     in, map tiles; it can run from bundled data without a connection.
+6. Time and people:
+   - Is there a rehearsal slot for a first test, and who runs the console?
+   - Do they have a Spitz/Cosm support contact who could advise on live input?
+7. Content they would want: Fulldome Fridays, classes (which), school visits, the mobile dome
+   (Digitalis Nightshade is another system to check).
+
+## Turning a recording into a dome film
+
+**Record** saves WebM (VP9). Planetarium players usually want something else, and a real-time
+recording can have uneven frame timing, which `-r 30` fixes. Ask which format they want, then
+convert with [ffmpeg](https://ffmpeg.org).
+
+H.264 MP4 at 2K:
+
+```bash
+ffmpeg -i apsis-dome-2048.webm -r 30 -c:v libx264 -preset slow -crf 14 -pix_fmt yuv420p -movflags +faststart apsis-dome-2048.mp4
+```
+
+A numbered PNG frame sequence, which most fulldome players and editors accept:
+
+```bash
+mkdir frames && ffmpeg -i apsis-dome-2048.webm -r 30 frames/apsis_%05d.png
+```
+
+For 4K squares (4096²), plain H.264 is at the edge of what many players decode. Prefer the
+format the planetarium names: often H.265, MPEG-2 or a frame sequence.
+
+## Sources
+
+- **HPU planetarium:** the HPU pages listed under "The Culp Planetarium".
+- **Spitz and Cosm:**
+  - <https://www.spitzinc.com/planetarium/>
+  - <https://www.spitzinc.com/planetarium/service-support/>
+  - <https://tech.cosm.com/products/projection-domes>
+  - <https://blooloop.com/cosm-latest-version-digistar/>
+- **SciDome software:**
+  - <https://simulationcurriculum.com/spitz.html>
+  - <https://planetarium.osu.edu/presenters/spitz-startup-and-shutdown>
+- **SciDome models:**
+  - <https://lochnessproductions.com/reference/primer/primer.html>
+  - <https://www.avnetwork.com/systems-contractor-news/digital-projection-equips-4k-laser-full-dome-planetarium>
+- **Fulldome standards:**
+  - <https://imersa.org/guidelines>
+  - <https://noirlab.edu/public/videoformats>
+  - <https://paulbourke.net/dome/fisheye/>
+  - <https://es.com/news/featured/60frames.aspx>
+- **Precedent:**
+  - <https://gaia.ari.uni-heidelberg.de/gaiasky/docs/master/Planetarium-mode.html>
+  - <https://worldwidetelescope.org/use/planetariums/>
+  - <https://github.com/lzl-cmd/dome-experiments>

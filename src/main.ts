@@ -2958,6 +2958,15 @@ const app: App = {
   eciGroup: kit.eciGroup,
   camera: kit.camera,
 
+  picture: () => kit.picture(),
+  ground: () => {
+    if (fp.mode !== 'ground' || places.away) return null;
+    // The camera stands at the ground station, so the vertical there is its direction from the Earth's centre.
+    return { up: kit.camera.position.clone().normalize(), front: new THREE.Vector3(0, 0, -1).applyQuaternion(kit.camera.quaternion) };
+  },
+  shareTextures: () => sky.shareable(),
+  onRendered: (run) => (kit.afterRender = run),
+
   onFrame: (run) => void frameHooks.push(run),
   // A hook registered after the fact (the feature modules load in parallel with start-up and may
   // arrive after the catalogue) is told the current state at once, as if it had been there.
@@ -3011,6 +3020,7 @@ const FEATURES: (() => Promise<Installer>)[] = [
   () => import('./features/dsn.ts').then((m) => m.installDsn),
   () => import('./features/bell.ts').then((m) => m.installBell),
   () => import('./features/ascent.ts').then((m) => m.installAscent),
+  () => import('./features/dome.ts').then((m) => m.installDome),
 ];
 void Promise.all(FEATURES.map((load) => load().catch((error: unknown) => {
   console.error('A feature module failed to load', error);

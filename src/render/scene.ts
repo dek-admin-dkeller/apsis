@@ -15,6 +15,7 @@ import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import type { DomePicture } from './dome.ts';
 
 export const KM = 0.001; // kilometres → scene units
 export const EARTH_RADIUS_KM = 6371;
@@ -114,6 +115,10 @@ export interface SceneKit {
    */
   blend(other: OtherView | null, amount?: number): void;
   render(): void;
+  /** What the last render() drew (scene, camera, a scene dissolving in, bloom): a second output draws the same. */
+  picture(): DomePicture;
+  /** Called after every render(), for a second output (the planetarium dome, features/dome.ts). */
+  afterRender: (() => void) | null;
 }
 
 export function createScene(canvas: HTMLCanvasElement): SceneKit {
@@ -224,7 +229,21 @@ export function createScene(canvas: HTMLCanvasElement): SceneKit {
       tuneNear(shown.camera, shown.target);
       if (dissolve.enabled && dissolve.other) tuneNear(dissolve.other.camera, dissolve.other.target);
       composer.render();
+      kit.afterRender?.();
     },
+
+    picture() {
+      const other = dissolve.enabled && dissolve.other ? dissolve.other : null;
+      return {
+        scene: renderPass.scene,
+        camera: shown.camera,
+        other: other ? { scene: other.scene, camera: other.camera } : null,
+        amount: other ? dissolve.amount : 0,
+        bloom: bloom.enabled ? bloom.strength : 0,
+      };
+    },
+
+    afterRender: null,
   };
   kit.setQuality('balanced');
 
