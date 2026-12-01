@@ -121,6 +121,7 @@ export const FEATURES: FeatureGroup[] = [
       { name: 'Launches, trains and re-entries', text: 'The newest objects in orbit; freshly launched batches still flying in a line, shown whole and followed as they fly (Done puts them away); and the lowest orbits, which will come down next.' },
       { name: 'Designer', text: 'An orbit lab: pick any of the 3D models and a mass, shape the orbit with the preview drawn live, and read the physics (how fast the Earth’s bulge turns it, whether it is sun-synchronous, time in shadow, how long drag leaves it up, the Δv to get there). Launch it among the real objects and see what it passes; select any other object and its card offers to aim yours at it.', fresh: true },
       { name: 'Collision course', text: 'In the designer, choose any object as a target, when and from which direction: Apsis solves the orbit that meets it, shows the approach in its hash-grid cells, slows the last moments down until the two 3D models meet, and at the moment of impact a cloud of fragments (NASA’s break-up model) spreads along the orbit while the same screening counts the close approaches it causes. A simulation in your page only.', fresh: true },
+      { name: 'Planetarium dome', text: 'Show Apsis on a planetarium dome: a second window draws everything as the round fisheye picture domes are fed with, following whatever you do in your own window, or records it as a 2K or 4K video for a dome that plays films. In the sky view the dome becomes the real sky over your ground station.', fresh: true },
       { name: 'Autopilot and recording', text: 'A hands-free tour of the highlights. Save a picture or record a video of what you see.' },
       { name: 'Share', text: 'A QR code, the site’s address in large type for an audience to type in, and the full link that reopens exactly what you are looking at.' },
       { name: 'Visible tonight', text: 'The bright passes you could see with your own eyes in the next 24 hours from where you are, and where to look. On a phone it opens inside the sky view.', fresh: true },
@@ -202,6 +203,7 @@ export const HOW: Record<string, string> = {
   'Constellations': 'Objects → Activity',
   'Launches, trains and re-entries': 'Objects → Activity',
   'Designer': 'Objects → Tools → Designer',
+  'Planetarium dome': 'Objects → Tools → Dome (on a computer)',
   'Collision course': 'Designer → Collision course',
   'Autopilot and recording': 'A · capture menu',
   'Share': 'Top bar · share',
@@ -232,6 +234,16 @@ export interface Update {
 }
 
 export const WHATS_NEW: Update[] = [
+  {
+    date: '2026-11-30',
+    title: 'Apsis on a planetarium dome',
+    items: [
+      'Objects → Tools → Dome: a second window shows everything as a domemaster, the round fisheye picture planetarium domes are fed with. Put it on the dome’s display and keep working in your own window; the dome follows.',
+      'View here shows the dome picture over this window; Record saves it as a 2K or 4K square video for a dome that plays films.',
+      'In the sky view the dome becomes the real sky over your ground station, level with the horizon even under a tilted dome.',
+      'Calibration for the dome: where the line of sight sits, field of view, tilt, turn, dot size, and a grid.',
+    ],
+  },
   {
     date: '2026-11-20',
     title: 'Fireballs, fly-bys and showers you can watch; a simpler Browse tab',

@@ -40,6 +40,7 @@ const ICONS: Record<string, string> = {
   constellations: '<path d="M4 14.5l4-8 5 3.5 3.5-5.5M13 10l-1 6"/><circle cx="4" cy="14.5" r="1.3"/><circle cx="8" cy="6.5" r="1.3"/><circle cx="13" cy="10" r="1.3"/><circle cx="16.5" cy="4.5" r="1.3"/><circle cx="12" cy="16" r="1.3"/>',
   growth: '<path d="M3 16.5h14M5.5 16.5v-3M9 16.5v-6M12.5 16.5V8M16 16.5V4.5"/>',
   designer: '<path d="M12.8 3.8l3.4 3.4-9 9-4 .6.6-4zM11 5.6l3.4 3.4"/>',
+  dome: '<path d="M2.5 15.5a7.5 7.5 0 0 1 15 0z"/><path d="M10 8v7.5M5 11.6l2.2 3.9M15 11.6l-2.2 3.9"/>',
   contacts: '<rect x="3" y="4.4" width="7" height="2.6" rx="1"/><rect x="8" y="8.7" width="9" height="2.6" rx="1"/><rect x="5" y="13" width="6" height="2.6" rx="1"/>',
   howto: '<rect x="3" y="3" width="14" height="14" rx="1.5"/><path d="M3 10h14M10 3v14"/><circle cx="6.5" cy="6.5" r="0.9"/><circle cx="13.6" cy="13.3" r="0.9"/>',
   tour: '<circle cx="10" cy="10" r="7"/><path d="M12.8 7.2l-1.6 4-4 1.6 1.6-4z"/>',

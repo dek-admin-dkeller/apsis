@@ -1,20 +1,29 @@
-# OrbitHash
+# Apsis
 
-Real-time satellite conjunction (close-approach) screening with a **3D spatial hash grid**.
-CSC 2710 Algorithms — hashing team project.
+Every tracked object in Earth orbit, and the solar system beyond it, live in the browser —
+with real-time close-approach screening built on a **3D spatial hash grid**.
 
-On screen the app calls itself **Apsis** (an apsis is the nearest or farthest point of an
-orbit); OrbitHash remains the project and repository name. The display name appears only
-in `index.html`.
+Live site: <https://dek-admin-dkeller.github.io/apsis/>
 
-OrbitHash shows every tracked object in Earth orbit — about 19,500 active satellites and
-debris fragments — on a live 3D globe and, about once a second, finds every pair that is
-closer than a screening distance `d`. The naive way compares every pair: n(n−1)/2 ≈
-**191 million** distance checks per tick. OrbitHash hashes each object's position into a
-grid cell and gets the *identical* answer with a few hundred checks.
+Apsis (an apsis is the nearest or farthest point of an orbit) shows about 19,500 active
+satellites, rocket bodies and debris fragments on a live 3D globe and, about once a second,
+finds every pair that is closer than a screening distance `d`. The naive way compares every
+pair: n(n−1)/2 ≈ **191 million** distance checks per tick. Apsis hashes each object's position
+into a grid cell and gets the *identical* answer with a few hundred checks. Zoom out and the
+same picture becomes the solar system: the planets and their moons, and fifty spacecraft
+placed from NASA JPL's trajectory data.
 
-Working on the code, or handing it to an AI agent? Start with [CLAUDE.md](CLAUDE.md): it
-explains the architecture, the coordinate frames, the conventions and how to verify a change.
+It began in the autumn of 2026 as a university algorithms project on hashing (the hashing is
+still the heart of it, explained below) and is now developed as a product in its own right.
+`OrbitHash` was the project's first name; it survives only in a few internal identifiers.
+
+**Documentation**
+
+| File | What it is for |
+| --- | --- |
+| [CLAUDE.md](CLAUDE.md) | how the code is put together, the conventions and the owner's design rules; start here before changing anything (it is also what an AI agent reads first) |
+| [docs/PLANETARIUM.md](docs/PLANETARIUM.md) | Apsis on a planetarium dome: the research, what is built (the dome output), and the plan for the Culp Planetarium |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | what is planned next, known problems, and ideas saved for later |
 
 ## Run it
 
@@ -29,7 +38,7 @@ npm run dev          # open the printed http://localhost:5173 address
 Other commands:
 
 ```bash
-npm run bench        # brute force vs spatial hash in Node — prints a table for the report
+npm run bench        # brute force vs spatial hash in Node: timings, and proof both give identical results
 npm run build        # type-check + production build into dist/
 npm run check        # the feature checks: orbit changes, visible passes, the report, decay, the search,
                      # and the solar system against JPL Horizons (prints the worst errors)
@@ -56,7 +65,7 @@ status line sit along the bottom.
 | Home | the logo (or `0`) closes everything and returns to the whole Earth at the present time |
 | Inspect an object | click a dot, or find it in the search field. The camera flies to the object and locks on: dragging now turns the view around **it**, not the Earth (`T` unlocks). Where the catalogue files an object under a code, its title is the name people know, with the code after it: "Hubble Space Telescope (HST)" |
 | Inspector tabs | **Live** telemetry, ground-track map, altitude chart · **Orbit** shape to scale, orbital elements, speed and sunlight charts · **Passes** over your ground station with a sky chart · **Record** owner, launch, size, a Wikipedia summary and the raw element record. Under the name there is always a link to Wikipedia: the object's article when one is known or found, otherwise Wikipedia's search for its name |
-| Objects panel (`O`) | three tabs. **Browse** is four plain groups: Find (notable objects, the watchlist), Show (what they are), Orbits (where they fly, height above the ground) and Look (colour by type, orbit, altitude, owner, launch year, tilt or data age, with a line saying what the colours mean; dot size and glow); **Show everything** appears while anything is hidden. **Activity** and **Tools** are grids of tiles, one per feature (an icon, a name and a live figure where there is one): visible tonight, launches, orbit changes, newest, trains, lowest orbits; constellations, growth by year, the designer, the contact timeline, the walkthrough, the tour. A tile opens its feature in place of the grid; the feature's title is the way back |
+| Objects panel (`O`) | three tabs. **Browse** is four plain groups: Find (notable objects, the watchlist), Show (what they are), Orbits (where they fly, height above the ground) and Look (colour by type, orbit, altitude, owner, launch year, tilt or data age, with a line saying what the colours mean; dot size and glow); **Show everything** appears while anything is hidden. **Activity** and **Tools** are grids of tiles, one per feature (an icon, a name and a live figure where there is one): visible tonight, launches, orbit changes, newest, trains, lowest orbits; constellations, growth by year, the designer, the planetarium dome, the contact timeline, the walkthrough, the tour. A tile opens its feature in place of the grid; the feature's title is the way back |
 | Search (`/`, or `Ctrl` `K` / `Cmd` `K`) | one field for everything. Type an object's name, nickname or catalogue number ("iss", "hubble", "25544"), a type ("telescope", "weather", "spacex", "chinese radar"), a place ("tokyo"), a time ("tomorrow 9 pm", "+90m", "now"), a speed ("100x", "pause") or an action ("monitor on", "launches", "sky view", "miles"). The answers come as one list under headings (Objects, Types, Places, Time, Actions), each row saying what it is or what it will do; Enter takes the first. Case, punctuation and spacing do not matter and small misspellings are forgiven ("hubbel"). Choosing a type shows only those objects on the globe and opens a bar to step through them one at a time, each selected with its 3D model (‹ ›, the arrow keys, a swipe along the bar on a phone); **Done** or Escape shows everything again and stays on the object in view. The chip in the field (or Home) also shows everything again. With nothing typed, the field lists one example of each kind |
 | The solar system | the path in the top bar ("Solar system / Earth") is the way between places: click **Solar system**, or simply zoom out as far as a view goes and keep going. The camera pulls back, the satellites fade away, and the Earth is left as a world among the planets, each on the right side of the Sun for the date on the clock. There is no cut: for half a second both pictures are drawn and dissolved, with the Earth and the stars held still. Escape in the tracker, with nothing else to close, makes the same move. One more step out (Escape, a click on empty space) shows the whole system. Views: whole, inner planets, straight down. **Layers** works there too: orbits, names, moons, spacecraft and constellation names can each be switched off, or every craft named |
 | Other worlds | on the solar system, click a planet or moon: the camera goes up to it and its name, distance and light-time are written under it. Press **Enter**, click it again or zoom in, and the camera carries on in while its moons and spacecraft appear. Every world has the same rail as the Earth: **Objects** (what is there), **Layers**, **Monitor** (close approaches among the craft there, now and over the next 24 hours, found with the same hash grid, which can be drawn), **Settings**, and views (whole, close, night side, moons; keys `1`–`4`). The logo puts the view of the world you are at back the way it starts. The Sun, every planet, Pluto and 21 moons can be visited |
@@ -80,7 +89,7 @@ status line sit along the bottom.
 | Your location | Apsis asks once whether it may show where you are; the crosshair button in the top bar does the same at any time. Only after a yes does the browser's own permission prompt appear. You are then a green dot, and passes and the sky view use that spot |
 | Watchlist (`S`) | star an object in the inspector; it stays in the Objects panel and keeps its name tag on the globe |
 | Screening cells in a close approach (`G`) | with a close approach open, the cells drawing is about that pair: the grid of occupied cells dimmed around them, one object's cell in cyan with an outline of the 27 cells its search covers, the other's in amber, both lit red while the two are inside the alert distance. The camera keeps both objects in view as they fly apart, and their flight paths are drawn as long arcs |
-| Share | the link button in the top bar opens a window made for presenting: a large QR code, the site's address in big type for an audience to type in (`dek-admin-dkeller.github.io/apsis`), and the full link, written out in full, that reopens the same object, close approach, time or camera position |
+| Share | the link button in the top bar opens a window made for showing to a room: a large QR code, the site's address in big type for an audience to type in (`dek-admin-dkeller.github.io/apsis`), and the full link, written out in full, that reopens the same object, close approach, time or camera position |
 | Tour | offered on the first visit and always available from the controls sheet (`?`) |
 | Launch climbs | every launch with a known pad and minute (or, once it has flown, a time listed only to the hour, which the card then says) is drawn rising from its pad to orbit on an ESTIMATED path (pad, time and target orbit; no one publishes a rocket's live position), with T+, height, speed and stage, **Follow**, and a quiet **Webcast** / **Recording** link only when Launch Library lists one. In the launches list: **Preview / Watch / Replay the climb** (the clock moves to lift-off). A failed launch is drawn up to the moment it was lost when the reported cause says when (then a burst), otherwise not flown at all, and its card gives the cause; a partial failure flies and says so. Escape closes the card; pressing Live lets the camera go ; each launch, in the list and on its card, links to its page on Space Launch Now (The Space Devs) . Pointing at a rocket shows a small preview; clicking it (or choosing the launch in the bell, which also follows it) opens its **card**: the photo, the mission's goal, mission time, height, speed, time to orbit, the climb's milestones and how long it is shown, then Mission and Record tabs and every link. **Layers → Live launches** turns the rockets and paths off |
 | New launches | objects launched in the last three days are brighter, mint, and named "New" (Layers → New launches) |
@@ -121,6 +130,7 @@ status line sit along the bottom.
 | Home page | opens with the launch screen (the rocket climbs as the globe and catalogue load, an altitude gauge beside it filling with the progress), which lifts off to reveal the page; the page itself:  the live globe as soon as its map has arrived (the objects, then the clouds and city lights, follow), real screens that change by themselves like a slideshow, how the search works, six of the 3D models, everything it can do, and **Open the tracker**. Going in before the tracker is ready shows the loading screen until it is. **About** in the tracker's top bar (the round **i** on a phone) brings it back. Skipped on arrival for share links and when switched off in Settings |
 | How it works | on the home page, eight scenes from the question to the code that answers it (← / → whenever they are on screen, the arrows, a swipe on a phone, or full screen for presenting), with the real hashing code drawn from the source and live numbers; then the live demo, and a link to the full walkthrough (live trace, hash-table statistics, the look-ahead). Also reachable from the monitor panel |
 | Phones | below 760 px the layout is built around the globe: a search field, two round buttons (sky view, and a menu: the four views as a row of icons, then autopilot, time and speed, location and share), a short four-tool tab bar, and sheets that rest on the tab bar and can be dragged to any height or tucked away. There is no time bar on a phone; a small chip appears only while time is not running live. Left alone, once the globe starts its slow turn the controls dim until they are barely there and come back at the next touch. It can be added to the home screen and then runs full screen like an app |
+| Planetarium dome | Objects → Tools → **Dome** (computers only): **Open dome window** opens a second window that shows everything as a *domemaster*, the circular fisheye picture every fulldome system takes (the centre is the top of the dome, the bottom of the circle its front). Put it on the display or capture input that feeds the dome and double-click it for full screen; you keep working in your own window and the dome follows. **View here** shows the same picture over this window, for a single display or for trying the settings. **Record** saves it as a 2K or 4K square video to convert for a dome that only plays films. Settings: where the line of sight sits on the dome, field of view, dome tilt, turn, dot size, a calibration grid (`G` in the dome window); in the sky view the dome becomes the real sky over the ground station, level with the horizon. See [docs/PLANETARIUM.md](docs/PLANETARIUM.md) |
 | Other keys | `P` save a picture, `F` full screen, `H` hide the interface, `?` all controls, `Esc` close / deselect |
 
 ## How the spatial hash works
@@ -279,6 +289,7 @@ src/
     propagate.ts         SGP4 helpers (satellite.js)        protocol.ts   message types
   render/
     scene.ts             renderer, camera, bloom, quality presets
+    dome.ts              the planetarium picture: the scene as six cube faces folded into a fisheye domemaster, on a renderer of its own
     globe.ts             Earth shader: relief, clouds and their shadows, city lights, atmosphere, close-up detail
     tiles.ts             close-up ground: map tiles streamed from NASA GIBS (Earth) and NASA Trek (Moon, Mars, Mercury), kept in a Map keyed "z/x/y"
     geoOverlay.ts        coastlines and borders, latitude / longitude grid, day / night line
@@ -322,6 +333,7 @@ src/
     flybys.ts            asteroid fly-bys                             fireballs.ts fireballs, marked on the globe
     showers.ts           meteor showers                               dsn.ts       the Deep Space Network, live
     bell.ts              the bell: happening now, ongoing, coming up  ascent.ts    rockets climbing on their estimated paths
+    dome.ts              the planetarium dome: the dome window, "View here", recording, calibration (+ dome.css)
   ui/
     inspector.ts         the selected object's four tabs          charts.ts   hand-drawn canvas charts
     monitor.ts           close-approach list (right now)          encounterPanel.ts   one pair in detail

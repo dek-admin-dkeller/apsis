@@ -1,0 +1,32 @@
+/* Planetarium dome — a section of the Objects panel (features/dome.ts). */
+
+.dome-panel { display: grid; gap: 0; min-width: 0; }
+.dome-open-row { display: flex; gap: 6px; margin-top: 2px; }
+.dome-open-row .dome-open { flex: 1; }
+.dome-rec.is-rec { border-color: var(--red); color: var(--red); }
+.dome-status { min-height: 1.45em; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+.dome-panel .field { margin-top: 8px; }
+.dome-panel .row-toggle { margin-top: 6px; }
+.dome-link { justify-self: start; margin-top: 10px; padding: 0; border: 0; background: none; color: var(--cyan); font: 500 11.5px var(--font-ui); cursor: pointer; }
+.dome-link:hover { text-decoration: underline; }
+
+/* A dome needs a computer with a second display: nothing of it on a phone. */
+@media (max-width: 760px) {
+  .obj-tile[data-section='dome'],
+  details[data-section='dome'] { display: none; }
+}
+
+/* "View here": the dome picture over the whole window. It lets the mouse through to the globe
+   beneath, so the camera still turns and zooms; only the way back takes clicks. */
+.dome-here { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; background: #000; pointer-events: none; }
+.dome-here canvas { display: block; }
+.dome-here-back {
+  position: absolute; top: 12px; right: 12px; pointer-events: auto;
+  padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 999px;
+  background: rgba(6, 10, 19, 0.7); color: var(--muted); font: 500 12px var(--font-ui); cursor: pointer;
+  opacity: 0.5; transition: opacity var(--fast), color var(--fast);
+}
+.dome-here-back:hover { opacity: 1; color: var(--text); }
+/* the interface steps aside, as with H, so a drag reaches the globe and not an unseen panel */
+body.dome-here-on #hud, body.dome-here-on #labels { opacity: 0; pointer-events: none; }
+body.dome-here-on #hud > *, body.dome-here-on .dock > * { pointer-events: none; }

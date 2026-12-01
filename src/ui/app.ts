@@ -18,6 +18,7 @@
 
 import type * as THREE from 'three';
 import type { FreshLaunch } from '../data/fresh.ts';
+import type { DomePicture } from '../render/dome.ts';
 import type { BodyId } from '../space/types.ts';
 import type { Catalog } from '../data/catalog.ts';
 import type { Observer } from '../data/ephemeris.ts';
@@ -50,7 +51,7 @@ export type SectionName =
   | 'watchlist' | 'notable' | 'type' | 'orbit' | 'appearance' // Browse
   | 'tonight' | 'launches' | 'changes' | 'newest' | 'trains' | 'lowest' // Activity
   | 'flybys' | 'fireballs' | 'showers' | 'dsn' // Activity, beyond Earth orbit
-  | 'constellations' | 'growth' | 'designer'; // Tools
+  | 'constellations' | 'growth' | 'designer' | 'dome'; // Tools
 
 /**
  * One line the search field can offer. Anything may add its own (see App.addSearch): the
@@ -206,6 +207,16 @@ export interface App {
   /** Parent for anything expressed in inertial kilometres (see "Coordinate frames" in CLAUDE.md). */
   eciGroup: THREE.Group;
   camera: THREE.PerspectiveCamera;
+
+  // ---- a second output: the planetarium dome (features/dome.ts) -------------------------
+  /** What the main view drew in its last frame (scene, camera, a scene dissolving in, bloom), to draw the same elsewhere. */
+  picture(): DomePicture;
+  /** In the sky view (standing at the ground station): the local vertical and the way the camera faces, world axes. Otherwise null. */
+  ground(): { up: THREE.Vector3; front: THREE.Vector3 } | null;
+  /** Make every texture drawable by a second WebGL renderer. Call once, before that renderer's first frame. */
+  shareTextures(): void;
+  /** Run right after each frame is drawn (null to stop). One at a time: a second call replaces the first. */
+  onRendered(run: (() => void) | null): void;
 
   // ---- being told about changes -----------------------------------------------------------
   onFrame(run: (frame: FrameInfo) => void): void;

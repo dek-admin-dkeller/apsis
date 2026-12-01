@@ -3,7 +3,7 @@ dist
 .DS_Store
 *.local
 
-# course hand-outs and working notes: not part of the published project
+# hand-outs and private working notes kept beside the code: not part of the repository
 *.pdf
 FABLE_BUILD_PROMPT.md
 .claude/

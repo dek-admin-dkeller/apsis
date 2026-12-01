@@ -620,7 +620,7 @@ function createStars(): THREE.Points {
  *
  * Texture coordinates match THREE.SphereGeometry: u = longitude / 2π, v = 0 at the south pole.
  */
-function bakeMilkyWay(renderer: THREE.WebGLRenderer): THREE.Texture {
+function bakeMilkyWay(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
   const target = new THREE.WebGLRenderTarget(4096, 2048, { depthBuffer: false, generateMipmaps: false });
   target.texture.colorSpace = THREE.SRGBColorSpace;
   target.texture.wrapS = THREE.RepeatWrapping;
@@ -763,7 +763,7 @@ function bakeMilkyWay(renderer: THREE.WebGLRenderer): THREE.Texture {
   renderer.setRenderTarget(null);
   quad.geometry.dispose();
   material.dispose();
-  return target.texture;
+  return target;
 }
 
 // ── Putting it together ─────────────────────────────────────────────────────────────────
@@ -786,15 +786,22 @@ export interface Sky {
    * Keep the group at the camera's position — the stars are drawn at a fixed radius.
    */
   backdrop(): THREE.Group;
+  /**
+   * Make the sky drawable by a second WebGL renderer (the dome's, render/dome.ts). The Milky Way
+   * is baked on the GPU into a render target, which exists only in the renderer that drew it:
+   * its pixels are read back once into an ordinary texture that any renderer can upload.
+   */
+  shareable(): void;
 }
 
 export function createSky(kit: SceneKit): Sky {
   const { scene } = kit;
 
   // The Milky Way, painted on the inside of a huge sphere.
+  let milkyTarget: THREE.WebGLRenderTarget | null = bakeMilkyWay(kit.renderer);
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(3200, 96, 48),
-    new THREE.MeshBasicMaterial({ map: bakeMilkyWay(kit.renderer), side: THREE.BackSide, depthWrite: false, depthTest: false }),
+    new THREE.MeshBasicMaterial({ map: milkyTarget.texture, side: THREE.BackSide, depthWrite: false, depthTest: false }),
   );
   dome.renderOrder = -20;
   dome.frustumCulled = false;
@@ -922,6 +929,7 @@ export function createSky(kit: SceneKit): Sky {
     transparent: true,
   });
   const ghosts = new THREE.Points(ghostGeometry, ghostMaterial);
+  ghosts.userData.screenOnly = true; // a camera-lens effect: not drawn on a planetarium dome (render/dome.ts)
   ghosts.frustumCulled = false;
   ghosts.renderOrder = 50;
   scene.add(ghosts);
@@ -1017,6 +1025,24 @@ export function createSky(kit: SceneKit): Sky {
         updatePlanets(date);
       }
     },
+    shareable() {
+      if (!milkyTarget) return;
+      const { width, height } = milkyTarget;
+      const pixels = new Uint8Array(width * height * 4);
+      kit.renderer.readRenderTargetPixels(milkyTarget, 0, 0, width, height, pixels);
+      const texture = new THREE.DataTexture(pixels, width, height);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.magFilter = THREE.LinearFilter;
+      texture.minFilter = THREE.LinearFilter;
+      texture.needsUpdate = true;
+      const material = dome.material as THREE.MeshBasicMaterial; // shared by every backdrop() copy
+      material.map = texture;
+      material.needsUpdate = true;
+      milkyTarget.dispose();
+      milkyTarget = null;
+    },
+
     backdrop() {
       const group = new THREE.Group();
       const far = new THREE.Mesh(dome.geometry, dome.material);
