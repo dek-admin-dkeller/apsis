@@ -36,3 +36,44 @@ body.dome-here-on #hud > *, body.dome-here-on .dock > * { pointer-events: none; 
 /* The panel's groups (Motion, Picture, The dome) and the two buttons that steer the dome's own camera. */
 .dome-panel .group-label { margin-top: 14px; }
 .dome-panel .dome-hold.is-on { border-color: var(--amber, #ffb454); color: var(--amber, #ffb454); }
+
+/* The dome remote (features/dome.ts): Hold, Cut and From the Sun, on screen wherever the operator
+   is while a dome is on, beside the rail and clear of the panels, the time bar and the cards. */
+.dome-remote {
+  position: fixed; left: 64px; bottom: 34px; z-index: 301;
+  display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 13px;
+  border: 1px solid var(--line-strong); border-radius: 999px; background: rgba(6, 10, 19, 0.88);
+  color: var(--muted); font: 500 12px var(--font-ui); white-space: nowrap;
+}
+.dome-remote[hidden] { display: none; }
+.dome-remote-name { color: var(--text); }
+.dome-remote-state { min-width: 11ch; font-variant-numeric: tabular-nums; }
+.dome-remote button {
+  padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: none;
+  color: var(--text); font: inherit; cursor: pointer; transition: border-color var(--fast), color var(--fast);
+}
+.dome-remote button:hover:not(:disabled) { border-color: var(--line-strong); }
+.dome-remote button.is-on { border-color: var(--amber, #ffb454); color: var(--amber, #ffb454); }
+.dome-remote button:disabled { opacity: 0.4; cursor: default; }
+/* "View here": this window IS the dome's picture, so the remote keeps out of it until pointed at. */
+body.dome-here-on .dome-remote { left: 12px; bottom: 12px; opacity: 0.4; transition: opacity var(--fast); }
+body.dome-here-on .dome-remote:hover, body.dome-here-on .dome-remote:focus-within { opacity: 1; }
+@media (max-width: 760px) { .dome-remote { display: none; } }
+
+/* The dome controls in a window of their own on the operator's screen ("All controls" on the strip):
+   the same element as the Objects panel's Dome section, lifted out so it is there at every world. */
+.dome-desk {
+  position: fixed; left: 64px; bottom: 82px; z-index: 301; width: 330px; max-width: calc(100vw - 80px);
+  max-height: calc(100vh - 150px); display: flex; flex-direction: column; overflow: hidden;
+  background: rgba(8, 13, 22, 0.96);
+}
+.dome-desk[hidden] { display: none; }
+.dome-desk-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 10px 8px 8px 14px; font: 600 13px var(--font-ui); border-bottom: 1px solid var(--line); }
+.dome-desk-close { width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.dome-desk-close:hover { color: var(--text); background: var(--hover); }
+.dome-desk-body { overflow-y: auto; padding: 10px 14px 14px; }
+body.dome-here-on .dome-desk { left: 12px; bottom: 60px; }
+.dome-aboard .btn { flex: 1 1 auto; }
+/* "View here": the picture is clean while the pointer rests. */
+body.dome-here-on.dome-rest .dome-remote, body.dome-here-on.dome-rest .dome-here-back { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+@media (max-width: 760px) { .dome-desk { display: none; } }

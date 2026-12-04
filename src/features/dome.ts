@@ -44,6 +44,11 @@ interface DomeSaved extends DomeOptions {
   size: OutputSize;
   /** In the sky view, keep the dome level with the real horizon (the planetarium's own sky). */
   level: boolean;
+  /**
+   * Aboard a spacecraft, what the audience looks out of: nothing (the open view), the Space
+   * Station's Cupola (straight down at the Earth), or a flight deck (the horizon ahead).
+   */
+  inside: 'none' | 'cupola' | 'deck';
   /** The dome follows the operator's view calmly instead of copying it. */
   calm: boolean;
   /** The fastest the dome's view may turn, degrees a second. */
@@ -59,7 +64,49 @@ interface DomeSaved extends DomeOptions {
 }
 
 const STORE = 'apsis.dome';
-const DEFAULTS: DomeSaved = { ...DOME_DEFAULTS, size: 'window', level: true, calm: true, turnDegS: 6, driftPct: 25, labels: true, auto: true, sun: false };
+/** During an autoplay, a view this far ahead of the dome (degrees) is reached by a cut, not a turn. */
+const AUTO_CUT_DEG = 25;
+const DEFAULTS: DomeSaved = { ...DOME_DEFAULTS, size: 'window', level: true, calm: true, turnDegS: 6, driftPct: 25, labels: true, auto: true, sun: false, inside: 'cupola' };
+
+/** Where the Earth's horizon sits in a flight deck's windscreen: degrees above the dome's front rim. */
+const DECK_HORIZON_DEG = 27;
+/** The Earth's radius in the tracker's scene (1 unit = 1,000 km). */
+const EARTH_UNITS = 6.371;
+
+/**
+ * How the dome is turned inside a cabin, for a craft at `position` (tracker scene, the Earth at
+ * the origin) whose camera looks along `look`.
+ *  - Cupola: the dome's top is straight down at the Earth, as the real Cupola faces.
+ *  - Flight deck: heads up, nose along the flight path, the dome's top tipped forward just far
+ *    enough that the Earth's horizon ahead lies DECK_HORIZON_DEG above the front rim, in the
+ *    windscreen: the Earth below it, the sky above. The horizon's dip follows the height
+ *    (20° at the Space Station, 81° at a geostationary satellite, where the Earth is a ball).
+ * The renderer leans a level-horizon dome forward by the dome's own tilt; that is undone here,
+ * because a cabin is painted on the dome itself, not seen through it.
+ */
+function cabinAim(cabin: 1 | 2, position: THREE.Vector3, look: THREE.Vector3, tiltDeg: number): DomeAim {
+  const zenith = position.clone().normalize();
+  const ahead = look.clone().addScaledVector(zenith, -look.dot(zenith));
+  if (ahead.lengthSq() < 1e-8) ahead.set(1, 0, 0).addScaledVector(zenith, -zenith.x);
+  ahead.normalize();
+  let top: THREE.Vector3;
+  if (cabin === 1) top = zenith.clone().negate();
+  else {
+    const disc = THREE.MathUtils.radToDeg(Math.asin(Math.min(1, EARTH_UNITS / position.length()))); // the Earth's angular radius
+    const lean = THREE.MathUtils.degToRad(90 + DECK_HORIZON_DEG - disc);
+    top = zenith.clone().multiplyScalar(Math.cos(lean)).addScaledVector(ahead, Math.sin(lean));
+  }
+  // The front, square to the top, in the plane of the flight path.
+  const front = ahead.clone().addScaledVector(top, -ahead.dot(top));
+  if (front.lengthSq() < 1e-8) front.copy(zenith).addScaledVector(top, -zenith.dot(top));
+  front.normalize();
+  const tilt = THREE.MathUtils.degToRad(tiltDeg);
+  return {
+    kind: 'horizon',
+    up: top.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(front, -Math.sin(tilt)),
+    front: front.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(top, Math.sin(tilt)),
+  };
+}
 
 function load(): DomeSaved {
   try {
@@ -116,6 +163,19 @@ export function installDome(app: App): void {
       <button class="btn dome-cut" type="button" title="Take the dome to your view at once, through a short fade to black: the planetarium’s way of making a big jump.">Cut to my view</button>
     </div>
 
+    <div class="group-label">Aboard a spacecraft</div>
+<p class="note">The audience is on board, looking out of its windows. Drag on your own screen to turn.</p>
+    <div class="dome-open-row dome-aboard">
+      <button class="btn" type="button" data-aboard="25544" title="Ride the International Space Station, about 420 km up, once round the Earth every 92 minutes">Space Station</button>
+      <button class="btn" type="button" data-aboard="48274" title="Ride China’s Tiangong space station">Tiangong</button>
+      <button class="btn" type="button" data-aboard="20580" title="Ride the Hubble Space Telescope, about 500 km up">Hubble</button>
+      <button class="btn" type="button" data-aboard="selected" title="Ride whatever is selected: any satellite, rocket stage or fragment">Selected</button>
+      <button class="btn dome-ashore" type="button" title="Back to the ordinary view of it from outside">Step off</button>
+    </div>
+    <div class="set-row" title="What the audience looks out of while aboard. Cupola: the Space Station’s seven-window dome seen from inside, straight down at the Earth passing below. Flight deck: the pilot’s seat, laid out like the Space Shuttle’s (six forward windows, two overhead), the Earth’s horizon ahead in the windscreen. Open: no cabin, the plain view from on board."><span>Looking out of</span>
+      <div class="segmented dome-cabin"><button data-value="cupola">Cupola</button><button data-value="deck">Flight deck</button><button data-value="none">Open</button></div>
+    </div>
+
     <div class="group-label">Picture</div>
     <label class="row-toggle" title="Names of satellites, worlds, spacecraft and (with their figures on) constellations, drawn in the dome’s picture"><span>Names</span><input type="checkbox" data-flag="labels" /></label>
     <label class="row-toggle" title="Orbit lines and screening cells stay on your screen but are left off the dome"><span>Hide orbit lines</span><input type="checkbox" data-flag="clean" /></label>
@@ -133,29 +193,83 @@ export function installDome(app: App): void {
     <label class="row-toggle" title="Rings every 10° of height, spokes every 30°, the rim in cyan, the front in orange. G in the dome window."><span>Calibration grid</span><input type="checkbox" class="dome-grid" /></label>
     <button class="dome-link dome-reset" type="button">Reset the dome settings</button>`;
 
-  const openButton = host.querySelector<HTMLButtonElement>('.dome-open')!;
-  const recButton = host.querySelector<HTMLButtonElement>('.dome-rec')!;
-  const hereButton = host.querySelector<HTMLButtonElement>('.dome-here-btn')!;
-  const status = host.querySelector<HTMLElement>('.dome-status')!;
-  const sizeButtons = [...host.querySelectorAll<HTMLButtonElement>('.dome-size button')];
-  const ranges = [...host.querySelectorAll<HTMLInputElement>('input[type=range]')];
-  const flags = [...host.querySelectorAll<HTMLInputElement>('input[data-flag]')];
-  const holdButton = host.querySelector<HTMLButtonElement>('.dome-hold')!;
-  const cutButton = host.querySelector<HTMLButtonElement>('.dome-cut')!;
+  // Everything above sits in one element that can be lifted out of the Objects panel into a
+  // window of its own on the operator's screen ("All controls" on the dome strip): the Objects
+  // panel does not exist at another world, and the dome's picture itself never carries a control.
+  const panel = document.createElement('div');
+  panel.className = 'dome-panel';
+  while (host.firstChild) panel.appendChild(host.firstChild);
+  host.classList.remove('dome-panel');
+  host.appendChild(panel);
+
+  const openButton = panel.querySelector<HTMLButtonElement>('.dome-open')!;
+  const recButton = panel.querySelector<HTMLButtonElement>('.dome-rec')!;
+  const hereButton = panel.querySelector<HTMLButtonElement>('.dome-here-btn')!;
+  const status = panel.querySelector<HTMLElement>('.dome-status')!;
+  const sizeButtons = [...panel.querySelectorAll<HTMLButtonElement>('.dome-size button')];
+  const cabinButtons = [...panel.querySelectorAll<HTMLButtonElement>('.dome-cabin button')];
+  const ranges = [...panel.querySelectorAll<HTMLInputElement>('input[type=range]')];
+  const flags = [...panel.querySelectorAll<HTMLInputElement>('input[data-flag]')];
+  const holdButton = panel.querySelector<HTMLButtonElement>('.dome-hold')!;
+  const cutButton = panel.querySelector<HTMLButtonElement>('.dome-cut')!;
   type Flag = 'calm' | 'labels' | 'clean' | 'sun' | 'auto' | 'ring';
-  const level = host.querySelector<HTMLInputElement>('.dome-level')!;
-  const gridBox = host.querySelector<HTMLInputElement>('.dome-grid')!;
+  const level = panel.querySelector<HTMLInputElement>('.dome-level')!;
+  const gridBox = panel.querySelector<HTMLInputElement>('.dome-grid')!;
+
+  // The dome remote: what steers the dome's own camera, on screen wherever the operator is while
+  // a dome is on. The panel above is a section of the tracker's Objects panel, which the rail
+  // at another world does not have, and "View here" hides the whole interface: Hold, Cut and
+  // From the Sun were out of reach at Mars and on the solar system, exactly where they are wanted.
+  const remote = document.createElement('div');
+  remote.className = 'dome-remote';
+  remote.hidden = true;
+  remote.innerHTML = `<span class="dome-remote-name">Dome</span><span class="dome-remote-state" aria-live="off"></span>
+    <button type="button" class="dome-remote-hold" title="Keep the dome’s view as it is while you find the next one; release it and the dome travels there calmly">Hold</button>
+    <button type="button" class="dome-remote-cut" title="Take the dome to your view at once, through a short fade to black">Cut</button>
+    <button type="button" class="dome-remote-sun" title="On the whole solar system: the dome stands at the Sun and looks out, the planets all round">From the Sun</button>
+    <button type="button" class="dome-remote-all" aria-expanded="false" title="Every dome setting, in a window on this screen: motion, names, orbit lines, aboard a spacecraft, calibration">All controls</button>`;
+  document.body.appendChild(remote);
+  const desk = document.createElement('section');
+  desk.className = 'dome-desk panel';
+  desk.hidden = true;
+  desk.setAttribute('aria-label', 'Dome controls');
+  desk.innerHTML = `<header class="dome-desk-head"><span>Dome controls</span><button type="button" class="dome-desk-close" aria-label="Close the dome controls">×</button></header><div class="dome-desk-body"></div>`;
+  document.body.appendChild(desk);
+  const deskBody = desk.querySelector<HTMLElement>('.dome-desk-body')!;
+  const remoteAll = remote.querySelector<HTMLButtonElement>('.dome-remote-all')!;
+  const setDesk = (open: boolean) => {
+    if (open === !desk.hidden) return;
+    (open ? deskBody : host).appendChild(panel);
+    desk.hidden = !open;
+    remoteAll.setAttribute('aria-expanded', String(open));
+    remoteAll.classList.toggle('is-on', open);
+    document.body.classList.toggle('dome-desk-open', open);
+  };
+  remoteAll.addEventListener('click', () => {
+    setDesk(!!desk.hidden);
+    remoteAll.blur();
+  });
+  desk.querySelector('.dome-desk-close')!.addEventListener('click', () => setDesk(false));
+  const remoteState = remote.querySelector<HTMLElement>('.dome-remote-state')!;
+  const remoteHold = remote.querySelector<HTMLButtonElement>('.dome-remote-hold')!;
+  const remoteCut = remote.querySelector<HTMLButtonElement>('.dome-remote-cut')!;
+  const remoteSun = remote.querySelector<HTMLButtonElement>('.dome-remote-sun')!;
+  // A pressed button keeps the keyboard focus, and Space would then press it again instead of pausing the clock.
+  for (const button of [remoteHold, remoteCut, remoteSun]) button.addEventListener('click', () => button.blur());
 
   const show = () => {
     for (const button of sizeButtons) button.classList.toggle('is-on', button.dataset.value === String(saved.size));
+    for (const button of cabinButtons) button.classList.toggle('is-on', button.dataset.value === saved.inside);
     for (const input of ranges) {
       const spec = SLIDERS.find((s) => s.key === input.dataset.key)!;
       input.value = String(saved[spec.key]);
       const value = saved[spec.key];
-      host.querySelector(`[data-out="${spec.key}"]`)!.textContent = `${spec.step < 1 ? value.toFixed(1) : Math.round(value)}${spec.unit}`;
+      panel.querySelector(`[data-out="${spec.key}"]`)!.textContent = `${spec.step < 1 ? value.toFixed(1) : Math.round(value)}${spec.unit}`;
     }
     for (const input of flags) input.checked = saved[input.dataset.flag as Flag];
-    holdButton.disabled = cutButton.disabled = !saved.calm;
+    holdButton.disabled = cutButton.disabled = remoteHold.disabled = remoteCut.disabled = !saved.calm;
+    remoteSun.classList.toggle('is-on', saved.sun);
+    remoteSun.setAttribute('aria-pressed', String(saved.sun));
     level.checked = saved.level;
     gridBox.checked = saved.grid;
   };
@@ -168,15 +282,20 @@ export function installDome(app: App): void {
     show();
     layout();
   });
+  for (const button of cabinButtons) button.addEventListener('click', () => {
+    const value = button.dataset.value;
+    saved.inside = value === 'deck' ? 'deck' : value === 'none' ? 'none' : 'cupola';
+    save();
+    show();
+  });
   for (const input of ranges) input.addEventListener('input', () => {
     saved[input.dataset.key as SliderKey] = Number(input.value);
     save();
     show();
     pace();
   });
-  for (const input of flags) input.addEventListener('change', () => {
-    const flag = input.dataset.flag as Flag;
-    saved[flag] = input.checked;
+  const setFlag = (flag: Flag, on: boolean) => {
+    saved[flag] = on;
     save();
     show();
     pace();
@@ -188,7 +307,8 @@ export function installDome(app: App): void {
     }
     // The view from the Sun belongs to the whole solar system: go there if we are somewhere else.
     if (flag === 'sun' && saved.sun && !app.atSun()) app.goSystem();
-  });
+  };
+  for (const input of flags) input.addEventListener('change', () => setFlag(input.dataset.flag as Flag, input.checked));
   level.addEventListener('change', () => {
     saved.level = level.checked;
     save();
@@ -199,13 +319,31 @@ export function installDome(app: App): void {
     show();
   };
   gridBox.addEventListener('change', () => setGrid(gridBox.checked));
-  host.querySelector('.dome-reset')!.addEventListener('click', () => {
+  panel.querySelector('.dome-reset')!.addEventListener('click', () => {
     saved = { ...DEFAULTS };
     save();
     show();
     layout();
     pace();
   });
+
+  // Aboard a spacecraft: the ride-along the tracker already has, one press from here. In a
+  // first-person view the dome turns about the camera's own place, so the audience is on board.
+  const aboard = async (which: string): Promise<void> => {
+    if (which !== 'selected') {
+      const sat = app.catalog()?.byNorad.get(Number(which));
+      if (!sat) return app.toast('That spacecraft is not in the catalogue just now');
+      await app.goEarth();
+      app.toggle('ride', false);
+      app.select(sat);
+    } else if (!app.selected()) return app.toast('Select a satellite first, then press Selected');
+    else await app.goEarth();
+    app.toggle('ride', true);
+  };
+  for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-aboard]')) {
+    button.addEventListener('click', () => void aboard(button.dataset.aboard!).catch((error) => console.error(error)));
+  }
+  panel.querySelector('.dome-ashore')!.addEventListener('click', () => app.toggle('ride', false));
 
   // ------------------------------------------------------------------ the dome window
 
@@ -222,6 +360,12 @@ export function installDome(app: App): void {
   let hold = false;
   let fade = 1; // 1 = full picture; a cut takes it to black and back
   let cut: 'out' | 'in' | null = null;
+  let dark = 0; // seconds spent at black in the cut under way
+  let failures = 0; // frames in a row that threw
+  let startedAt = 0; // when this dome began drawing: its first seconds compile shaders and say nothing about the machine
+  let wasFree = false; // the last frame was a first-person view (ride-along, sky view)
+  let calmSeconds = 0; // seconds in a row at a full frame rate, for giving detail back
+  let raises = 0; // times detail has been given back this session
   let fromSun = false; // the dome is standing at the Sun right now
   // "Keep it smooth": the share of full detail being drawn, and what the machine has shown it cannot hold.
   let detail = 1;
@@ -238,13 +382,30 @@ export function installDome(app: App): void {
     hold = on && saved.calm;
     holdButton.textContent = hold ? 'Release the dome' : 'Hold the dome';
     holdButton.classList.toggle('is-on', hold);
+    remoteHold.textContent = hold ? 'Release' : 'Hold';
+    remoteHold.classList.toggle('is-on', hold);
   }
-  holdButton.addEventListener('click', () => setHold(!hold));
-  cutButton.addEventListener('click', () => {
+  const cutNow = () => {
     if (!dome || cut) return;
     setHold(false);
     cut = 'out';
-  });
+  };
+  holdButton.addEventListener('click', () => setHold(!hold));
+  cutButton.addEventListener('click', cutNow);
+  remoteHold.addEventListener('click', () => setHold(!hold));
+  remoteCut.addEventListener('click', cutNow);
+  remoteSun.addEventListener('click', () => setFlag('sun', !saved.sun));
+
+  // "View here" puts the dome's picture on this very screen, and a dome's picture carries no
+  // controls: the strip and the way back show only while the pointer moves, then leave the picture clean.
+  let restTimer = 0;
+  const wake = () => {
+    document.body.classList.remove('dome-rest');
+    window.clearTimeout(restTimer);
+    restTimer = window.setTimeout(() => {
+      if (overlay && desk.hidden) document.body.classList.add('dome-rest');
+    }, 2500);
+  };
 
   const alive = (): boolean => !!dome && (overlay ? true : !!win && !win.closed);
 
@@ -267,15 +428,23 @@ export function installDome(app: App): void {
   function close(): void {
     stopRecording();
     app.onRendered(null);
-    dome?.dispose();
+    // Let go of it first: if disposing ever threw, the next frame would come back here and throw again.
+    const old = dome;
     dome = null;
+    try {
+      old?.dispose();
+    } catch (error) {
+      console.error(error);
+    }
     pace();
     setHold(false);
     canvas = null;
     if (overlay) {
       overlay.remove();
-      document.body.classList.remove('dome-here-on');
+      document.body.classList.remove('dome-here-on', 'dome-rest');
       window.removeEventListener('resize', layout);
+      window.removeEventListener('pointermove', wake);
+      window.clearTimeout(restTimer);
       overlay = null;
     } else if (win && !win.closed) win.close();
     win = null;
@@ -285,12 +454,28 @@ export function installDome(app: App): void {
     openButton.disabled = false;
     recButton.disabled = true;
     status.textContent = '';
+    remote.hidden = true;
+    setDesk(false);
     sectionNote(host, '');
   }
 
   const forward = new THREE.Vector3();
 
+  /** One dome frame. A failure here must never take the main view with it: after a second of them the dome closes. */
   function draw(): void {
+    try {
+      drawFrame();
+      failures = 0;
+    } catch (error) {
+      if (failures === 0) console.error(error);
+      if (++failures >= 30) {
+        close();
+        app.toast('The dome picture stopped after a drawing error. Open it again.');
+      }
+    }
+  }
+
+  function drawFrame(): void {
     if (!alive() || !dome) return close();
     if (!shared) {
       app.shareTextures();
@@ -302,15 +487,36 @@ export function installDome(app: App): void {
     const picture = app.picture();
 
     // Standing at the Sun, or not, is a different place altogether: change over through black.
+    // Into or out of a first-person view (a ride-along, the sky view) the operator's camera is
+    // somewhere else altogether from one frame to the next. Easing across that swept the dome
+    // through space, and sometimes through the Earth: it is a cut, back in from black.
+    const freeNow = !!picture.free;
+    if (freeNow !== wasFree) {
+      wasFree = freeNow;
+      eye.snap();
+      fade = 0;
+      cut = 'in';
+      dark = 0;
+    }
     const sunWanted = saved.sun && app.atSun();
     if (sunWanted !== fromSun && !cut) cut = 'out';
+    // An autoplay goes to its next scene with a flight across the sky. Chased at a few degrees a
+    // second the dome was still swinging round all through the next scene (104° behind, measured).
+    // So it does what a planetarium does: fades out as the flight begins, waits in the dark until
+    // the view has landed (five seconds at most), and comes back there.
+    const auto = saved.calm && !hold && app.autoplaying();
+    if (auto && !cut && eye.lagDeg > AUTO_CUT_DEG) cut = 'out';
     if (cut === 'out') {
       fade -= dt / 0.4;
       if (fade <= 0) {
         fade = 0;
-        fromSun = sunWanted;
-        eye.snap();
-        cut = 'in';
+        dark += dt;
+        if (!(auto && eye.leadDegS > 5 && dark < 5)) {
+          fromSun = sunWanted;
+          eye.snap();
+          cut = 'in';
+          dark = 0;
+        }
       }
     } else if (cut === 'in') {
       fade += dt / 0.6;
@@ -323,17 +529,26 @@ export function installDome(app: App): void {
     eye.update(picture, dt, { calm: saved.calm, turnDegS: saved.turnDegS, hold, outward: fromSun });
     // In the sky view the dome is the sky itself, level with the horizon; which way is "front"
     // follows the dome's own calm camera, not the operator's hand.
-    const ground = saved.level ? app.ground() : null;
+    const standing = app.ground();
+    const ground = saved.level ? standing : null;
+    // Aboard a spacecraft, looking out of something: the dome is turned the way that cabin
+    // faces and the renderer paints its inside over the picture. Only in the tracker, whose
+    // Earth is at the scene's origin.
+    const riding = freeNow && !standing && eye.pose.position.lengthSq() > 1;
+    const cabin: 0 | 1 | 2 = !riding || saved.inside === 'none' ? 0 : saved.inside === 'deck' ? 2 : 1;
+    forward.set(0, 0, -1).applyQuaternion(eye.pose.quaternion);
     const aim: DomeAim = ground
-      ? { kind: 'horizon', up: ground.up, front: forward.set(0, 0, -1).applyQuaternion(eye.pose.quaternion).clone() }
-      : { kind: 'camera' };
+      ? { kind: 'horizon', up: ground.up, front: forward.clone() }
+      : cabin
+        ? cabinAim(cabin, eye.pose.position, forward, saved.tiltDeg)
+        : { kind: 'camera' };
     dome.render({
       picture,
       pose: eye.pose,
       otherPose: eye.otherPose,
       aim,
-      options: { ...saved, detail, labelDeg: saved.labels ? saved.labelDeg : 0 },
-      labels: saved.labels ? app.domeLabels(eye.pose.position) : [],
+      options: { ...saved, detail, labelDeg: saved.labels && !cabin ? saved.labelDeg : 0, cabin },
+      labels: saved.labels && !cabin ? app.domeLabels(eye.pose.position) : [],
       fade,
     });
 
@@ -342,7 +557,7 @@ export function installDome(app: App): void {
       const fps = (frames * 1000) / (now - since);
       frames = 0;
       since = now;
-      if (saved.auto && fps > 5) { // (a few frames a second is a hidden or throttled window, not a slow one)
+      if (saved.auto && fps > 5 && now - startedAt > 8000) { // (a few frames a second is a hidden or throttled window, not a slow one)
         // Under ~40 frames a second for two seconds running: draw a step less sharply, then see
         // whether that helped. If it did not, the picture's detail is not what holds the frame
         // rate back (a 30 Hz output, a busy machine): put it back and leave it alone.
@@ -360,13 +575,25 @@ export function installDome(app: App): void {
             trial = { from: detail, fps, seconds: 0 };
             detail = Math.max(0.5, detail - 0.15);
             slow = 0;
+            calmSeconds = 0;
           }
+        }
+        // A slow moment passes (a scene's first sight, ground tiles arriving). After fifteen
+        // smooth seconds give a step of detail back, twice a session at most, so one hiccup
+        // does not cost sharpness for the rest of the show and it cannot see-saw either.
+        calmSeconds = !trial && fps >= 52 ? calmSeconds + 1 : 0;
+        if (detail < 0.99 && raises < 2 && calmSeconds >= 15) {
+          detail = Math.min(1, detail + 0.15);
+          raises++;
+          calmSeconds = 0;
         }
       }
       const { width, height } = dome.size;
       const behind = saved.calm && eye.lagDeg > 2 ? ` · the dome is ${Math.round(eye.lagDeg)}° behind your view${hold ? ' (held)' : ''}` : hold ? ' · held' : '';
       status.textContent = `${fmtInt(width)} × ${fmtInt(height)} · ${Math.round(fps)} frames a second${detail < 0.99 ? ` · detail ${Math.round(detail * 100)} %` : ''}${fromSun ? ' · from the Sun' : ''}${behind}${recorder ? ' · recording ' + clock(now - recordStart) : ''}`;
       sectionNote(host, recorder ? 'Recording' : 'On');
+      const lag = saved.calm && eye.lagDeg > 2 ? `${Math.round(eye.lagDeg)}° behind` : '';
+      remoteState.textContent = hold ? (lag ? `held · ${lag}` : 'held') : lag || (fromSun ? 'at the Sun' : 'with your view');
     }
   }
 
@@ -385,6 +612,13 @@ export function installDome(app: App): void {
     eye.snap();
     fade = 1;
     cut = null;
+    dark = 0;
+    failures = 0;
+    wasFree = false;
+    calmSeconds = 0;
+    raises = 0;
+    frames = 0;
+    since = startedAt = performance.now();
     fromSun = false;
     detail = 1;
     slow = 0;
@@ -395,6 +629,8 @@ export function installDome(app: App): void {
     app.onRendered(draw);
     recButton.disabled = false;
     status.textContent = 'Starting…';
+    remoteState.textContent = '';
+    remote.hidden = false;
     return true;
   }
 
@@ -488,6 +724,8 @@ export function installDome(app: App): void {
     document.body.classList.add('dome-here-on');
     win = window;
     window.addEventListener('resize', layout);
+    window.addEventListener('pointermove', wake);
+    wake();
     if (start(target)) {
       hereButton.textContent = 'Leave dome view';
       openButton.disabled = true;

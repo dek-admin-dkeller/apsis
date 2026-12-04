@@ -15,7 +15,7 @@ import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { stateAt, type Vec3 } from '../data/ephemeris.ts';
-import { EARTH_RADIUS_KM } from './scene.ts';
+import { GUIDE_LAYER, EARTH_RADIUS_KM } from './scene.ts';
 
 const SURFACE = EARTH_RADIUS_KM + 16; // km: just above terrain, clouds and map lines
 const TRACK_SAMPLES = 300;
@@ -46,6 +46,7 @@ export class GroundTrack {
       object.frustumCulled = false;
       object.visible = false;
       object.renderOrder = 1;
+      object.layers.set(GUIDE_LAYER); // guides: the dome can leave them out ("Hide orbit lines")
       parent.add(object);
     }
   }

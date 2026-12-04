@@ -117,6 +117,12 @@ export interface DomeOptions {
    * wherever it is; for seats facing one way, upright as seen from those seats, all the way over.
    */
   ring: boolean;
+  /**
+   * Paint the inside of a spacecraft over the picture, so the audience looks out through its
+   * windows: 1 the Space Station's Cupola (the dome's top is then straight down at the Earth),
+   * 2 a flight deck laid out like the Space Shuttle's (the horizon ahead in the windscreen).
+   */
+  cabin?: 0 | 1 | 2;
 }
 
 export const DOME_DEFAULTS: DomeOptions = {
@@ -163,12 +169,152 @@ const fisheyeShader = /* glsl */ `
   uniform float uSpin;       // radians
   uniform vec2 uSize;        // output size, pixels
   uniform float uGrid;
+  uniform float uCabin;      // 1: inside the Space Station's Cupola, 2: on a flight deck (0: nothing painted)
   varying vec2 vUv;
 
   vec2 faceUv(int i, vec3 d) {
     vec3 f = uToFace[i] * d;
     float depth = max(-f.z, 1e-4);
     return clamp(f.xy / depth * uFaceScale + 0.5, 0.0, 1.0);
+  }
+
+  // The scene in one direction of the dome's own frame.
+  vec3 scene(vec3 d) {
+    vec3 a = abs(d);
+    if (d.z > a.x && d.z > a.y) return texture2D(tFace5, faceUv(5, d)).rgb;
+    if (-d.z >= a.x && -d.z >= a.y) return texture2D(tFace0, faceUv(0, d)).rgb;
+    if (a.x >= a.y) return d.x > 0.0 ? texture2D(tFace1, faceUv(1, d)).rgb : texture2D(tFace2, faceUv(2, d)).rgb;
+    return d.y > 0.0 ? texture2D(tFace3, faceUv(3, d)).rgb : texture2D(tFace4, faceUv(4, d)).rgb;
+  }
+
+  // ---- The inside of a spacecraft, painted over the picture (uCabin) ----
+  // Everything is laid out in degrees on the dome: "off" from its top, azimuth from its front.
+  // Nothing here is a 3D model: the frames are flat shapes with a seal, a retaining ring that
+  // catches the light, bolts and seams, lit by what the windows let in.
+
+  float hash1(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+
+  // A direction of the dome from its angle off the top and its azimuth (0 = front), degrees.
+  vec3 dirAt(float offDeg, float azDeg) {
+    float t = radians(offDeg);
+    float ph = radians(azDeg - 90.0);
+    return vec3(sin(t) * cos(ph), sin(t) * sin(ph), -cos(t));
+  }
+
+  // How far outside a box with rounded corners (negative: inside). e is how far past its edges
+  // along each of two axes, max(low - x, x - high).
+  float roundBox(vec2 e, float corner) {
+    vec2 q = e + corner;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
+  }
+
+  vec3 cabin(vec3 c, vec2 p, float theta) {
+    float off = degrees(theta);
+    float az = mod(degrees(atan(p.x, -p.y) + uSpin) + 180.0, 360.0) - 180.0; // 0 = front, with the picture's turn
+    float sinT = max(sin(theta), 0.05);                                       // degrees of azimuth → degrees of arc
+    float alt = 90.0 - off;
+    float x = abs(az);
+    bool cupola = uCabin < 1.5;
+
+    // 1. Where the glass is: degrees outside the nearest pane (negative: looking through it).
+    float dGlass;
+    if (cupola) {
+      // The Cupola from where a head is: one round window (80 cm) straight "up" the dome, which
+      // is straight down at the Earth, out to 23°; six trapezoid windows round it from 29° to
+      // 74°, a strut every 60°. The window in the middle of the row faces the dome's front.
+      float seg = abs(mod(az + 360.0, 60.0) - 30.0);
+      float dSide = roundBox(vec2(max(29.0 - off, off - 74.0), 2.4 - seg * sinT), 1.6);
+      dGlass = min(off - 23.0, dSide);
+    } else {
+      // A flight deck laid out like the Space Shuttle's: six forward windows wrapping round the
+      // two seats with a post in the middle, two overhead windows behind the top of the dome,
+      // and two aft windows at the back.
+      float k = min(floor(x / 34.0), 2.0);
+      float a0 = 34.0 * k;
+      float a1 = k > 1.5 ? 104.0 : a0 + 34.0;
+      float t2 = (x / 104.0) * (x / 104.0);
+      float post = 1.5 / sinT;
+      float dFwd = roundBox(vec2(max(a0 + post - x, x - a1 + post) * sinT, max(10.0 + 9.0 * t2 - alt, alt - 52.0 + 14.0 * t2)), 1.6);
+      vec2 uv = off * vec2(sin(radians(az)), cos(radians(az)));              // flat, about the dome's top; +y to the front
+      float dOver = roundBox(vec2(abs(abs(uv.x) - 13.5) - 9.5, abs(uv.y + 14.0) - 14.0), 2.4);
+      float dAft = roundBox(vec2((abs(x - 157.0) - 15.0) * sinT, abs(alt - 27.0) - 12.0), 1.6);
+      dGlass = min(dFwd, min(dOver, dAft));
+    }
+
+    // Panes are several layers thick: the view darkens a little towards their edge.
+    vec3 through = c * (1.0 - 0.22 * smoothstep(-1.3, 0.0, dGlass));
+    float glass = 1.0 - smoothstep(-0.12, 0.12, dGlass);
+    if (glass > 0.999) return through;
+
+    // 2. The light the windows let in: twelve looks at the view, each capped so that one city
+    // or one satellite crossing a sample cannot make the cabin flicker.
+    vec3 amb = vec3(0.0);
+    for (int i = 0; i < 6; i++) {
+      float fi = float(i);
+      if (cupola) amb += min(scene(dirAt(14.0, fi * 60.0 + 30.0)), vec3(1.0)) + min(scene(dirAt(50.0, fi * 60.0)), vec3(1.0));
+      else amb += min(scene(dirAt(68.0, fi * 30.0 - 75.0)), vec3(1.0)) + min(scene(dirAt(50.0, fi * 30.0 - 75.0)), vec3(1.0));
+    }
+    amb /= 12.0;
+    vec3 light = (cupola ? 0.04 : 0.07) + 0.96 * mix(vec3(dot(amb, vec3(0.3333))), amb, 0.65);
+
+    // 3. What the cabin is made of.
+    float body = cupola ? 0.055 : 0.034;   // painted panels, in shadow
+    float bolt = 0.0;
+    float seam = 0.0;
+    vec3 lamp = vec3(0.0);                 // what glows by itself
+    if (cupola) {
+      // Bolts: a ring between the top window and the six, and one on the flange at the base.
+      float b1 = length(vec2(off - 26.1, (mod(az + 360.0, 10.0) - 5.0) * sinT));
+      float b2 = length(vec2(off - 79.0, (mod(az + 360.0, 5.0) - 2.5) * sinT));
+      bolt = 1.0 - smoothstep(0.2, 0.34, min(b1, b2));
+      // The flange where the Cupola joins the module, then the module's own wall.
+      body = mix(body, 0.10, smoothstep(77.4, 77.7, off) * (1.0 - smoothstep(80.3, 80.6, off)));
+      float wall = smoothstep(80.4, 80.8, off);
+      body = mix(body, 0.03, wall);
+      float spoke = abs(mod(az + 360.0, 30.0) - 15.0) * sinT;
+      seam = wall * max(1.0 - smoothstep(0.08, 0.2, spoke), 1.0 - smoothstep(0.08, 0.2, abs(off - 85.2)));
+      // The robotic workstation's two screens, behind the audience.
+      float dScreen = roundBox(vec2((abs(x - 136.0) - 11.0) * sinT, abs(off - 84.2) - 2.6), 0.35);
+      float on = 1.0 - smoothstep(-0.1, 0.1, dScreen);
+      vec2 g = vec2(az * 1.3, off * 3.0);
+      float text = step(0.6, hash1(floor(g))) * step(0.3, fract(g.y));
+      lamp += on * (vec3(0.010, 0.016, 0.026) + text * vec3(0.030, 0.045, 0.060));
+      seam *= 1.0 - on;
+    } else {
+      // The glare shield under the windscreen, then the instrument panel with its eight displays.
+      float front = 1.0 - smoothstep(108.0, 112.0, x);
+      body = mix(body, 0.09, front * smoothstep(7.6, 7.9, alt) * (1.0 - smoothstep(8.6, 8.9, alt)));
+      float cell = floor(x / 20.0);
+      float dScreen = roundBox(vec2((abs(mod(x, 20.0) - 10.0) - 8.0) * sinT, abs(alt - 4.4) - 2.5), 0.3);
+      float on = cell < 3.5 ? 1.0 - smoothstep(-0.1, 0.1, dScreen) : 0.0;
+      vec2 g = vec2(az * 1.5, alt * 3.4);
+      float text = step(0.58, hash1(floor(g))) * step(0.3, fract(g.y));
+      float rule = 1.0 - smoothstep(0.03, 0.09, abs(fract(alt * 0.9) - 0.5));
+      lamp += on * (vec3(0.004, 0.014, 0.012) + text * vec3(0.016, 0.060, 0.042) + rule * vec3(0.004, 0.016, 0.012));
+      // Overhead panel, between the windscreen and the overhead windows: rows of small lights.
+      vec2 uv = off * vec2(sin(radians(az)), cos(radians(az)));
+      float panel = step(abs(uv.x), 25.0) * step(4.0, uv.y) * step(uv.y, 35.0) * smoothstep(1.6, 2.4, dGlass);
+      vec2 sw = uv / 1.7;
+      vec2 id = floor(sw);
+      float tone = hash1(id + 7.0);
+      vec3 hue = tone < 0.6 ? vec3(1.0, 0.86, 0.62) : tone < 0.85 ? vec3(0.4, 1.0, 0.55) : vec3(1.0, 0.5, 0.2);
+      float lit = step(0.8, hash1(id)) * step(0.5, mod(id.y, 4.0));
+      lamp += panel * lit * (1.0 - smoothstep(0.1, 0.2, length(fract(sw) - 0.5))) * 0.11 * hue;
+      // Panel seams over the walls and the ceiling.
+      vec2 tile = abs(fract(uv / 12.0) - 0.5) * 12.0;
+      seam = smoothstep(2.4, 3.0, dGlass) * (1.0 - smoothstep(0.08, 0.2, min(tile.x, tile.y))) * (1.0 - on);
+    }
+
+    // 4. Put together: a black seal against the glass, a retaining ring that is brightest at
+    // its inner edge, then the body with its bolts and seams.
+    float ring = clamp((dGlass - 0.35) / 1.85, 0.0, 1.0);
+    float albedo = mix(0.004, mix(0.20, 0.085, ring), smoothstep(0.3, 0.45, dGlass));
+    albedo = mix(albedo, body, smoothstep(2.1, 2.3, dGlass));
+    albedo = mix(albedo, 0.2, bolt * smoothstep(2.1, 2.3, dGlass));
+    albedo *= 1.0 - 0.55 * seam;
+    float grain = 0.95 + 0.1 * hash1(floor(vec2(az * 9.0, off * 9.0)));
+    vec3 metal = albedo * grain * light * vec3(0.95, 0.97, 1.0) + vec3(0.002) + lamp;
+    return mix(metal, through, glass);
   }
 
   void main() {
@@ -182,13 +328,8 @@ const fisheyeShader = /* glsl */ `
     float phi = (r > 1e-6 ? atan(p.y, p.x) : 0.0) + uSpin;
     vec3 d = vec3(sin(theta) * cos(phi), sin(theta) * sin(phi), -cos(theta));
 
-    vec3 a = abs(d);
-    vec3 c;
-    if (d.z > a.x && d.z > a.y) c = texture2D(tFace5, faceUv(5, d)).rgb;
-    else if (-d.z >= a.x && -d.z >= a.y) c = texture2D(tFace0, faceUv(0, d)).rgb;
-    else if (a.x >= a.y) c = d.x > 0.0 ? texture2D(tFace1, faceUv(1, d)).rgb : texture2D(tFace2, faceUv(2, d)).rgb;
-    else c = d.y > 0.0 ? texture2D(tFace3, faceUv(3, d)).rgb : texture2D(tFace4, faceUv(4, d)).rgb;
-
+    vec3 c = scene(d);
+    if (uCabin > 0.5) c = cabin(c, p, theta);
     if (uGrid > 0.5) {
       // Calibration: rings every 10° of altitude (the 0° ring is the rim of a 180° dome), spokes
       // every 30° of azimuth, and the front of the dome marked by a warm spoke and a wedge.
@@ -255,6 +396,7 @@ class Fisheye {
         uSpin: { value: 0 },
         uSize: { value: new THREE.Vector2(1, 1) },
         uGrid: { value: 0 },
+        uCabin: { value: 0 },
       },
       vertexShader: passVertex,
       fragmentShader: fisheyeShader,
@@ -360,6 +502,7 @@ class Fisheye {
     u.uSpin.value = THREE.MathUtils.degToRad(options.spinDeg);
     u.uSize.value.set(output.width, output.height);
     u.uGrid.value = options.grid ? 1 : 0;
+    u.uCabin.value = options.cabin ?? 0;
     renderer.setRenderTarget(output);
     this.quad.render(renderer);
     renderer.setRenderTarget(keepTarget);
@@ -406,6 +549,8 @@ export class DomeCamera {
   readonly otherPose: DomePose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), near: 0.1 };
   /** How far the dome's view is behind the operator's, degrees (for the status line). */
   lagDeg = 0;
+  /** How fast the operator's own camera is turning, degrees a second (smoothed): near zero once a flight has landed. */
+  leadDegS = 0;
 
   private camera: THREE.PerspectiveCamera | null = null;
   private lastOther: THREE.PerspectiveCamera | null = null;
@@ -424,6 +569,7 @@ export class DomeCamera {
   private readonly v = new THREE.Vector3();
   private readonly w = new THREE.Vector3();
   private readonly inv = new THREE.Quaternion();
+  private readonly lastQ = new THREE.Quaternion();
 
   /** Put the dome's camera exactly where the operator's is, at the next update (a cut). */
   snap(): void {
@@ -438,6 +584,11 @@ export class DomeCamera {
     cam.getWorldQuaternion(Q);
     const free = !!picture.free || P.distanceToSquared(L) < 1e-18;
     const outward = motion.outward && !free;
+    if (this.camera === cam && dt > 1e-4) {
+      const rate = (this.lastQ.angleTo(Q) / dt) * THREE.MathUtils.RAD2DEG;
+      if (Number.isFinite(rate)) this.leadDegS += (rate - this.leadDegS) * Math.min(1, dt * 6);
+    } else if (this.camera !== cam) this.leadDegS = 0;
+    this.lastQ.copy(Q);
 
     if (this.camera !== cam) {
       // Another scene's camera has taken over. If it was the one being dissolved in, the dome
@@ -517,7 +668,10 @@ export class DomeCamera {
 
     // A world at the origin is never entered (the dome's camera can be turning about a target
     // far out while the operator's has already moved on).
-    const floor = picture.floor ?? 0;
+    // Outside the world at the origin, but never further out than the operator's own camera is:
+    // beside a rover the operator is nearer the ground than the usual floor, and the dome, held
+    // above it, looked over the rover's head.
+    const floor = Math.min(picture.floor ?? 0, P.length());
     if (floor > 0 && !free && at.lengthSq() < floor * floor) {
       if (at.lengthSq() < 1e-12) at.copy(P);
       at.setLength(floor);
@@ -544,7 +698,7 @@ export class DomeCamera {
       const scale = here > 1e-9 ? oP.distanceTo(other.target) / here : 1;
       this.otherPose.quaternion.copy(oQ).multiply(turn);
       this.otherPose.position.copy(shift).multiplyScalar(scale).applyQuaternion(oQ).add(oP);
-      const otherFloor = other.floor ?? 0;
+      const otherFloor = Math.min(other.floor ?? 0, oP.length());
       if (otherFloor > 0 && this.otherPose.position.lengthSq() < otherFloor * otherFloor) {
         if (this.otherPose.position.lengthSq() < 1e-12) this.otherPose.position.copy(oP);
         this.otherPose.position.setLength(otherFloor);
@@ -872,5 +1026,9 @@ export class DomeRenderer {
     this.pass.dispose();
     this.composer.dispose();
     this.renderer.dispose();
+    // three.js leaves its listeners on the app's shared materials, so a disposed renderer and its
+    // graphics context would stay alive; a browser allows about sixteen and then drops the oldest,
+    // which is the main view's. Give this one back now.
+    this.renderer.forceContextLoss();
   }
 }

@@ -22,6 +22,14 @@ Next steps, in order:
 4. Captions for the dome (what a selected object's card says, in a line), and a small preview
    of the dome's picture in the operator's window.
 5. Live input, once we know what their system accepts.
+6. Aboard a spacecraft, further: other craft's real windows, a ship flying between worlds, and
+   steering it (the owner's idea: "drive or steer the ship").
+7. More dome-only switches (constellations, satellites, guides), each needing a render layer
+   of its own; the Dome controls reachable away from the Earth before a dome is on.
+8. From the dome review of 4 Dec, not yet done: the space views' star backdrop is centred on
+   the operator's camera (5–7° off in From the Sun); the sixth cube face is drawn for any field
+   over 180° though only needed past 270°; names are cached by text (two objects of one name
+   share a mesh); layout follows only `resize` events; F5 in the dome window blanks it.
 
 ## Known problems to work through
 
