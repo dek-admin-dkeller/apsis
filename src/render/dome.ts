@@ -406,6 +406,8 @@ export class DomeCamera {
   readonly otherPose: DomePose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), near: 0.1 };
   /** How far the dome's view is behind the operator's, degrees (for the status line). */
   lagDeg = 0;
+  /** How fast the operator's own camera is turning, degrees a second (smoothed): near zero once a flight has landed. */
+  leadDegS = 0;
 
   private camera: THREE.PerspectiveCamera | null = null;
   private lastOther: THREE.PerspectiveCamera | null = null;
@@ -424,6 +426,7 @@ export class DomeCamera {
   private readonly v = new THREE.Vector3();
   private readonly w = new THREE.Vector3();
   private readonly inv = new THREE.Quaternion();
+  private readonly lastQ = new THREE.Quaternion();
 
   /** Put the dome's camera exactly where the operator's is, at the next update (a cut). */
   snap(): void {
@@ -438,6 +441,11 @@ export class DomeCamera {
     cam.getWorldQuaternion(Q);
     const free = !!picture.free || P.distanceToSquared(L) < 1e-18;
     const outward = motion.outward && !free;
+    if (this.camera === cam && dt > 1e-4) {
+      const rate = (this.lastQ.angleTo(Q) / dt) * THREE.MathUtils.RAD2DEG;
+      if (Number.isFinite(rate)) this.leadDegS += (rate - this.leadDegS) * Math.min(1, dt * 6);
+    } else if (this.camera !== cam) this.leadDegS = 0;
+    this.lastQ.copy(Q);
 
     if (this.camera !== cam) {
       // Another scene's camera has taken over. If it was the one being dissolved in, the dome

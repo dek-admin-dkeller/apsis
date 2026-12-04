@@ -225,6 +225,8 @@ export interface App {
    * (1, 1) puts everything back.
    */
   setPace(drift: number, hold: number): void;
+  /** Is an autoplay running (the Earth's autopilot or the guided overview)? Its scenes change with a flight across the sky. */
+  autoplaying(): boolean;
   /** Go out to the whole solar system. */
   goSystem(): void;
   /** Is the whole solar system on show with nothing chosen (the camera turning about the Sun)? */

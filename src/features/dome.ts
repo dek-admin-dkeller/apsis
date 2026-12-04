@@ -59,6 +59,8 @@ interface DomeSaved extends DomeOptions {
 }
 
 const STORE = 'apsis.dome';
+/** During an autoplay, a view this far ahead of the dome (degrees) is reached by a cut, not a turn. */
+const AUTO_CUT_DEG = 25;
 const DEFAULTS: DomeSaved = { ...DOME_DEFAULTS, size: 'window', level: true, calm: true, turnDegS: 6, driftPct: 25, labels: true, auto: true, sun: false };
 
 function load(): DomeSaved {
@@ -146,6 +148,25 @@ export function installDome(app: App): void {
   const level = host.querySelector<HTMLInputElement>('.dome-level')!;
   const gridBox = host.querySelector<HTMLInputElement>('.dome-grid')!;
 
+  // The dome remote: what steers the dome's own camera, on screen wherever the operator is while
+  // a dome is on. The panel above is a section of the tracker's Objects panel, which the rail
+  // at another world does not have, and "View here" hides the whole interface: Hold, Cut and
+  // From the Sun were out of reach at Mars and on the solar system, exactly where they are wanted.
+  const remote = document.createElement('div');
+  remote.className = 'dome-remote';
+  remote.hidden = true;
+  remote.innerHTML = `<span class="dome-remote-name">Dome</span><span class="dome-remote-state" aria-live="off"></span>
+    <button type="button" class="dome-remote-hold" title="Keep the dome’s view as it is while you find the next one; release it and the dome travels there calmly">Hold</button>
+    <button type="button" class="dome-remote-cut" title="Take the dome to your view at once, through a short fade to black">Cut</button>
+    <button type="button" class="dome-remote-sun" title="On the whole solar system: the dome stands at the Sun and looks out, the planets all round">From the Sun</button>`;
+  document.body.appendChild(remote);
+  const remoteState = remote.querySelector<HTMLElement>('.dome-remote-state')!;
+  const remoteHold = remote.querySelector<HTMLButtonElement>('.dome-remote-hold')!;
+  const remoteCut = remote.querySelector<HTMLButtonElement>('.dome-remote-cut')!;
+  const remoteSun = remote.querySelector<HTMLButtonElement>('.dome-remote-sun')!;
+  // A pressed button keeps the keyboard focus, and Space would then press it again instead of pausing the clock.
+  for (const button of [remoteHold, remoteCut, remoteSun]) button.addEventListener('click', () => button.blur());
+
   const show = () => {
     for (const button of sizeButtons) button.classList.toggle('is-on', button.dataset.value === String(saved.size));
     for (const input of ranges) {
@@ -155,7 +176,9 @@ export function installDome(app: App): void {
       host.querySelector(`[data-out="${spec.key}"]`)!.textContent = `${spec.step < 1 ? value.toFixed(1) : Math.round(value)}${spec.unit}`;
     }
     for (const input of flags) input.checked = saved[input.dataset.flag as Flag];
-    holdButton.disabled = cutButton.disabled = !saved.calm;
+    holdButton.disabled = cutButton.disabled = remoteHold.disabled = remoteCut.disabled = !saved.calm;
+    remoteSun.classList.toggle('is-on', saved.sun);
+    remoteSun.setAttribute('aria-pressed', String(saved.sun));
     level.checked = saved.level;
     gridBox.checked = saved.grid;
   };
@@ -174,9 +197,8 @@ export function installDome(app: App): void {
     show();
     pace();
   });
-  for (const input of flags) input.addEventListener('change', () => {
-    const flag = input.dataset.flag as Flag;
-    saved[flag] = input.checked;
+  const setFlag = (flag: Flag, on: boolean) => {
+    saved[flag] = on;
     save();
     show();
     pace();
@@ -188,7 +210,8 @@ export function installDome(app: App): void {
     }
     // The view from the Sun belongs to the whole solar system: go there if we are somewhere else.
     if (flag === 'sun' && saved.sun && !app.atSun()) app.goSystem();
-  });
+  };
+  for (const input of flags) input.addEventListener('change', () => setFlag(input.dataset.flag as Flag, input.checked));
   level.addEventListener('change', () => {
     saved.level = level.checked;
     save();
@@ -222,6 +245,7 @@ export function installDome(app: App): void {
   let hold = false;
   let fade = 1; // 1 = full picture; a cut takes it to black and back
   let cut: 'out' | 'in' | null = null;
+  let dark = 0; // seconds spent at black in the cut under way
   let fromSun = false; // the dome is standing at the Sun right now
   // "Keep it smooth": the share of full detail being drawn, and what the machine has shown it cannot hold.
   let detail = 1;
@@ -238,13 +262,19 @@ export function installDome(app: App): void {
     hold = on && saved.calm;
     holdButton.textContent = hold ? 'Release the dome' : 'Hold the dome';
     holdButton.classList.toggle('is-on', hold);
+    remoteHold.textContent = hold ? 'Release' : 'Hold';
+    remoteHold.classList.toggle('is-on', hold);
   }
-  holdButton.addEventListener('click', () => setHold(!hold));
-  cutButton.addEventListener('click', () => {
+  const cutNow = () => {
     if (!dome || cut) return;
     setHold(false);
     cut = 'out';
-  });
+  };
+  holdButton.addEventListener('click', () => setHold(!hold));
+  cutButton.addEventListener('click', cutNow);
+  remoteHold.addEventListener('click', () => setHold(!hold));
+  remoteCut.addEventListener('click', cutNow);
+  remoteSun.addEventListener('click', () => setFlag('sun', !saved.sun));
 
   const alive = (): boolean => !!dome && (overlay ? true : !!win && !win.closed);
 
@@ -285,6 +315,7 @@ export function installDome(app: App): void {
     openButton.disabled = false;
     recButton.disabled = true;
     status.textContent = '';
+    remote.hidden = true;
     sectionNote(host, '');
   }
 
@@ -304,13 +335,23 @@ export function installDome(app: App): void {
     // Standing at the Sun, or not, is a different place altogether: change over through black.
     const sunWanted = saved.sun && app.atSun();
     if (sunWanted !== fromSun && !cut) cut = 'out';
+    // An autoplay goes to its next scene with a flight across the sky. Chased at a few degrees a
+    // second the dome was still swinging round all through the next scene (104° behind, measured).
+    // So it does what a planetarium does: fades out as the flight begins, waits in the dark until
+    // the view has landed (five seconds at most), and comes back there.
+    const auto = saved.calm && !hold && app.autoplaying();
+    if (auto && !cut && eye.lagDeg > AUTO_CUT_DEG) cut = 'out';
     if (cut === 'out') {
       fade -= dt / 0.4;
       if (fade <= 0) {
         fade = 0;
-        fromSun = sunWanted;
-        eye.snap();
-        cut = 'in';
+        dark += dt;
+        if (!(auto && eye.leadDegS > 5 && dark < 5)) {
+          fromSun = sunWanted;
+          eye.snap();
+          cut = 'in';
+          dark = 0;
+        }
       }
     } else if (cut === 'in') {
       fade += dt / 0.6;
@@ -367,6 +408,8 @@ export function installDome(app: App): void {
       const behind = saved.calm && eye.lagDeg > 2 ? ` · the dome is ${Math.round(eye.lagDeg)}° behind your view${hold ? ' (held)' : ''}` : hold ? ' · held' : '';
       status.textContent = `${fmtInt(width)} × ${fmtInt(height)} · ${Math.round(fps)} frames a second${detail < 0.99 ? ` · detail ${Math.round(detail * 100)} %` : ''}${fromSun ? ' · from the Sun' : ''}${behind}${recorder ? ' · recording ' + clock(now - recordStart) : ''}`;
       sectionNote(host, recorder ? 'Recording' : 'On');
+      const lag = saved.calm && eye.lagDeg > 2 ? `${Math.round(eye.lagDeg)}° behind` : '';
+      remoteState.textContent = hold ? (lag ? `held · ${lag}` : 'held') : lag || (fromSun ? 'at the Sun' : 'with your view');
     }
   }
 
@@ -385,6 +428,7 @@ export function installDome(app: App): void {
     eye.snap();
     fade = 1;
     cut = null;
+    dark = 0;
     fromSun = false;
     detail = 1;
     slow = 0;
@@ -395,6 +439,8 @@ export function installDome(app: App): void {
     app.onRendered(draw);
     recButton.disabled = false;
     status.textContent = 'Starting…';
+    remoteState.textContent = '';
+    remote.hidden = false;
     return true;
   }
 

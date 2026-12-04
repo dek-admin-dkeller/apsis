@@ -3001,6 +3001,7 @@ const app: App = {
     places.setDriftScale(drift);
     cinema.pace = spaceTour.pace = hold;
   },
+  autoplaying: () => cinema.isPlaying || spaceTour.isPlaying,
   goSystem: () => void places.visitSystem(),
   atSun: () => places.atSun,
   ground: () => {

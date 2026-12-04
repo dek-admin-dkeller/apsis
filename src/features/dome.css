@@ -36,3 +36,26 @@ body.dome-here-on #hud > *, body.dome-here-on .dock > * { pointer-events: none; 
 /* The panel's groups (Motion, Picture, The dome) and the two buttons that steer the dome's own camera. */
 .dome-panel .group-label { margin-top: 14px; }
 .dome-panel .dome-hold.is-on { border-color: var(--amber, #ffb454); color: var(--amber, #ffb454); }
+
+/* The dome remote (features/dome.ts): Hold, Cut and From the Sun, on screen wherever the operator
+   is while a dome is on, beside the rail and clear of the panels, the time bar and the cards. */
+.dome-remote {
+  position: fixed; left: 64px; bottom: 34px; z-index: 301;
+  display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 13px;
+  border: 1px solid var(--line-strong); border-radius: 999px; background: rgba(6, 10, 19, 0.88);
+  color: var(--muted); font: 500 12px var(--font-ui); white-space: nowrap;
+}
+.dome-remote[hidden] { display: none; }
+.dome-remote-name { color: var(--text); }
+.dome-remote-state { min-width: 11ch; font-variant-numeric: tabular-nums; }
+.dome-remote button {
+  padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: none;
+  color: var(--text); font: inherit; cursor: pointer; transition: border-color var(--fast), color var(--fast);
+}
+.dome-remote button:hover:not(:disabled) { border-color: var(--line-strong); }
+.dome-remote button.is-on { border-color: var(--amber, #ffb454); color: var(--amber, #ffb454); }
+.dome-remote button:disabled { opacity: 0.4; cursor: default; }
+/* "View here": this window IS the dome's picture, so the remote keeps out of it until pointed at. */
+body.dome-here-on .dome-remote { left: 12px; bottom: 12px; opacity: 0.4; transition: opacity var(--fast); }
+body.dome-here-on .dome-remote:hover, body.dome-here-on .dome-remote:focus-within { opacity: 1; }
+@media (max-width: 760px) { .dome-remote { display: none; } }

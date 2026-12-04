@@ -80,7 +80,13 @@ const fragmentShader = /* glsl */ `
     vec3 pink = vec3(0.95, 0.32, 0.78);
     vec3 colour = mix(green, mix(green, pink, 0.55), smoothstep(0.5, 0.9, prob));
 
-    float alpha = clamp(glow * night * streak * pulse * depth * uStrength, 0.0, 0.85);
+    // From close by (a satellite's height, a few hundred km above the layer) and looking down
+    // through it, the glow thins so the ground still shows: at full strength it was an opaque
+    // green sheet over the whole view beside the Space Station. Edge-on it keeps its depth.
+    float near = smoothstep(0.25, 5.0, eyeLen);            // scene units: 1 = 1,000 km
+    float thin = mix(0.34 + 0.66 * edge, 1.0, near);
+
+    float alpha = clamp(glow * night * streak * pulse * depth * thin * uStrength, 0.0, 0.85);
     gl_FragColor = vec4(clamp(colour, 0.0, 1.0), alpha);
   }`;
 

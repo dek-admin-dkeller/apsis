@@ -239,7 +239,8 @@ export const WHATS_NEW: Update[] = [
     title: 'A calmer dome, with names',
     items: [
       'After the first trial on a real dome: the dome now has a camera of its own. It follows your view gently (Fastest turn, 6° a second to begin with), so a quick drag on your screen becomes a slow turn overhead. Hold the dome keeps it still while you find the next view; Cut to my view jumps there through a short fade.',
-      'While the dome is on, the idle drift runs at a quarter of its usual pace (Idle drift) and the autoplay stays twice as long on each scene.',
+      'While the dome is on, the idle drift runs at a quarter of its usual pace (Idle drift) and the autoplay stays twice as long on each scene. Between its scenes the dome fades to black and comes back at the next one, instead of swinging across the sky.',
+      'Hold, Cut and From the Sun stay on your own screen wherever you are, in a small strip beside the rail: at Mars and on the solar system as well as at the Earth.',
       'Names on the dome: satellites, worlds, spacecraft and constellations are drawn in the dome’s own picture, upright for the seats.',
       'Hide orbit lines keeps the planets’ and spacecraft’s paths on your screen and off the dome.',
       'From the Sun: on the whole solar system the dome stands at the Sun and looks out, the planets all round the audience. Turn your own view to look round, and run time to watch them move.',
