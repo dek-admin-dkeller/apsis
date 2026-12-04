@@ -268,6 +268,11 @@ it (the owner found a text-only page bland):
   phone the page grew and hitched under the finger.
 - The bar is one row at every width; below 600 px its two shortcuts are hidden (mark on the
   left, "Open the tracker" on the right). Two rows were "big and smooshed" on an iPhone.
+- **Who it is for** (`#ld-for`, `.ld-for` in landing.css; Dec 2026, after the class project
+  ended and the owner asked for a page that reads as a product): four plain columns on
+  hairlines (a dome, a classroom or talk, a desk, the real sky), each saying only what exists
+  today, and one line of what is next. No cards, no institution named, no contact details:
+  add those only when the owner gives them.
 - A small section that explains the name (the orbit drawing with its two apsides marked,
   `.ld-name`), then the footer. (A placeholder "Games" row was removed at the owner's request.)
 - The headline and lede cover both halves of the app (Earth orbit AND the solar system);
