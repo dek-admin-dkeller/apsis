@@ -14,6 +14,17 @@
  *     fulldome movies, not a browser), "Record" saves the dome window as a video: a square
  *     domemaster at 2K or 4K, to convert and hand to the planetarium.
  *
+ * What a dome needs that a monitor does not (the planetarium's first trial, Dec 2026):
+ *   - CALM MOTION. The whole field of view moves on a dome, and what is gentle on a monitor is
+ *     sickening there. The dome has a camera of its own (DomeCamera) that follows the operator's
+ *     no faster than a set turn rate; "Hold" keeps it still while the operator finds the next
+ *     view, "Cut" jumps there through black. The app's idle turning is slowed while the dome is
+ *     on (app.setPace) and the autoplay stays longer on each scene.
+ *   - NAMES in the picture itself (the app's name tags are page elements a dome never sees).
+ *   - A CLEAN picture: orbit lines stay on the operator's screen and off the dome.
+ *   - FROM THE SUN: on the whole solar system the dome stands at the Sun and looks out, the way
+ *     the operator's own view is turned — the planets all round the audience.
+ *
  * Calibration values are the dome's, not the visitor's, so they are kept apart from Settings
  * (localStorage `apsis.dome`).
  *
@@ -22,7 +33,8 @@
  */
 
 import './dome.css';
-import { DOME_DEFAULTS, DomeRenderer, type DomeAim, type DomeOptions } from '../render/dome.ts';
+import * as THREE from 'three';
+import { DOME_DEFAULTS, DomeCamera, DomeRenderer, type DomeAim, type DomeOptions } from '../render/dome.ts';
 import type { App } from '../ui/app.ts';
 import { $, fmtInt, sectionNote } from '../ui/dom.ts';
 
@@ -32,27 +44,43 @@ interface DomeSaved extends DomeOptions {
   size: OutputSize;
   /** In the sky view, keep the dome level with the real horizon (the planetarium's own sky). */
   level: boolean;
+  /** The dome follows the operator's view calmly instead of copying it. */
+  calm: boolean;
+  /** The fastest the dome's view may turn, degrees a second. */
+  turnDegS: number;
+  /** The app's idle turning while the dome is on, per cent of its usual pace. */
+  driftPct: number;
+  /** Names drawn on the dome. */
+  labels: boolean;
+  /** Lower the picture's detail when the frame rate drops. */
+  auto: boolean;
+  /** On the whole solar system, stand at the Sun and look out. */
+  sun: boolean;
 }
 
 const STORE = 'apsis.dome';
-const DEFAULTS: DomeSaved = { ...DOME_DEFAULTS, size: 2048, level: true };
+const DEFAULTS: DomeSaved = { ...DOME_DEFAULTS, size: 'window', level: true, calm: true, turnDegS: 6, driftPct: 25, labels: true, auto: true, sun: false };
 
 function load(): DomeSaved {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) ?? '{}') as Partial<DomeSaved>;
-    return { ...DEFAULTS, ...saved };
+    return { ...DEFAULTS, ...saved, detail: 1 };
   } catch {
     return { ...DEFAULTS };
   }
 }
 
-/** The sliders: setting, label, range, unit. */
-const SLIDERS: { key: 'fovDeg' | 'aimDeg' | 'tiltDeg' | 'spinDeg' | 'dotScale'; label: string; min: number; max: number; step: number; unit: string; hint: string }[] = [
-  { key: 'aimDeg', label: 'Line of sight above the front', min: 0, max: 90, step: 1, unit: '°', hint: 'Where what the camera looks at sits on the dome: 0 is the front rim, 90 the top. About 30–45 suits seats that all face one way.' },
-  { key: 'fovDeg', label: 'Field of view', min: 160, max: 230, step: 1, unit: '°', hint: 'How much of the sky the circle covers. 180° for a hemisphere; some tilted domes are wider.' },
-  { key: 'tiltDeg', label: 'Dome tilt', min: 0, max: 30, step: 1, unit: '°', hint: 'How far the dome itself leans towards the front. Used in the sky view, to keep the real horizon level.' },
-  { key: 'spinDeg', label: 'Turn the picture', min: -180, max: 180, step: 1, unit: '°', hint: 'If the dome system takes its front somewhere other than the bottom of the image.' },
-  { key: 'dotScale', label: 'Dot size', min: 0.5, max: 4, step: 0.1, unit: '×', hint: 'Satellites and stars, larger than on a screen: a dome is metres across.' },
+/** The sliders: setting, label, range, unit, and which group of the panel they belong to. */
+type SliderKey = 'fovDeg' | 'aimDeg' | 'tiltDeg' | 'spinDeg' | 'dotScale' | 'turnDegS' | 'driftPct' | 'labelDeg';
+const SLIDERS: { key: SliderKey; group: 'motion' | 'picture' | 'dome'; label: string; min: number; max: number; step: number; unit: string; hint: string }[] = [
+  { key: 'turnDegS', group: 'motion', label: 'Fastest turn', min: 2, max: 30, step: 1, unit: '°/s', hint: 'How fast the dome’s view may turn to catch up with yours. About 6° a second is calm on a large dome; a monitor’s moves are five times that.' },
+  { key: 'driftPct', group: 'motion', label: 'Idle drift', min: 0, max: 100, step: 5, unit: '%', hint: 'The slow turn round the Earth, a followed object or another world when nothing is touched, as a share of its usual pace. 0 stops it while the dome is on.' },
+  { key: 'labelDeg', group: 'picture', label: 'Name size', min: 1, max: 4, step: 0.1, unit: '°', hint: 'How tall names are on the dome, in degrees of the dome.' },
+  { key: 'aimDeg', group: 'dome', label: 'Line of sight above the front', min: 0, max: 90, step: 1, unit: '°', hint: 'Where what the camera looks at sits on the dome: 0 is the front rim, 90 the top. About 30–45 suits seats that all face one way.' },
+  { key: 'fovDeg', group: 'dome', label: 'Field of view', min: 160, max: 230, step: 1, unit: '°', hint: 'How much of the sky the circle covers. 180° for a hemisphere; some tilted domes are wider.' },
+  { key: 'tiltDeg', group: 'dome', label: 'Dome tilt', min: 0, max: 30, step: 1, unit: '°', hint: 'How far the dome itself leans towards the front. Used in the sky view, to keep the real horizon level.' },
+  { key: 'spinDeg', group: 'dome', label: 'Turn the picture', min: -180, max: 180, step: 1, unit: '°', hint: 'If the dome system takes its front somewhere other than the bottom of the image.' },
+  { key: 'dotScale', group: 'picture', label: 'Dot size', min: 0.5, max: 4, step: 0.1, unit: '×', hint: 'Satellites and stars, larger than on a screen: a dome is metres across.' },
 ];
 
 export function installDome(app: App): void {
@@ -67,6 +95,11 @@ export function installDome(app: App): void {
     }
   };
 
+  const sliders = (group: (typeof SLIDERS)[number]['group']) => SLIDERS.filter((s) => s.group === group).map((s) => `
+      <div class="field" title="${s.hint}">
+        <div class="field-head"><span>${s.label}</span><output data-out="${s.key}"></output></div>
+        <input type="range" data-key="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" aria-label="${s.label}" />
+      </div>`).join('');
   host.innerHTML = `
     <div class="dome-open-row">
       <button class="btn btn-primary dome-open" type="button" title="A second window for the dome's display: everything you do here is drawn there">Open dome window</button>
@@ -74,14 +107,28 @@ export function installDome(app: App): void {
       <button class="btn dome-rec" type="button" disabled title="Save the dome picture as a video (a domemaster) to convert and play on the dome">Record</button>
     </div>
     <p class="dome-status note"></p>
-    <div class="set-row"><span>Output</span>
+
+    <div class="group-label">Motion</div>
+    <label class="row-toggle" title="The dome has a camera of its own: it follows your view gently instead of copying every move. Off: the dome moves exactly as your screen does."><span>Calm camera</span><input type="checkbox" data-flag="calm" /></label>
+    ${sliders('motion')}
+    <div class="dome-open-row">
+      <button class="btn dome-hold" type="button" title="Keep the dome’s view as it is while you find the next one on your own screen. Release it and the dome travels there calmly.">Hold the dome</button>
+      <button class="btn dome-cut" type="button" title="Take the dome to your view at once, through a short fade to black: the planetarium’s way of making a big jump.">Cut to my view</button>
+    </div>
+
+    <div class="group-label">Picture</div>
+    <label class="row-toggle" title="Names of satellites, worlds, spacecraft and (with their figures on) constellations, drawn in the dome’s picture"><span>Names</span><input type="checkbox" data-flag="labels" /></label>
+    <label class="row-toggle" title="Orbit lines and screening cells stay on your screen but are left off the dome"><span>Hide orbit lines</span><input type="checkbox" data-flag="clean" /></label>
+    <label class="row-toggle" title="On the whole solar system the dome stands at the Sun and looks out, the way your own view is turned: the planets all round the audience. Turn your view to look round; run time to see them move."><span>From the Sun</span><input type="checkbox" data-flag="sun" /></label>
+    ${sliders('picture')}
+    <div class="set-row" title="Window: the dome window’s own pixels (best while showing live). 2K and 4K: a square of that size, for recording."><span>Output</span>
       <div class="segmented dome-size"><button data-value="window">Window</button><button data-value="2048">2K</button><button data-value="4096">4K</button></div>
     </div>
-    ${SLIDERS.map((s) => `
-      <div class="field" title="${s.hint}">
-        <div class="field-head"><span>${s.label}</span><output data-out="${s.key}"></output></div>
-        <input type="range" data-key="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" aria-label="${s.label}" />
-      </div>`).join('')}
+    <label class="row-toggle" title="When the frame rate drops, the picture is drawn a little less sharp until it is smooth again"><span>Keep it smooth</span><input type="checkbox" data-flag="auto" /></label>
+
+    <div class="group-label">The dome</div>
+    ${sliders('dome')}
+    <label class="row-toggle" title="Which way up names are drawn. Off: every seat faces the front (a tilted dome), so names read upright from there, all the way overhead. On: seats in a circle, each name’s top towards the top of the dome."><span>Seats in a circle</span><input type="checkbox" data-flag="ring" /></label>
     <label class="row-toggle" title="In the sky view the dome becomes the sky over the ground station, level with the real horizon, whichever way the camera tilts"><span>Level horizon in the sky view</span><input type="checkbox" class="dome-level" /></label>
     <label class="row-toggle" title="Rings every 10° of height, spokes every 30°, the rim in cyan, the front in orange. G in the dome window."><span>Calibration grid</span><input type="checkbox" class="dome-grid" /></label>
     <button class="dome-link dome-reset" type="button">Reset the dome settings</button>`;
@@ -91,18 +138,24 @@ export function installDome(app: App): void {
   const hereButton = host.querySelector<HTMLButtonElement>('.dome-here-btn')!;
   const status = host.querySelector<HTMLElement>('.dome-status')!;
   const sizeButtons = [...host.querySelectorAll<HTMLButtonElement>('.dome-size button')];
-  const sliders = [...host.querySelectorAll<HTMLInputElement>('input[type=range]')];
+  const ranges = [...host.querySelectorAll<HTMLInputElement>('input[type=range]')];
+  const flags = [...host.querySelectorAll<HTMLInputElement>('input[data-flag]')];
+  const holdButton = host.querySelector<HTMLButtonElement>('.dome-hold')!;
+  const cutButton = host.querySelector<HTMLButtonElement>('.dome-cut')!;
+  type Flag = 'calm' | 'labels' | 'clean' | 'sun' | 'auto' | 'ring';
   const level = host.querySelector<HTMLInputElement>('.dome-level')!;
   const gridBox = host.querySelector<HTMLInputElement>('.dome-grid')!;
 
   const show = () => {
     for (const button of sizeButtons) button.classList.toggle('is-on', button.dataset.value === String(saved.size));
-    for (const input of sliders) {
+    for (const input of ranges) {
       const spec = SLIDERS.find((s) => s.key === input.dataset.key)!;
       input.value = String(saved[spec.key]);
       const value = saved[spec.key];
-      host.querySelector(`[data-out="${spec.key}"]`)!.textContent = `${spec.unit === '×' ? value.toFixed(1) : Math.round(value)}${spec.unit}`;
+      host.querySelector(`[data-out="${spec.key}"]`)!.textContent = `${spec.step < 1 ? value.toFixed(1) : Math.round(value)}${spec.unit}`;
     }
+    for (const input of flags) input.checked = saved[input.dataset.flag as Flag];
+    holdButton.disabled = cutButton.disabled = !saved.calm;
     level.checked = saved.level;
     gridBox.checked = saved.grid;
   };
@@ -115,10 +168,26 @@ export function installDome(app: App): void {
     show();
     layout();
   });
-  for (const input of sliders) input.addEventListener('input', () => {
-    saved[input.dataset.key as (typeof SLIDERS)[number]['key']] = Number(input.value);
+  for (const input of ranges) input.addEventListener('input', () => {
+    saved[input.dataset.key as SliderKey] = Number(input.value);
     save();
     show();
+    pace();
+  });
+  for (const input of flags) input.addEventListener('change', () => {
+    const flag = input.dataset.flag as Flag;
+    saved[flag] = input.checked;
+    save();
+    show();
+    pace();
+    if (flag === 'calm' && !saved.calm) setHold(false);
+    if (flag === 'auto') {
+      detail = 1;
+      trial = null;
+      settled = false;
+    }
+    // The view from the Sun belongs to the whole solar system: go there if we are somewhere else.
+    if (flag === 'sun' && saved.sun && !app.atSun()) app.goSystem();
   });
   level.addEventListener('change', () => {
     saved.level = level.checked;
@@ -135,6 +204,7 @@ export function installDome(app: App): void {
     save();
     show();
     layout();
+    pace();
   });
 
   // ------------------------------------------------------------------ the dome window
@@ -146,6 +216,35 @@ export function installDome(app: App): void {
   let shared = false;
   let frames = 0;
   let since = performance.now();
+  // The dome's own camera, and what the operator has asked of it.
+  const eye = new DomeCamera();
+  let lastDraw = performance.now();
+  let hold = false;
+  let fade = 1; // 1 = full picture; a cut takes it to black and back
+  let cut: 'out' | 'in' | null = null;
+  let fromSun = false; // the dome is standing at the Sun right now
+  // "Keep it smooth": the share of full detail being drawn, and what the machine has shown it cannot hold.
+  let detail = 1;
+  let slow = 0;
+  let trial: { from: number; fps: number; seconds: number } | null = null; // a step down being judged
+  let settled = false; // lowering the detail did not help: something else sets the pace (a 30 Hz output, a busy machine)
+
+  /** Slow the app's own idle turning and autoplay while a dome is being driven; put them back after. */
+  function pace(): void {
+    if (dome) app.setPace(saved.driftPct / 100, saved.calm ? 2 : 1);
+    else app.setPace(1, 1);
+  }
+  function setHold(on: boolean): void {
+    hold = on && saved.calm;
+    holdButton.textContent = hold ? 'Release the dome' : 'Hold the dome';
+    holdButton.classList.toggle('is-on', hold);
+  }
+  holdButton.addEventListener('click', () => setHold(!hold));
+  cutButton.addEventListener('click', () => {
+    if (!dome || cut) return;
+    setHold(false);
+    cut = 'out';
+  });
 
   const alive = (): boolean => !!dome && (overlay ? true : !!win && !win.closed);
 
@@ -170,6 +269,8 @@ export function installDome(app: App): void {
     app.onRendered(null);
     dome?.dispose();
     dome = null;
+    pace();
+    setHold(false);
     canvas = null;
     if (overlay) {
       overlay.remove();
@@ -187,10 +288,7 @@ export function installDome(app: App): void {
     sectionNote(host, '');
   }
 
-  function aim(): DomeAim {
-    const ground = saved.level ? app.ground() : null;
-    return ground ? { kind: 'horizon', up: ground.up, front: ground.front } : { kind: 'camera' };
-  }
+  const forward = new THREE.Vector3();
 
   function draw(): void {
     if (!alive() || !dome) return close();
@@ -198,15 +296,76 @@ export function installDome(app: App): void {
       app.shareTextures();
       shared = true;
     }
-    dome.render(app.picture(), aim(), saved);
-    frames++;
     const now = performance.now();
+    const dt = Math.min(0.1, (now - lastDraw) / 1000);
+    lastDraw = now;
+    const picture = app.picture();
+
+    // Standing at the Sun, or not, is a different place altogether: change over through black.
+    const sunWanted = saved.sun && app.atSun();
+    if (sunWanted !== fromSun && !cut) cut = 'out';
+    if (cut === 'out') {
+      fade -= dt / 0.4;
+      if (fade <= 0) {
+        fade = 0;
+        fromSun = sunWanted;
+        eye.snap();
+        cut = 'in';
+      }
+    } else if (cut === 'in') {
+      fade += dt / 0.6;
+      if (fade >= 1) {
+        fade = 1;
+        cut = null;
+      }
+    }
+
+    eye.update(picture, dt, { calm: saved.calm, turnDegS: saved.turnDegS, hold, outward: fromSun });
+    // In the sky view the dome is the sky itself, level with the horizon; which way is "front"
+    // follows the dome's own calm camera, not the operator's hand.
+    const ground = saved.level ? app.ground() : null;
+    const aim: DomeAim = ground
+      ? { kind: 'horizon', up: ground.up, front: forward.set(0, 0, -1).applyQuaternion(eye.pose.quaternion).clone() }
+      : { kind: 'camera' };
+    dome.render({
+      picture,
+      pose: eye.pose,
+      otherPose: eye.otherPose,
+      aim,
+      options: { ...saved, detail, labelDeg: saved.labels ? saved.labelDeg : 0 },
+      labels: saved.labels ? app.domeLabels(eye.pose.position) : [],
+      fade,
+    });
+
+    frames++;
     if (now - since >= 1000) {
       const fps = (frames * 1000) / (now - since);
       frames = 0;
       since = now;
+      if (saved.auto && fps > 5) { // (a few frames a second is a hidden or throttled window, not a slow one)
+        // Under ~40 frames a second for two seconds running: draw a step less sharply, then see
+        // whether that helped. If it did not, the picture's detail is not what holds the frame
+        // rate back (a 30 Hz output, a busy machine): put it back and leave it alone.
+        if (trial) {
+          if (++trial.seconds >= 2) {
+            if (fps < trial.fps * 1.12) {
+              detail = trial.from;
+              settled = true;
+            }
+            trial = null;
+          }
+        } else if (!settled) {
+          slow = fps < 40 ? slow + 1 : 0;
+          if (slow >= 2 && detail > 0.5) {
+            trial = { from: detail, fps, seconds: 0 };
+            detail = Math.max(0.5, detail - 0.15);
+            slow = 0;
+          }
+        }
+      }
       const { width, height } = dome.size;
-      status.textContent = `${fmtInt(width)} × ${fmtInt(height)} · ${Math.round(fps)} frames a second${recorder ? ' · recording ' + clock(now - recordStart) : ''}`;
+      const behind = saved.calm && eye.lagDeg > 2 ? ` · the dome is ${Math.round(eye.lagDeg)}° behind your view${hold ? ' (held)' : ''}` : hold ? ' · held' : '';
+      status.textContent = `${fmtInt(width)} × ${fmtInt(height)} · ${Math.round(fps)} frames a second${detail < 0.99 ? ` · detail ${Math.round(detail * 100)} %` : ''}${fromSun ? ' · from the Sun' : ''}${behind}${recorder ? ' · recording ' + clock(now - recordStart) : ''}`;
       sectionNote(host, recorder ? 'Recording' : 'On');
     }
   }
@@ -223,6 +382,16 @@ export function installDome(app: App): void {
       return false;
     }
     layout();
+    eye.snap();
+    fade = 1;
+    cut = null;
+    fromSun = false;
+    detail = 1;
+    slow = 0;
+    trial = null;
+    settled = false;
+    lastDraw = performance.now();
+    pace();
     app.onRendered(draw);
     recButton.disabled = false;
     status.textContent = 'Starting…';

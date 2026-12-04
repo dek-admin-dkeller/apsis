@@ -32,6 +32,12 @@ const QUALITY: Record<Quality, { maxPixelRatio: number; samples: number }> = {
   fast: { maxPixelRatio: 1, samples: 0 },
 };
 
+/**
+ * Orbit lines and other guides are put on this three.js layer (every camera of the app sees it),
+ * so that the planetarium dome's picture can leave them out (render/dome.ts, `clean`).
+ */
+export const GUIDE_LAYER = 2;
+
 /** Another scene and the camera to draw it with; `target` is what that camera looks at (for its near plane). */
 export interface OtherView {
   scene: THREE.Scene;
@@ -142,6 +148,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneKit {
   controls.rotateSpeed = 0.55;
   controls.zoomSpeed = 0.9;
   controls.zoomToCursor = false;
+  camera.layers.enable(GUIDE_LAYER);
   controls.minDistance = EARTH_RADIUS * 1.12;
   controls.maxDistance = 420;
 
@@ -237,7 +244,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneKit {
       return {
         scene: renderPass.scene,
         camera: shown.camera,
-        other: other ? { scene: other.scene, camera: other.camera } : null,
+        target: shown.target,
+        other: other ? { scene: other.scene, camera: other.camera, target: other.target } : null,
         amount: other ? dissolve.amount : 0,
         bloom: bloom.enabled ? bloom.strength : 0,
       };

@@ -38,6 +38,8 @@ export class CameraRig {
   autoOrbit = true;
   /** In a whole-Earth view left alone, drift slowly around the planet. */
   earthDrift = true;
+  /** The idle turns run at this share of their usual pace (lowered while a planetarium dome is being driven). */
+  driftScale = 1;
   private idle = 0; // seconds since the user last touched the camera
   private held = false; // the view was sent to look at a particular place: do not drift off it
   private interacting = false;
@@ -184,7 +186,7 @@ export class CameraRig {
         this.idle = this.interacting ? 0 : this.idle + dt;
         if (this.autoOrbit && this.idle > 2.5) {
           const ease = Math.min(1, (this.idle - 2.5) / 2);
-          offset.applyAxisAngle(now.clone().normalize(), dt * 0.07 * ease);
+          offset.applyAxisAngle(now.clone().normalize(), dt * 0.07 * ease * this.driftScale);
         }
         controls.target.copy(now);
         camera.position.copy(now).add(offset);
@@ -197,7 +199,7 @@ export class CameraRig {
       this.idle = this.interacting ? 0 : this.idle + dt;
       if (this.earthDrift && !this.held && this.idle > 4 && controls.target.lengthSq() < 1) {
         const ease = Math.min(1, (this.idle - 4) / 4);
-        camera.position.applyAxisAngle(WORLD_UP, dt * 0.022 * ease);
+        camera.position.applyAxisAngle(WORLD_UP, dt * 0.022 * ease * this.driftScale);
       }
     }
 

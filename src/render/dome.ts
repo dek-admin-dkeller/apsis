@@ -24,24 +24,64 @@
  * Nothing here knows about the app: it takes a scene and a camera, and its own renderer, so it
  * can draw into a second window's canvas while the app's own window keeps its usual view.
  * Bloom and tone mapping are applied to the fisheye, as the app applies them to its own view.
+ *
+ * The dome has a camera of its own (DomeCamera). On a 15-metre dome the whole field of view
+ * moves, and a turn that looks gentle on a monitor is sickening: so the dome does not copy the
+ * operator's camera, it FOLLOWS it — turning no faster than a set number of degrees a second,
+ * easing in and out, closing distance at a limited rate — and can be held still while the
+ * operator looks for the next view on their own screen.
+ *
+ * Names are drawn here too (LabelLayer), in the fisheye itself: the app's own name tags are
+ * page elements laid over its window, which a dome never sees.
  */
 
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { GUIDE_LAYER } from './scene.ts';
 
 /** What the main view shows this frame (SceneKit.picture()): the dome draws the same. */
 export interface DomePicture {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
+  /** What that camera turns about and looks at (the Earth's centre, a followed satellite, a planet's dot). */
+  target: THREE.Vector3;
   /** Another scene being dissolved in (the move between the Earth and the solar system), and how far. */
-  other: { scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null;
+  other: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; target: THREE.Vector3; floor?: number } | null;
   amount: number;
   bloom: number;
+  /** A first-person view: the camera does not turn about `target`, so the dome turns about the camera's own place. */
+  free?: boolean;
+  /** The radius of a world at the scene's origin that the dome's camera must stay outside of (scene units; 0 or absent: none). */
+  floor?: number;
 }
+
+/** A name to draw on the dome. */
+export interface DomeLabel {
+  text: string;
+  /** Where the thing is, in the shown scene's axes; for `far`, its direction among the stars. */
+  at: THREE.Vector3;
+  far?: boolean;
+  /** How big the thing itself is (scene units), so that the name goes under its disc. */
+  radius?: number;
+  /** The thing being looked at: drawn warmer, and it keeps its place when names would overlap. */
+  strong?: boolean;
+  /** A quieter name (a constellation). */
+  faint?: boolean;
+}
+
+/** Where the dome's own camera is this frame (DomeCamera works it out). */
+export interface DomePose {
+  position: THREE.Vector3;
+  quaternion: THREE.Quaternion;
+  near: number;
+}
+
+
 
 /** How the dome is pointed into the scene, in the scene's (world) axes. */
 export type DomeAim =
@@ -65,6 +105,18 @@ export interface DomeOptions {
   maxFace: number;
   /** Draw the calibration grid (altitude rings, azimuth spokes, the front marked). */
   grid: boolean;
+  /** Leave orbit lines and other guides (GUIDE_LAYER) out of the dome's picture. */
+  clean: boolean;
+  /** Height of the names on the dome, degrees (0: no names). */
+  labelDeg: number;
+  /** Share of the full face resolution to draw at, 0.5–1: lowered when the frame rate needs it. */
+  detail: number;
+  /**
+   * Seats in a ring, facing the middle (false: every seat faces the front, as under a tilted
+   * dome). It decides which way up a name is drawn: for a ring, its top towards the dome's top
+   * wherever it is; for seats facing one way, upright as seen from those seats, all the way over.
+   */
+  ring: boolean;
 }
 
 export const DOME_DEFAULTS: DomeOptions = {
@@ -75,6 +127,10 @@ export const DOME_DEFAULTS: DomeOptions = {
   dotScale: 1.6,
   maxFace: 2048,
   grid: false,
+  clean: true,
+  labelDeg: 2.2,
+  detail: 1,
+  ring: false,
 };
 
 /** Each face sees a little more than 90° so that filtering never reads past an edge (no seams). */
@@ -170,8 +226,8 @@ class Fisheye {
   private faceSize = 0;
   private readonly material: THREE.ShaderMaterial;
   private readonly quad: FullScreenQuad;
-  private readonly domeQuat = new THREE.Quaternion();
-  private readonly position = new THREE.Vector3();
+  /** The dome's orientation in the scene after the last draw (the names are placed with it). */
+  readonly domeQuat = new THREE.Quaternion();
   /**
    * Point-sprite materials found in the scene (uPixelRatio), and objects that belong to a flat
    * screen only (`userData.screenOnly`: the lens flare), looked up again now and then.
@@ -212,24 +268,26 @@ class Fisheye {
   private ensureFaces(outputPx: number, options: DomeOptions): void {
     // Pixels per radian of the fisheye (outputPx across fovDeg), and of a face at its centre.
     const perRadian = outputPx / THREE.MathUtils.degToRad(options.fovDeg);
-    const wanted = Math.round(THREE.MathUtils.clamp(2 * perRadian * FACE_TAN, 256, options.maxFace) / 16) * 16;
+    const detail = THREE.MathUtils.clamp(options.detail, 0.4, 1);
+    const wanted = Math.round(THREE.MathUtils.clamp(2 * perRadian * FACE_TAN * detail, 256, options.maxFace) / 16) * 16;
     if (wanted === this.faceSize) return;
     for (const target of this.targets) target.dispose();
     this.faceSize = wanted;
-    // Anti-aliasing only while it is cheap: six multisampled 2048² buffers would be ~800 MB.
-    const samples = wanted <= 1024 ? 4 : 0;
+    // Multisampling while the memory allows: four samples up to 1024², two up to 1536² (five such
+    // faces are ~280 MB) unless the detail has been lowered to keep the frame rate, none above
+    // (the smoothing pass after the fold then does what it can).
+    const samples = wanted <= 1024 ? 4 : wanted <= 1536 && detail > 0.99 ? 2 : 0;
     this.targets = FACES.map(() => new THREE.WebGLRenderTarget(wanted, wanted, { type: THREE.HalfFloatType, samples }));
     this.targets.forEach((target, i) => (this.material.uniforms[`tFace${i}`].value = target.texture));
   }
 
   /** The dome's orientation in the scene, this frame. */
-  private orient(camera: THREE.PerspectiveCamera, aim: DomeAim, options: DomeOptions): void {
+  private orient(pose: DomePose, aim: DomeAim, options: DomeOptions): void {
     if (aim.kind === 'camera') {
       // Turn the camera's frame back about its own x axis so that its line of sight lands
       // aimDeg above the front rim: the dome's top is then (90 − aimDeg) "above" the camera's view.
       const lift = THREE.MathUtils.degToRad(90 - options.aimDeg);
-      camera.getWorldQuaternion(this.domeQuat);
-      this.domeQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), lift));
+      this.domeQuat.copy(pose.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), lift));
       return;
     }
     // Level with the ground. The dome's top leans towards the front by the dome's own tilt, so
@@ -267,11 +325,11 @@ class Fisheye {
     return this.found;
   }
 
-  draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, aim: DomeAim,
+  /** `camera` is the app's own (its far plane and layers are borrowed); `pose` is where the dome looks from. */
+  draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, pose: DomePose, aim: DomeAim,
     options: DomeOptions, output: THREE.WebGLRenderTarget): void {
     this.ensureFaces(Math.min(output.width, output.height), options);
-    this.orient(camera, aim, options);
-    camera.getWorldPosition(this.position);
+    this.orient(pose, aim, options);
     const { sprites, screenOnly } = this.lookUp(scene);
     const saved = sprites.map((m) => m.uniforms.uPixelRatio.value as number);
     sprites.forEach((m, i) => (m.uniforms.uPixelRatio.value = saved[i] * options.dotScale));
@@ -282,11 +340,11 @@ class Fisheye {
     for (let i = 0; i < FACES.length; i++) {
       if (i === 5 && !behind) continue;
       const face = this.faces[i];
-      face.position.copy(this.position);
+      face.position.copy(pose.position);
       face.quaternion.copy(this.domeQuat).multiply(this.faceQuat[i]);
-      face.layers.mask = camera.layers.mask;
-      if (face.near !== camera.near || face.far !== camera.far) {
-        face.near = camera.near;
+      face.layers.mask = options.clean ? camera.layers.mask & ~(1 << GUIDE_LAYER) : camera.layers.mask;
+      if (Math.abs(face.near - pose.near) > pose.near * 0.05 || face.far !== camera.far) {
+        face.near = pose.near;
         face.far = camera.far;
         face.updateProjectionMatrix();
       }
@@ -316,23 +374,387 @@ class Fisheye {
   }
 }
 
-/** The first pass of the dome's composer: the fisheye of the scene (and of a second one, dissolved in). */
+// ------------------------------------------------------------------------------------------
+// The dome's own camera
+
+/** How the dome's camera follows the operator's. */
+export interface DomeMotion {
+  /** Follow calmly (false: copy the operator's camera exactly, as a monitor would). */
+  calm: boolean;
+  /** The fastest the dome's view may turn, degrees a second. Distance closes at a matching pace. */
+  turnDegS: number;
+  /** Stay as it is while the operator finds the next view; released, the dome travels there. */
+  hold: boolean;
+  /** Stand AT what the operator's camera turns about (the Sun) and look outwards, the same way the operator looks. */
+  outward: boolean;
+}
+
+const GAIN = 1.6; // per second: how hard the last few degrees are closed (a soft landing)
+const RAMP_S = 0.9; // seconds to reach full speed from rest (a soft start)
+
+/**
+ * The pose the dome is drawn from. Each frame it is worked out RELATIVE to what the operator's
+ * camera turns about (`target`): an orientation, a distance (changed by ratio: a move from
+ * 30,000 km to 50 m is thirteen halvings, each as long as the last) and the side of the target
+ * the camera is on, in the camera's own axes. So a turn of the operator's view becomes a turn of
+ * the dome's about the same point, never a cut through the planet; and a target that carries the
+ * operator's camera along (a followed satellite) carries the dome's with it.
+ */
+export class DomeCamera {
+  readonly pose: DomePose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), near: 0.1 };
+  /** The pose for the scene being dissolved in: the same lag behind ITS camera. */
+  readonly otherPose: DomePose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), near: 0.1 };
+  /** How far the dome's view is behind the operator's, degrees (for the status line). */
+  lagDeg = 0;
+
+  private camera: THREE.PerspectiveCamera | null = null;
+  private lastOther: THREE.PerspectiveCamera | null = null;
+  private readonly q = new THREE.Quaternion();
+  private readonly at = new THREE.Vector3(); // where the dome's camera is, in the scene
+  private free = false;
+  private outward = false;
+  private readonly carry = new THREE.Vector3(); // what is left of a jump in position, fading out
+  private omega = 0; // radians a second
+  private zoom = 0; // e-folds of distance a second
+  private readonly lastP = new THREE.Vector3();
+  private readonly lastL = new THREE.Vector3();
+  private readonly P = new THREE.Vector3();
+  private readonly Q = new THREE.Quaternion();
+  private readonly u = new THREE.Vector3();
+  private readonly v = new THREE.Vector3();
+  private readonly w = new THREE.Vector3();
+  private readonly inv = new THREE.Quaternion();
+
+  /** Put the dome's camera exactly where the operator's is, at the next update (a cut). */
+  snap(): void {
+    this.camera = null;
+  }
+
+  update(picture: DomePicture, dt: number, motion: DomeMotion): void {
+    const { P, Q, u, v, w, inv, q, at, pose } = this;
+    const cam = picture.camera;
+    const L = picture.target;
+    cam.getWorldPosition(P);
+    cam.getWorldQuaternion(Q);
+    const free = !!picture.free || P.distanceToSquared(L) < 1e-18;
+    const outward = motion.outward && !free;
+
+    if (this.camera !== cam) {
+      // Another scene's camera has taken over. If it was the one being dissolved in, the dome
+      // carries on from where it was drawing that scene; anything else is a cut.
+      if (this.camera !== null && cam === this.lastOther) {
+        q.copy(this.otherPose.quaternion);
+        at.copy(this.otherPose.position);
+      } else {
+        q.copy(Q);
+        at.copy(P);
+      }
+      this.carry.set(0, 0, 0);
+      this.omega = this.zoom = 0;
+      this.camera = cam;
+      this.free = free;
+      this.outward = outward;
+      this.lastP.copy(P);
+      this.lastL.copy(L);
+    } else if (free !== this.free || outward !== this.outward) {
+      // Into or out of a first-person view, or of the view from the centre: the dome's camera
+      // stays where it is and the difference fades, rather than jump.
+      if (free || outward) this.carry.copy(at).sub(outward ? L : P);
+      else this.carry.set(0, 0, 0);
+      this.free = free;
+      this.outward = outward;
+    }
+
+    // A target that moves and takes the operator's camera with it (a followed satellite at
+    // 7 km/s, a planet with the clock running) takes the dome's camera too. A target that
+    // moves on its own — a flight from one thing to another — does not: the dome's camera then
+    // makes its own calm way to the new view from where it stands.
+    v.copy(L).sub(this.lastL);
+    w.copy(P).sub(this.lastP).sub(v);
+    if (v.lengthSq() > 0 && w.lengthSq() <= 0.25 * v.lengthSq()) at.add(v);
+    this.lastP.copy(P);
+    this.lastL.copy(L);
+
+    if (!motion.calm) {
+      q.copy(Q);
+      at.copy(P);
+      this.carry.set(0, 0, 0);
+      this.omega = this.zoom = 0;
+    } else if (!motion.hold && dt > 0) {
+      const step = Math.min(dt, 0.1);
+      const maxTurn = THREE.MathUtils.degToRad(Math.max(0.5, motion.turnDegS));
+      // Turning: as fast as the gap asks, never faster than the limit, and gathering speed gently.
+      const before = inv.copy(q).invert();
+      const angle = q.angleTo(Q);
+      this.omega = Math.min(angle * GAIN, maxTurn, this.omega + (maxTurn * step) / RAMP_S);
+      if (angle > 1e-7) q.rotateTowards(Q, Math.min(angle, this.omega * step));
+      if (!free) {
+        // Where the dome's camera is, seen from the target: how far, and on which side in the
+        // camera's own axes (normally straight behind its line of sight). Turning the view turns
+        // the camera about the target, as the operator's own drag does — never through it.
+        v.copy(at).sub(L);
+        const have = Math.max(v.length(), 1e-9);
+        u.copy(v).divideScalar(have).applyQuaternion(before);
+        w.copy(P).sub(L);
+        const wantLength = Math.max(w.length(), 1e-9);
+        // Distance: the same shape as the turn, in halvings and doublings a second.
+        const maxZoom = Math.max(0.5, motion.turnDegS) / 12;
+        const gap = Math.log(wantLength / have);
+        const speed = THREE.MathUtils.clamp(gap * GAIN, -maxZoom, maxZoom);
+        this.zoom = Math.abs(speed) < Math.abs(this.zoom) || speed * this.zoom < 0
+          ? speed
+          : Math.sign(speed) * Math.min(Math.abs(speed), Math.abs(this.zoom) + (maxZoom * step) / RAMP_S);
+        const move = Math.abs(gap) < Math.abs(this.zoom * step) ? gap : this.zoom * step;
+        // The side: eased at the turn's own pace (it moves the target across the dome just as a turn does).
+        w.divideScalar(wantLength).applyQuaternion(inv.copy(Q).invert());
+        const off = u.angleTo(w);
+        if (off > 1e-6) u.lerp(w, Math.min(1, (Math.min(off * GAIN, maxTurn) * step) / off)).normalize();
+        at.copy(u).applyQuaternion(q).multiplyScalar(have * Math.exp(move)).add(L);
+      } else at.copy(P);
+      this.carry.multiplyScalar(Math.exp(-step / 1.2));
+    }
+    this.lagDeg = THREE.MathUtils.radToDeg(q.angleTo(Q));
+
+    // A world at the origin is never entered (the dome's camera can be turning about a target
+    // far out while the operator's has already moved on).
+    const floor = picture.floor ?? 0;
+    if (floor > 0 && !free && at.lengthSq() < floor * floor) {
+      if (at.lengthSq() < 1e-12) at.copy(P);
+      at.setLength(floor);
+    }
+    pose.quaternion.copy(q);
+    if (free) pose.position.copy(P);
+    else if (outward) pose.position.copy(L);
+    else pose.position.copy(at);
+    pose.position.add(this.carry);
+    // The near plane as the app sets its own: a fiftieth of the way to what is looked at.
+    pose.near = free || outward ? cam.near : THREE.MathUtils.clamp(pose.position.distanceTo(L) * 0.02, 0.000004, 0.5);
+
+    // The scene being dissolved in shows the same world from the same side: give its camera the
+    // same lag, in that camera's own axes and at that scene's scale.
+    const other = picture.other;
+    this.lastOther = other ? other.camera : null;
+    if (other) {
+      inv.copy(Q).invert();
+      const turn = inv.clone().multiply(pose.quaternion); // the dome's turn away from the operator's view, in the camera's axes
+      const shift = pose.position.clone().sub(P).applyQuaternion(inv); // and its displacement
+      const here = P.distanceTo(L);
+      const oP = other.camera.getWorldPosition(new THREE.Vector3());
+      const oQ = other.camera.getWorldQuaternion(new THREE.Quaternion());
+      const scale = here > 1e-9 ? oP.distanceTo(other.target) / here : 1;
+      this.otherPose.quaternion.copy(oQ).multiply(turn);
+      this.otherPose.position.copy(shift).multiplyScalar(scale).applyQuaternion(oQ).add(oP);
+      const otherFloor = other.floor ?? 0;
+      if (otherFloor > 0 && this.otherPose.position.lengthSq() < otherFloor * otherFloor) {
+        if (this.otherPose.position.lengthSq() < 1e-12) this.otherPose.position.copy(oP);
+        this.otherPose.position.setLength(otherFloor);
+      }
+      this.otherPose.near = other.camera.near;
+    }
+  }
+}
+
+// ------------------------------------------------------------------------------------------
+// Names on the dome
+
+interface LabelEntry {
+  mesh: THREE.Mesh;
+  material: THREE.MeshBasicMaterial;
+  texture: THREE.CanvasTexture;
+  aspect: number; // width over height
+  alpha: number;
+  seen: boolean;
+}
+
+const LABEL_PX = 64; // height of a name's own picture
+const NORMAL = new THREE.Color(0.82, 0.89, 0.98);
+const STRONG = new THREE.Color(1, 0.82, 0.5);
+const FAINT = new THREE.Color(0.5, 0.62, 0.82);
+
+/**
+ * Names drawn straight into the fisheye, after the fold: each is a small picture of its text
+ * placed where its object falls on the dome, standing upright for the audience (its top
+ * towards the dome's top), under the object. Drawn here rather than in the scene because a
+ * flat name in the scene would be cut and bent where two cube faces meet.
+ */
+class LabelLayer {
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private readonly geometry = new THREE.PlaneGeometry(1, 1);
+  private readonly entries = new Map<string, LabelEntry>();
+  private font = '';
+  private last = performance.now();
+
+  private entry(label: DomeLabel): LabelEntry {
+    let entry = this.entries.get(label.text);
+    if (entry) return entry;
+    if (!this.font) this.font = `600 40px ${getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif'}`;
+    const canvas = document.createElement('canvas');
+    let g = canvas.getContext('2d')!;
+    g.font = this.font;
+    canvas.width = Math.min(1024, Math.ceil(g.measureText(label.text).width) + 28);
+    canvas.height = LABEL_PX;
+    g = canvas.getContext('2d')!;
+    g.font = this.font;
+    g.textBaseline = 'middle';
+    // A soft dark edge, so a name stays readable across a sunlit cloud.
+    g.shadowColor = 'rgba(0, 0, 0, 0.95)';
+    g.shadowBlur = 7;
+    g.fillStyle = '#fff';
+    for (let pass = 0; pass < 2; pass++) g.fillText(label.text, 14, LABEL_PX / 2 + 2);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false });
+    const mesh = new THREE.Mesh(this.geometry, material);
+    mesh.matrixAutoUpdate = false;
+    mesh.frustumCulled = false;
+    this.scene.add(mesh);
+    entry = { mesh, material, texture, aspect: canvas.width / canvas.height, alpha: 0, seen: false };
+    this.entries.set(label.text, entry);
+    return entry;
+  }
+
+  draw(renderer: THREE.WebGLRenderer, labels: DomeLabel[], eye: THREE.Vector3, domeQuat: THREE.Quaternion, floor: number,
+    options: DomeOptions, output: THREE.WebGLRenderTarget, strength: number): void {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    for (const entry of this.entries.values()) entry.seen = false;
+
+    const halfFov = THREE.MathUtils.degToRad(options.fovDeg / 2);
+    const spin = THREE.MathUtils.degToRad(options.spinDeg);
+    const radiusPx = 0.5 * Math.min(output.width, output.height);
+    const sx = radiusPx / (output.width / 2), sy = radiusPx / (output.height / 2);
+    const height = THREE.MathUtils.degToRad(options.labelDeg) / halfFov; // in units of the circle's radius
+    const toDome = domeQuat.clone().invert();
+    const dir = new THREE.Vector3();
+    const placed: { x: number; y: number; rx: number; ry: number; w: number }[] = [];
+    // The thing looked at first, then in the order given: an earlier name keeps its place.
+    const order = options.labelDeg > 0 && strength > 0 ? [...labels].sort((a, b) => Number(!!b.strong) - Number(!!a.strong)) : [];
+    for (const label of order) {
+      let distance = Infinity;
+      if (label.far) dir.copy(label.at).normalize();
+      else {
+        dir.copy(label.at).sub(eye);
+        distance = dir.length();
+        if (distance < 1e-9) continue;
+        dir.divideScalar(distance);
+      }
+      if (floor > 0) {
+        // Is the world at the origin in the way?
+        const along = -eye.dot(dir);
+        const miss = eye.lengthSq() - along * along;
+        const body = floor * 0.985;
+        if (along > 0 && miss < body * body && along - Math.sqrt(body * body - miss) < distance) continue;
+      }
+      const size = label.radius && Number.isFinite(distance) ? Math.atan(label.radius / distance) : 0;
+      if (size > 0.45) continue; // a world that fills the dome needs no name on it
+      dir.applyQuaternion(toDome);
+      const r = Math.acos(THREE.MathUtils.clamp(-dir.z, -1, 1)) / halfFov;
+      if (r > 0.96) continue;
+      const phi = Math.atan2(dir.y, dir.x) - spin;
+      // Which way up. Seats in a ring: the top of the text towards the dome's top, wherever it
+      // is (close to the top itself that has no meaning, so there it eases back to upright for
+      // the front). Seats that all face the front: people lean back to look overhead and behind,
+      // they do not turn round, so "up" runs from the front rim over the top to the back, and
+      // only turns towards the dome's top out at the sides.
+      let lean: number;
+      if (options.ring) {
+        lean = phi + Math.PI / 2;
+        lean = Math.atan2(Math.sin(lean), Math.cos(lean)) * THREE.MathUtils.smoothstep(r, 0.08, 0.3);
+      } else lean = Math.asin(THREE.MathUtils.clamp(r * Math.cos(phi), -1, 1));
+      const rx = Math.cos(lean), ry = Math.sin(lean);
+      const ux = -ry, uy = rx;
+      const entry = this.entry(label);
+      const width = height * entry.aspect;
+      const drop = size / halfFov + height * 0.75;
+      const x = r * Math.cos(phi) - ux * drop, y = r * Math.sin(phi) - uy * drop;
+      if (Math.hypot(x, y) > 0.985) continue;
+      if (!label.strong && placed.some((other) => {
+        const dx = x - other.x, dy = y - other.y;
+        return Math.abs(dx * other.rx + dy * other.ry) < (width + other.w) / 2 && Math.abs(-dx * other.ry + dy * other.rx) < height * 1.05;
+      })) continue;
+      placed.push({ x, y, rx, ry, w: width });
+      entry.seen = true;
+      entry.material.color.copy(label.strong ? STRONG : label.faint ? FAINT : NORMAL);
+      entry.mesh.matrix.set(
+        rx * width * sx, ux * height * sx, 0, x * sx,
+        ry * width * sy, uy * height * sy, 0, y * sy,
+        0, 0, 1, 0,
+        0, 0, 0, 1);
+      // Names fade out towards the rim, where a dome's picture is lowest and most stretched.
+      entry.mesh.userData.rim = 1 - THREE.MathUtils.smoothstep(r, 0.88, 0.96);
+    }
+
+    let any = false;
+    for (const [text, entry] of this.entries) {
+      entry.alpha = THREE.MathUtils.clamp(entry.alpha + (entry.seen ? dt : -dt) / 0.35, 0, 1);
+      if (entry.alpha <= 0 && !entry.seen) {
+        entry.mesh.visible = false;
+        if (this.entries.size > 160) {
+          this.scene.remove(entry.mesh);
+          entry.material.dispose();
+          entry.texture.dispose();
+          this.entries.delete(text);
+        }
+        continue;
+      }
+      entry.mesh.visible = true;
+      entry.material.opacity = entry.alpha * strength * ((entry.mesh.userData.rim as number | undefined) ?? 1) * 0.92;
+      any = true;
+    }
+    if (!any) return;
+    const keepTarget = renderer.getRenderTarget();
+    const keepClear = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.setRenderTarget(output);
+    renderer.render(this.scene, this.camera);
+    renderer.autoClear = keepClear;
+    renderer.setRenderTarget(keepTarget);
+  }
+
+  dispose(): void {
+    for (const entry of this.entries.values()) {
+      entry.material.dispose();
+      entry.texture.dispose();
+    }
+    this.entries.clear();
+    this.geometry.dispose();
+  }
+}
+
+// ------------------------------------------------------------------------------------------
+
+/** Everything one frame of the dome needs. */
+export interface DomeFrame {
+  picture: DomePicture;
+  pose: DomePose;
+  otherPose: DomePose;
+  aim: DomeAim;
+  options: DomeOptions;
+  labels: DomeLabel[];
+  /** 1 normally; towards 0 the picture goes to black (a cut is made through black). */
+  fade: number;
+}
+
+/** The first pass of the dome's composer: the fisheye of the scene (and of a second one, dissolved in), then the names. */
 class DomePass extends Pass {
-  picture: DomePicture | null = null;
-  aim: DomeAim = { kind: 'camera' };
-  options: DomeOptions = { ...DOME_DEFAULTS };
+  frame: DomeFrame | null = null;
   private readonly fisheye = new Fisheye();
+  private readonly labels = new LabelLayer();
   private second: THREE.WebGLRenderTarget | null = null;
   private readonly mix = new THREE.ShaderMaterial({
-    uniforms: { tFrom: { value: null }, tTo: { value: null }, uAmount: { value: 0 } },
+    uniforms: { tFrom: { value: null }, tTo: { value: null }, uAmount: { value: 0 }, uFade: { value: 1 } },
     vertexShader: passVertex,
     fragmentShader: /* glsl */ `
       uniform sampler2D tFrom;
       uniform sampler2D tTo;
       uniform float uAmount;
+      uniform float uFade;
       varying vec2 vUv;
       void main() {
-        gl_FragColor = vec4(mix(texture2D(tFrom, vUv).rgb, texture2D(tTo, vUv).rgb, clamp(uAmount, 0.0, 1.0)), 1.0);
+        gl_FragColor = vec4(mix(texture2D(tFrom, vUv).rgb, texture2D(tTo, vUv).rgb, clamp(uAmount, 0.0, 1.0)) * clamp(uFade, 0.0, 1.0), 1.0);
       }`,
   });
   private readonly mixQuad = new FullScreenQuad(this.mix);
@@ -343,30 +765,33 @@ class DomePass extends Pass {
   }
 
   render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget): void {
-    const picture = this.picture;
-    if (!picture) return;
-    this.fisheye.draw(renderer, picture.scene, picture.camera, this.aim, this.options, readBuffer);
+    const frame = this.frame;
+    if (!frame) return;
+    const { picture, options, aim } = frame;
+    let amount = 0;
     if (picture.other && picture.amount > 0) {
       if (!this.second || this.second.width !== readBuffer.width || this.second.height !== readBuffer.height) {
         this.second?.dispose();
         this.second = new THREE.WebGLRenderTarget(readBuffer.width, readBuffer.height, { type: THREE.HalfFloatType });
       }
-      // The scene coming in is seen from its own camera, but pointed as the dome is pointed now.
-      this.fisheye.draw(renderer, picture.other.scene, picture.other.camera, this.aim, this.options, this.second);
-      this.mix.uniforms.tFrom.value = readBuffer.texture;
+      // The scene coming in first, so that the dome's orientation left behind is the shown scene's (the names use it).
+      this.fisheye.draw(renderer, picture.other.scene, picture.other.camera, frame.otherPose, aim, options, this.second);
       this.mix.uniforms.tTo.value = this.second.texture;
-      this.mix.uniforms.uAmount.value = picture.amount;
-    } else {
-      this.mix.uniforms.tFrom.value = readBuffer.texture;
-      this.mix.uniforms.tTo.value = readBuffer.texture;
-      this.mix.uniforms.uAmount.value = 0;
-    }
+      amount = picture.amount;
+    } else this.mix.uniforms.tTo.value = readBuffer.texture;
+    this.fisheye.draw(renderer, picture.scene, picture.camera, frame.pose, aim, options, readBuffer);
+    this.mix.uniforms.tFrom.value = readBuffer.texture;
+    this.mix.uniforms.uAmount.value = amount;
+    this.mix.uniforms.uFade.value = frame.fade;
     renderer.setRenderTarget(writeBuffer);
     this.mixQuad.render(renderer);
+    // Names belong to the scene being shown: they fade with it as another scene comes in.
+    this.labels.draw(renderer, frame.labels, frame.pose.position, this.fisheye.domeQuat, picture.floor ?? 0, options, writeBuffer, frame.fade * (1 - amount));
   }
 
   dispose(): void {
     this.fisheye.dispose();
+    this.labels.dispose();
     this.second?.dispose();
     this.mix.dispose();
     this.mixQuad.dispose();
@@ -383,6 +808,7 @@ export class DomeRenderer {
   private readonly composer: EffectComposer;
   private readonly pass = new DomePass();
   private readonly bloom: UnrealBloomPass;
+  private readonly smooth: ShaderPass;
   private width = 0;
   private height = 0;
 
@@ -407,6 +833,10 @@ export class DomeRenderer {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.62, 0.55, 0.9);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    // Last, smooth the stair-steps on hard edges (a planet's limb, a line): the big cube faces
+    // are drawn without multisampling, and on a dome one pixel is centimetres wide.
+    this.smooth = new ShaderPass(FXAAShader);
+    this.composer.addPass(this.smooth);
   }
 
   /** Match the canvas: css pixels times the window's pixel ratio, capped at `maxPx` on the longer side. */
@@ -421,6 +851,7 @@ export class DomeRenderer {
     this.renderer.setSize(width, height, false);
     this.composer.setPixelRatio(1);
     this.composer.setSize(width, height);
+    (this.smooth.material.uniforms.resolution.value as THREE.Vector2).set(1 / width, 1 / height);
   }
 
   /** The output's size in pixels. */
@@ -428,15 +859,13 @@ export class DomeRenderer {
     return { width: this.width, height: this.height };
   }
 
-  render(picture: DomePicture, aim: DomeAim, options: DomeOptions): void {
+  render(frame: DomeFrame): void {
     if (this.width === 0) return;
-    this.pass.picture = picture;
-    this.pass.aim = aim;
-    this.pass.options = options;
-    this.bloom.strength = picture.bloom;
-    this.bloom.enabled = picture.bloom > 0.01;
+    this.pass.frame = frame;
+    this.bloom.strength = frame.picture.bloom;
+    this.bloom.enabled = frame.picture.bloom > 0.01;
     this.composer.render();
-    this.pass.picture = null; // hold no scene between frames
+    this.pass.frame = null; // hold no scene between frames
   }
 
   dispose(): void {
