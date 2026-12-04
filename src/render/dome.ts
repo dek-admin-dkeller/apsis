@@ -123,6 +123,14 @@ export interface DomeOptions {
    * 2 a flight deck laid out like the Space Shuttle's (the horizon ahead in the windscreen).
    */
   cabin?: 0 | 1 | 2;
+  /**
+   * Magnify the scene (not a cabin painted over it) about one direction of the dome, as a long
+   * lens would: `zoom` times (1 or absent: none), about the point `zoomOffDeg` from the dome's
+   * top towards its front. A first-person view's scroll-wheel zoom only narrows a flat screen's
+   * field of view, which a dome does not have.
+   */
+  zoom?: number;
+  zoomOffDeg?: number;
 }
 
 export const DOME_DEFAULTS: DomeOptions = {
@@ -170,6 +178,8 @@ const fisheyeShader = /* glsl */ `
   uniform vec2 uSize;        // output size, pixels
   uniform float uGrid;
   uniform float uCabin;      // 1: inside the Space Station's Cupola, 2: on a flight deck (0: nothing painted)
+  uniform float uZoom;       // the scene magnified this many times about one direction (1: not)
+  uniform float uZoomOff;    // that direction: degrees from the dome's top towards its front
   varying vec2 vUv;
 
   vec2 faceUv(int i, vec3 d) {
@@ -328,7 +338,19 @@ const fisheyeShader = /* glsl */ `
     float phi = (r > 1e-6 ? atan(p.y, p.x) : 0.0) + uSpin;
     vec3 d = vec3(sin(theta) * cos(phi), sin(theta) * sin(phi), -cos(theta));
 
-    vec3 c = scene(d);
+    vec3 look = d;
+    if (uZoom > 1.001) {
+      // A long lens: every direction is drawn in towards the zoom's axis, its angle from the
+      // axis divided by the magnification. Windows painted over the picture stay where they are.
+      vec3 axis = dirAt(uZoomOff, 0.0);
+      vec3 side = d - axis * dot(d, axis);
+      float len = length(side);
+      if (len > 1e-5) {
+        float angle = atan(len, dot(d, axis)) / uZoom;
+        look = axis * cos(angle) + (side / len) * sin(angle);
+      }
+    }
+    vec3 c = scene(look);
     if (uCabin > 0.5) c = cabin(c, p, theta);
     if (uGrid > 0.5) {
       // Calibration: rings every 10° of altitude (the 0° ring is the rim of a 180° dome), spokes
@@ -397,6 +419,8 @@ class Fisheye {
         uSize: { value: new THREE.Vector2(1, 1) },
         uGrid: { value: 0 },
         uCabin: { value: 0 },
+        uZoom: { value: 1 },
+        uZoomOff: { value: 0 },
       },
       vertexShader: passVertex,
       fragmentShader: fisheyeShader,
@@ -503,6 +527,8 @@ class Fisheye {
     u.uSize.value.set(output.width, output.height);
     u.uGrid.value = options.grid ? 1 : 0;
     u.uCabin.value = options.cabin ?? 0;
+    u.uZoom.value = Math.max(1, options.zoom ?? 1);
+    u.uZoomOff.value = options.zoomOffDeg ?? 0;
     renderer.setRenderTarget(output);
     this.quad.render(renderer);
     renderer.setRenderTarget(keepTarget);
@@ -890,6 +916,12 @@ export interface DomeFrame {
   labels: DomeLabel[];
   /** 1 normally; towards 0 the picture goes to black (a cut is made through black). */
   fade: number;
+  /**
+   * Frozen: the dome keeps the picture it had when this first became true, as a still, and the
+   * scenes are not drawn at all (so nothing the operator does can reach the dome). `fade` still
+   * applies, so a frozen picture can go to black before the live one comes back.
+   */
+  still?: boolean;
 }
 
 /** The first pass of the dome's composer: the fisheye of the scene (and of a second one, dissolved in), then the names. */
@@ -898,6 +930,8 @@ class DomePass extends Pass {
   private readonly fisheye = new Fisheye();
   private readonly labels = new LabelLayer();
   private second: THREE.WebGLRenderTarget | null = null;
+  private kept: THREE.WebGLRenderTarget | null = null; // the frozen picture, at full brightness
+  private frozen = false;
   private readonly mix = new THREE.ShaderMaterial({
     uniforms: { tFrom: { value: null }, tTo: { value: null }, uAmount: { value: 0 }, uFade: { value: 1 } },
     vertexShader: passVertex,
@@ -922,6 +956,20 @@ class DomePass extends Pass {
     const frame = this.frame;
     if (!frame) return;
     const { picture, options, aim } = frame;
+    // Frozen: show the kept picture and touch no scene.
+    if (frame.still && this.frozen && this.kept) return this.showKept(renderer, writeBuffer, frame.fade);
+    // The frame a freeze begins on is drawn once more, at full brightness, into a buffer that is kept.
+    let target = writeBuffer;
+    let fade = frame.fade;
+    if (frame.still) {
+      if (!this.kept || this.kept.width !== writeBuffer.width || this.kept.height !== writeBuffer.height) {
+        this.kept?.dispose();
+        this.kept = new THREE.WebGLRenderTarget(writeBuffer.width, writeBuffer.height, { type: THREE.HalfFloatType });
+      }
+      target = this.kept;
+      fade = 1;
+    }
+    this.frozen = !!frame.still;
     let amount = 0;
     if (picture.other && picture.amount > 0) {
       if (!this.second || this.second.width !== readBuffer.width || this.second.height !== readBuffer.height) {
@@ -936,17 +984,30 @@ class DomePass extends Pass {
     this.fisheye.draw(renderer, picture.scene, picture.camera, frame.pose, aim, options, readBuffer);
     this.mix.uniforms.tFrom.value = readBuffer.texture;
     this.mix.uniforms.uAmount.value = amount;
-    this.mix.uniforms.uFade.value = frame.fade;
-    renderer.setRenderTarget(writeBuffer);
+    this.mix.uniforms.uFade.value = fade;
+    renderer.setRenderTarget(target);
     this.mixQuad.render(renderer);
     // Names belong to the scene being shown: they fade with it as another scene comes in.
-    this.labels.draw(renderer, frame.labels, frame.pose.position, this.fisheye.domeQuat, picture.floor ?? 0, options, writeBuffer, frame.fade * (1 - amount));
+    this.labels.draw(renderer, frame.labels, frame.pose.position, this.fisheye.domeQuat, picture.floor ?? 0, options, target, fade * (1 - amount));
+    if (frame.still) this.showKept(renderer, writeBuffer, frame.fade);
+  }
+
+  private showKept(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, fade: number): void {
+    const keepTarget = renderer.getRenderTarget();
+    this.mix.uniforms.tFrom.value = this.kept!.texture;
+    this.mix.uniforms.tTo.value = this.kept!.texture;
+    this.mix.uniforms.uAmount.value = 0;
+    this.mix.uniforms.uFade.value = fade;
+    renderer.setRenderTarget(writeBuffer);
+    this.mixQuad.render(renderer);
+    renderer.setRenderTarget(keepTarget);
   }
 
   dispose(): void {
     this.fisheye.dispose();
     this.labels.dispose();
     this.second?.dispose();
+    this.kept?.dispose();
     this.mix.dispose();
     this.mixQuad.dispose();
   }

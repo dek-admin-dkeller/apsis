@@ -17,8 +17,9 @@
  * What a dome needs that a monitor does not (the planetarium's first trial, Dec 2026):
  *   - CALM MOTION. The whole field of view moves on a dome, and what is gentle on a monitor is
  *     sickening there. The dome has a camera of its own (DomeCamera) that follows the operator's
- *     no faster than a set turn rate; "Hold" keeps it still while the operator finds the next
- *     view, "Cut" jumps there through black. The app's idle turning is slowed while the dome is
+ *     no faster than a set turn rate; "Freeze" keeps the dome's PICTURE (a still: nothing the
+ *     operator does reaches the dome) while the operator finds the next view, and releasing it
+ *     goes there through black; "Cut" jumps there through black. The app's idle turning is slowed while the dome is
  *     on (app.setPace) and the autoplay stays longer on each scene.
  *   - NAMES in the picture itself (the app's name tags are page elements a dome never sees).
  *   - A CLEAN picture: orbit lines stay on the operator's screen and off the dome.
@@ -71,6 +72,8 @@ const DEFAULTS: DomeSaved = { ...DOME_DEFAULTS, size: 'window', level: true, cal
 
 /** Where the Earth's horizon sits in a flight deck's windscreen: degrees above the dome's front rim. */
 const DECK_HORIZON_DEG = 27;
+/** The field of view a ride-along starts at (render/firstPerson.ts): a narrower one is a zoom. */
+const RIDE_FOV = 55;
 /** The Earth's radius in the tracker's scene (1 unit = 1,000 km). */
 const EARTH_UNITS = 6.371;
 
@@ -176,7 +179,7 @@ export function installDome(app: App): void {
     <label class="row-toggle" title="The dome has a camera of its own: it follows your view gently instead of copying every move. Off: the dome moves exactly as your screen does."><span>Calm camera</span><input type="checkbox" data-flag="calm" /></label>
     ${sliders('motion')}
     <div class="dome-open-row">
-      <button class="btn dome-hold" type="button" title="Keep the dome’s view as it is while you find the next one on your own screen. Release it and the dome travels there calmly.">Hold the dome</button>
+      <button class="btn dome-hold" type="button" title="The dome keeps the picture it has, whatever you do on this screen: choose things, change world, go aboard, move the clock. Release it and the dome fades through black to your view.">Freeze the dome</button>
       <button class="btn dome-cut" type="button" title="Take the dome to your view at once, through a short fade to black: the planetarium’s way of making a big jump.">Cut to my view</button>
     </div>
 
@@ -241,7 +244,7 @@ export function installDome(app: App): void {
   remote.className = 'dome-remote';
   remote.hidden = true;
   remote.innerHTML = `<span class="dome-remote-name">Dome</span><span class="dome-remote-state" aria-live="off"></span>
-    <button type="button" class="dome-remote-hold" title="Keep the dome’s view as it is while you find the next one; release it and the dome travels there calmly">Hold</button>
+    <button type="button" class="dome-remote-hold" title="The dome keeps the picture it has, whatever you do on this screen. Release it and the dome fades through black to your view.">Freeze</button>
     <button type="button" class="dome-remote-cut" title="Take the dome to your view at once, through a short fade to black">Cut</button>
     <button type="button" class="dome-remote-sun" title="On the whole solar system: the dome stands at the Sun and looks out, the planets all round">From the Sun</button>
     <button type="button" class="dome-remote-all" aria-expanded="false" title="Every dome setting, in a window on this screen: motion, names, orbit lines, aboard a spacecraft, calibration">All controls</button>`;
@@ -284,7 +287,7 @@ export function installDome(app: App): void {
       panel.querySelector(`[data-out="${spec.key}"]`)!.textContent = `${spec.step < 1 ? value.toFixed(1) : Math.round(value)}${spec.unit}`;
     }
     for (const input of flags) input.checked = saved[input.dataset.flag as Flag];
-    holdButton.disabled = cutButton.disabled = remoteHold.disabled = remoteCut.disabled = !saved.calm;
+    cutButton.disabled = remoteCut.disabled = !saved.calm;
     remoteSun.classList.toggle('is-on', saved.sun);
     remoteSun.setAttribute('aria-pressed', String(saved.sun));
     level.checked = saved.level;
@@ -316,7 +319,6 @@ export function installDome(app: App): void {
     save();
     show();
     pace();
-    if (flag === 'calm' && !saved.calm) setHold(false);
     if (flag === 'auto') {
       detail = 1;
       trial = null;
@@ -374,7 +376,17 @@ export function installDome(app: App): void {
   // The dome's own camera, and what the operator has asked of it.
   const eye = new DomeCamera();
   let lastDraw = performance.now();
-  let hold = false;
+  let hold = false; // the operator has asked for the dome to be frozen
+  let frozen = false; // the dome is showing a still (from the first frame of a freeze until the release's fade has reached black)
+  let strayed = false; // while frozen: something changed that no calm travel can follow (another scene, a first-person view, a jump in time)
+  let thaw = false; // released: the still is fading to black before the live picture comes back
+  let force = false; // this release goes through black whatever it finds (Cut pressed while frozen)
+  let heldCamera: THREE.Camera | null = null; // what the freeze began with, to judge the release against
+  const heldQ = new THREE.Quaternion();
+  const heldOffset = new THREE.Vector3();
+  let heldSat = 0;
+  let heldTime = 0;
+  let heldAt = 0;
   let fade = 1; // 1 = full picture; a cut takes it to black and back
   let cut: 'out' | 'in' | null = null;
   let dark = 0; // seconds spent at black in the cut under way
@@ -385,6 +397,8 @@ export function installDome(app: App): void {
   let raises = 0; // times detail has been given back this session
   let fromSun = false; // the dome is standing at the Sun right now
   let busy = false; // a linked display is on its way to where the operator is
+  let zoom = 1; // how far the scene is magnified on the dome just now
+  let linkFov = 0; // a linked display: the operator's field of view in a first-person view (0: not known)
   let reconciledAt = 0;
   // "Keep it smooth": the share of full detail being drawn, and what the machine has shown it cannot hold.
   let detail = 1;
@@ -398,16 +412,24 @@ export function installDome(app: App): void {
     else app.setPace(1, 1);
   }
   function setHold(on: boolean): void {
-    hold = on && saved.calm;
-    holdButton.textContent = hold ? 'Release the dome' : 'Hold the dome';
+    hold = on;
+    holdButton.textContent = hold ? 'Release the dome' : 'Freeze the dome';
     holdButton.classList.toggle('is-on', hold);
-    remoteHold.textContent = hold ? 'Release' : 'Hold';
+    holdButton.setAttribute('aria-pressed', String(hold));
+    remoteHold.textContent = hold ? 'Release' : 'Freeze';
     remoteHold.classList.toggle('is-on', hold);
+    remoteHold.setAttribute('aria-pressed', String(hold));
+    if (!dome) remoteState.textContent = hold ? 'frozen' : linkOpen ? 'with your view' : '';
   }
   const cutNow = () => {
     if (role === 'operator' && linkOpen) cutCount++; // the linked display carries it out
-    if (!dome || cut) return;
-    setHold(false);
+    if (!dome) return setHold(false);
+    // Frozen: Cut is the release, through black whatever has or has not changed.
+    if (hold || frozen) {
+      force = true;
+      return setHold(false);
+    }
+    if (cut) return;
     cut = 'out';
   };
   holdButton.addEventListener('click', () => setHold(!hold));
@@ -511,20 +533,61 @@ export function installDome(app: App): void {
     // somewhere else altogether from one frame to the next. Easing across that swept the dome
     // through space, and sometimes through the Earth: it is a cut, back in from black.
     const freeNow = !!picture.free;
+    // Freeze. From here the dome shows a still of this very frame and nothing reaches it: the
+    // operator may choose things, change world, go aboard or move the clock. (A cut under way is
+    // finished first.) What the release has to be judged against is noted now.
+    if (hold && !frozen && !cut) {
+      frozen = true;
+      strayed = thaw = force = false;
+      heldCamera = picture.camera;
+      picture.camera.getWorldQuaternion(heldQ);
+      picture.camera.getWorldPosition(heldOffset).sub(picture.target);
+      heldSat = app.selected()?.noradId ?? 0;
+      heldTime = app.time();
+      heldAt = now;
+    }
+    if (frozen && !thaw) {
+      if (picture.camera !== heldCamera || picture.other || busy) strayed = true;
+      if (!hold) {
+        // Released. If the operator's view is still nearly the one that was frozen, the dome
+        // simply carries on (the calm camera takes up the difference); anything else — another
+        // scene, another object, a first-person view, a jump in time, a long way round — is
+        // gone to as a planetarium does it: the still fades to black and the new view fades in.
+        const q = picture.camera.getWorldQuaternion(new THREE.Quaternion());
+        const offset = picture.camera.getWorldPosition(new THREE.Vector3()).sub(picture.target);
+        const turned = THREE.MathUtils.radToDeg(heldQ.angleTo(q));
+        const moved = heldOffset.length() > 1e-6 ? offset.distanceTo(heldOffset) / heldOffset.length() : offset.length() > 1e-6 ? 1 : 0;
+        const elapsed = now - heldAt;
+        const drift = Math.abs(app.time() - heldTime - elapsed * app.speed());
+        // Aboard a spacecraft the ground below is somewhere else within seconds: carrying on from a still would jump.
+        const jumped = drift > Math.max(300_000, Math.abs(elapsed * app.speed()) * 0.1) || (freeNow && Math.abs(elapsed * app.speed()) > 3000);
+        const near = saved.calm ? turned <= AUTO_CUT_DEG && moved <= 0.6 : turned < 1 && moved < 0.02;
+        if (force || strayed || jumped || !near || (app.selected()?.noradId ?? 0) !== heldSat || freeNow !== wasFree) {
+          thaw = true;
+          cut = 'out';
+          dark = 0;
+        } else frozen = false;
+        force = false;
+        heldCamera = null;
+      }
+    }
     if (freeNow !== wasFree) {
       wasFree = freeNow;
       eye.snap();
-      fade = 0;
-      cut = 'in';
-      dark = 0;
+      if (frozen) strayed = true; // the still stays; the release will come back in from black
+      else {
+        fade = 0;
+        cut = 'in';
+        dark = 0;
+      }
     }
     const sunWanted = saved.sun && app.atSun();
-    if (sunWanted !== fromSun && !cut) cut = 'out';
+    if (sunWanted !== fromSun && !cut && !frozen) cut = 'out';
     // An autoplay goes to its next scene with a flight across the sky. Chased at a few degrees a
     // second the dome was still swinging round all through the next scene (104° behind, measured).
     // So it does what a planetarium does: fades out as the flight begins, waits in the dark until
     // the view has landed (five seconds at most), and comes back there.
-    const auto = saved.calm && !hold && app.autoplaying();
+    const auto = saved.calm && !frozen && app.autoplaying();
     if (auto && !cut && eye.lagDeg > AUTO_CUT_DEG) cut = 'out';
     if (cut === 'out') {
       fade -= dt / 0.4;
@@ -534,6 +597,7 @@ export function installDome(app: App): void {
         if (!(busy && dark < 8) && !(auto && eye.leadDegS > 5 && dark < 5)) {
           fromSun = sunWanted;
           eye.snap();
+          frozen = thaw = false; // a release's fade has reached black: the live picture comes back
           cut = 'in';
           dark = 0;
         }
@@ -553,7 +617,7 @@ export function installDome(app: App): void {
       }
       if (!busy) applyCam(picture, now);
     }
-    eye.update(picture, dt, { calm: saved.calm, turnDegS: saved.turnDegS, hold, outward: fromSun });
+    eye.update(picture, dt, { calm: saved.calm, turnDegS: saved.turnDegS, hold: frozen, outward: fromSun });
     // In the sky view the dome is the sky itself, level with the horizon; which way is "front"
     // follows the dome's own calm camera, not the operator's hand.
     const standing = app.ground();
@@ -569,14 +633,25 @@ export function installDome(app: App): void {
       : cabin
         ? cabinAim(cabin, eye.pose.position, forward, saved.tiltDeg)
         : { kind: 'camera' };
+    // Zoom. In a first-person view the wheel narrows the operator's field of view; a dome has
+    // no field of view to narrow, so the scene is magnified instead, about where that view
+    // looks: straight down from the Cupola, the horizon ahead from a flight deck, else the line
+    // of sight. (A linked display takes the operator's zoom, not its own camera's.)
+    const fov = role === 'display' && linkOpen && linkFov ? linkFov : picture.camera.fov;
+    const wanted = freeNow ? Math.min(4, Math.max(1, Math.tan(THREE.MathUtils.degToRad(RIDE_FOV / 2)) / Math.tan(THREE.MathUtils.degToRad(fov / 2)))) : 1;
+    zoom += (wanted - zoom) * Math.min(1, dt * 4);
+    if (Math.abs(zoom - wanted) < 0.002) zoom = wanted;
+    // Names are placed for the unmagnified picture, and are left off a cabin's view.
+    const named = saved.labels && !cabin && zoom < 1.02;
     dome.render({
       picture,
       pose: eye.pose,
       otherPose: eye.otherPose,
       aim,
-      options: { ...saved, detail, labelDeg: saved.labels && !cabin ? saved.labelDeg : 0, cabin },
-      labels: saved.labels && !cabin ? app.domeLabels(eye.pose.position) : [],
+      options: { ...saved, detail, labelDeg: named ? saved.labelDeg : 0, cabin, zoom, zoomOffDeg: cabin === 1 ? 0 : cabin === 2 ? 90 - DECK_HORIZON_DEG : 90 - saved.aimDeg },
+      labels: named && !frozen ? app.domeLabels(eye.pose.position) : [],
       fade,
+      still: frozen,
     });
 
     frames++;
@@ -616,12 +691,12 @@ export function installDome(app: App): void {
         }
       }
       const { width, height } = dome.size;
-      const behind = saved.calm && eye.lagDeg > 2 ? ` · the dome is ${Math.round(eye.lagDeg)}° behind your view${hold ? ' (held)' : ''}` : hold ? ' · held' : '';
+      const behind = frozen ? ' · frozen' : saved.calm && eye.lagDeg > 2 ? ` · the dome is ${Math.round(eye.lagDeg)}° behind your view` : '';
       status.textContent = `${fmtInt(width)} × ${fmtInt(height)} · ${Math.round(fps)} frames a second${detail < 0.99 ? ` · detail ${Math.round(detail * 100)} %` : ''}${fromSun ? ' · from the Sun' : ''}${behind}${recorder ? ' · recording ' + clock(now - recordStart) : ''}`;
       sectionNote(host, recorder ? 'Recording' : 'On');
-      if (role === 'display' && linkOpen) link?.send({ k: 'r', fps: Math.round(fps), w: width, h: height, lag: saved.calm ? Math.round(eye.lagDeg) : 0, detail });
+      if (role === 'display' && linkOpen) link?.send({ k: 'r', fps: Math.round(fps), w: width, h: height, lag: saved.calm && !frozen ? Math.round(eye.lagDeg) : 0, detail });
       const lag = saved.calm && eye.lagDeg > 2 ? `${Math.round(eye.lagDeg)}° behind` : '';
-      remoteState.textContent = hold ? (lag ? `held · ${lag}` : 'held') : lag || (fromSun ? 'at the Sun' : 'with your view');
+      remoteState.textContent = frozen || hold ? 'frozen' : lag || (fromSun ? 'at the Sun' : 'with your view');
     }
   }
 
@@ -638,6 +713,8 @@ export function installDome(app: App): void {
     }
     layout();
     eye.snap();
+    frozen = thaw = strayed = force = false;
+    heldCamera = null;
     fade = 1;
     cut = null;
     dark = 0;
@@ -845,7 +922,7 @@ export function installDome(app: App): void {
 
   type Mode = 'off' | 'satellite' | 'ground';
   interface StateMessage { k: 's'; dome: Partial<DomeSaved>; hold: boolean; cut: number; where: string; sat: number; fp: Mode; settings: Record<string, unknown> }
-  interface CamMessage { k: 'c'; w: string; t: number; sp: number; live: boolean; o: number[]; q: number[]; l: number[]; u: number[]; ride: boolean; free: boolean; x: boolean; at: number }
+  interface CamMessage { k: 'c'; w: string; t: number; sp: number; live: boolean; o: number[]; q: number[]; l: number[]; u: number[]; ride: boolean; free: boolean; x: boolean; f?: number; at: number }
 
   const fpMode = (): Mode => (app.ground() ? 'ground' : app.picture().free ? 'satellite' : 'off');
   /** The scene a "where" line names: '' the tracker (the far view of the Earth with no craft chosen is the same world). */
@@ -889,7 +966,7 @@ export function installDome(app: App): void {
       link?.send({
         k: 'c', w: app.where(), t, sp, live: sp === 1 && Math.abs(t - Date.now()) < 1500,
         o: offset.toArray(), q: picture.camera.quaternion.toArray(), l: picture.target.toArray(), u: picture.camera.up.toArray(),
-        ride: now - rodeAt < 300, free: !!picture.free, x: !!picture.other,
+        ride: now - rodeAt < 300, free: !!picture.free, x: !!picture.other, f: picture.camera.fov,
       });
     }
     if (now - stateAt >= 250) {
@@ -953,7 +1030,7 @@ export function installDome(app: App): void {
         if (data.k !== 'r') return;
         const lag = Number(data.lag) > 2 ? `${data.lag}° behind` : '';
         linkState.textContent = `Linked to dome display ${code} · ${fmtInt(Number(data.w))} × ${fmtInt(Number(data.h))} · ${data.fps} frames a second${Number(data.detail) < 0.99 ? ` · detail ${Math.round(Number(data.detail) * 100)} %` : ''}${lag ? ` · ${lag}` : ''}`;
-        if (!dome) remoteState.textContent = hold ? (lag ? `held · ${lag}` : 'held') : lag || 'with your view';
+        if (!dome) remoteState.textContent = hold ? 'frozen' : lag || 'with your view';
       },
       lost: () => {
         linkOpen = false;
@@ -990,7 +1067,7 @@ export function installDome(app: App): void {
   let want: StateMessage | null = null; // what the operator's page last said
   let camA: CamMessage | null = null; // the two newest camera messages: the picture is drawn between them
   let camB: CamMessage | null = null;
-  let failed = ''; // a place this page could not follow the operator to
+  let failed: string | null = null; // a place this page could not follow the operator to (null: none; '' is the tracker)
   let triedMode = -1e9;
   const qa = new THREE.Quaternion();
   const qb = new THREE.Quaternion();
@@ -1012,7 +1089,7 @@ export function installDome(app: App): void {
       // A craft chosen or let go simply appears, so the dome goes there through black.
       const appears = sceneOf(state.where) === sceneOf(here) || new URLSearchParams(state.where).has('craft');
       try {
-        if (appears && dome && !cut) {
+        if (appears && dome && !cut && !frozen) {
           cut = 'out';
           await wait(450);
         }
@@ -1026,7 +1103,7 @@ export function installDome(app: App): void {
       }
       return;
     }
-    failed = '';
+    failed = null;
     const now = performance.now();
     if (!sceneOf(here)) {
       const sat = state.sat ? app.catalog()?.byNorad.get(state.sat) ?? null : null;
@@ -1125,13 +1202,14 @@ export function installDome(app: App): void {
         if (data.k === 'c') {
           camA = camB;
           camB = { ...(data as unknown as CamMessage), at: performance.now() };
+          linkFov = camB.free && Number.isFinite(camB.f) ? Number(camB.f) : 0;
         } else if (data.k === 's') {
           const state = data as unknown as StateMessage;
           want = state;
           // The dome's settings are the operator's, but the picture's size and "Keep it smooth" are this computer's own.
           saved = { ...saved, ...state.dome, size: 'window', auto: saved.auto, detail: 1 };
           show();
-          if (hold !== (!!state.hold && saved.calm)) setHold(!!state.hold);
+          if (hold !== !!state.hold) setHold(!!state.hold);
           if (cutCount < 0) cutCount = state.cut;
           else if (state.cut !== cutCount) {
             cutCount = state.cut;
