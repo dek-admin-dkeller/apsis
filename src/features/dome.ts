@@ -34,7 +34,8 @@
 
 import './dome.css';
 import * as THREE from 'three';
-import { DOME_DEFAULTS, DomeCamera, DomeRenderer, type DomeAim, type DomeOptions } from '../render/dome.ts';
+import { DOME_DEFAULTS, DomeCamera, DomeRenderer, type DomeAim, type DomeOptions, type DomePicture } from '../render/dome.ts';
+import { cleanCode, newCode, openLink, type Link } from './domeLink.ts';
 import type { App } from '../ui/app.ts';
 import { $, fmtInt, sectionNote } from '../ui/dom.ts';
 
@@ -134,6 +135,14 @@ export function installDome(app: App): void {
   const host = $('dome-body');
   host.classList.add('dome-panel');
   let saved = load();
+  // A dome on another computer (domeLink.ts). This page is one end of the link or neither:
+  // the operator's (it sends what the operator does) or the dome display's (it follows).
+  let link: Link | null = null;
+  let role: 'operator' | 'display' | null = null;
+  let linkOpen = false;
+  let cutCount = 0; // operator: cuts asked for so far; display: the last one carried out
+  /** Is this page driving a dome: one of its own, or one on a linked computer? */
+  const driving = (): boolean => !!dome || (role === 'operator' && linkOpen);
   const save = () => {
     try {
       localStorage.setItem(STORE, JSON.stringify(saved));
@@ -154,6 +163,14 @@ export function installDome(app: App): void {
       <button class="btn dome-rec" type="button" disabled title="Save the dome picture as a video (a domemaster) to convert and play on the dome">Record</button>
     </div>
     <p class="dome-status note"></p>
+
+    <div class="group-label">A dome on another computer</div>
+    <p class="note">On the computer that feeds the dome, open <b class="dome-link-url"></b> and make that window fill its screen. It shows a code. Type it here: that computer then draws the dome by itself, at its own full speed, and follows everything you do on this one.</p>
+    <div class="dome-open-row dome-link-row">
+      <input class="dome-link-code" type="text" maxlength="5" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="The dome display’s code" />
+      <button class="btn dome-link-go" type="button">Link</button>
+    </div>
+    <div class="dome-status dome-link-state" aria-live="polite"></div>
 
     <div class="group-label">Motion</div>
     <label class="row-toggle" title="The dome has a camera of its own: it follows your view gently instead of copying every move. Off: the dome moves exactly as your screen does."><span>Calm camera</span><input type="checkbox" data-flag="calm" /></label>
@@ -367,6 +384,8 @@ export function installDome(app: App): void {
   let calmSeconds = 0; // seconds in a row at a full frame rate, for giving detail back
   let raises = 0; // times detail has been given back this session
   let fromSun = false; // the dome is standing at the Sun right now
+  let busy = false; // a linked display is on its way to where the operator is
+  let reconciledAt = 0;
   // "Keep it smooth": the share of full detail being drawn, and what the machine has shown it cannot hold.
   let detail = 1;
   let slow = 0;
@@ -375,7 +394,7 @@ export function installDome(app: App): void {
 
   /** Slow the app's own idle turning and autoplay while a dome is being driven; put them back after. */
   function pace(): void {
-    if (dome) app.setPace(saved.driftPct / 100, saved.calm ? 2 : 1);
+    if (driving()) app.setPace(saved.driftPct / 100, saved.calm ? 2 : 1);
     else app.setPace(1, 1);
   }
   function setHold(on: boolean): void {
@@ -386,6 +405,7 @@ export function installDome(app: App): void {
     remoteHold.classList.toggle('is-on', hold);
   }
   const cutNow = () => {
+    if (role === 'operator' && linkOpen) cutCount++; // the linked display carries it out
     if (!dome || cut) return;
     setHold(false);
     cut = 'out';
@@ -454,8 +474,8 @@ export function installDome(app: App): void {
     openButton.disabled = false;
     recButton.disabled = true;
     status.textContent = '';
-    remote.hidden = true;
-    setDesk(false);
+    remote.hidden = !driving();
+    if (!driving()) setDesk(false);
     sectionNote(host, '');
   }
 
@@ -511,7 +531,7 @@ export function installDome(app: App): void {
       if (fade <= 0) {
         fade = 0;
         dark += dt;
-        if (!(auto && eye.leadDegS > 5 && dark < 5)) {
+        if (!(busy && dark < 8) && !(auto && eye.leadDegS > 5 && dark < 5)) {
           fromSun = sunWanted;
           eye.snap();
           cut = 'in';
@@ -526,6 +546,13 @@ export function installDome(app: App): void {
       }
     }
 
+    if (role === 'display' && linkOpen) {
+      if (now - reconciledAt > 250 && !busy) {
+        reconciledAt = now;
+        void reconcile().catch((error) => console.error(error));
+      }
+      if (!busy) applyCam(picture, now);
+    }
     eye.update(picture, dt, { calm: saved.calm, turnDegS: saved.turnDegS, hold, outward: fromSun });
     // In the sky view the dome is the sky itself, level with the horizon; which way is "front"
     // follows the dome's own calm camera, not the operator's hand.
@@ -592,6 +619,7 @@ export function installDome(app: App): void {
       const behind = saved.calm && eye.lagDeg > 2 ? ` · the dome is ${Math.round(eye.lagDeg)}° behind your view${hold ? ' (held)' : ''}` : hold ? ' · held' : '';
       status.textContent = `${fmtInt(width)} × ${fmtInt(height)} · ${Math.round(fps)} frames a second${detail < 0.99 ? ` · detail ${Math.round(detail * 100)} %` : ''}${fromSun ? ' · from the Sun' : ''}${behind}${recorder ? ' · recording ' + clock(now - recordStart) : ''}`;
       sectionNote(host, recorder ? 'Recording' : 'On');
+      if (role === 'display' && linkOpen) link?.send({ k: 'r', fps: Math.round(fps), w: width, h: height, lag: saved.calm ? Math.round(eye.lagDeg) : 0, detail });
       const lag = saved.calm && eye.lagDeg > 2 ? `${Math.round(eye.lagDeg)}° behind` : '';
       remoteState.textContent = hold ? (lag ? `held · ${lag}` : 'held') : lag || (fromSun ? 'at the Sun' : 'with your view');
     }
@@ -795,4 +823,331 @@ export function installDome(app: App): void {
   }
 
   recButton.addEventListener('click', () => (recorder ? stopRecording() : startRecording()));
+
+  // ------------------------------------------------------------------ a dome on another computer
+  //
+  // Nothing of the picture crosses the link. The operator's page says, a few times a second,
+  // where it is (the world, what is selected, a first-person view), its settings, the dome's
+  // own settings with Hold and Cut, and fifteen times a second its clock and its camera. The
+  // display is a whole Apsis of its own: it goes to the same place the way a visitor would,
+  // sets the same switches, keeps its clock on the operator's, puts its camera where the
+  // operator's is, and its dome camera follows that calmly, as it follows a local operator.
+
+  const linkInput = panel.querySelector<HTMLInputElement>('.dome-link-code')!;
+  const linkGo = panel.querySelector<HTMLButtonElement>('.dome-link-go')!;
+  const linkState = panel.querySelector<HTMLElement>('.dome-link-state')!;
+  panel.querySelector('.dome-link-url')!.textContent = `${location.host}${location.pathname.replace(/index\.html$/, '')}#display`;
+  const LAST_CODE = 'apsis.link.last';
+  const OWN_CODE = 'apsis.link.code';
+  /** Settings that belong to each computer and are not copied across. */
+  const OWN_SETTINGS = new Set(['landing', 'quality']);
+  const wait = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms));
+
+  type Mode = 'off' | 'satellite' | 'ground';
+  interface StateMessage { k: 's'; dome: Partial<DomeSaved>; hold: boolean; cut: number; where: string; sat: number; fp: Mode; settings: Record<string, unknown> }
+  interface CamMessage { k: 'c'; w: string; t: number; sp: number; live: boolean; o: number[]; q: number[]; l: number[]; u: number[]; ride: boolean; free: boolean; x: boolean; at: number }
+
+  const fpMode = (): Mode => (app.ground() ? 'ground' : app.picture().free ? 'satellite' : 'off');
+  /** The scene a "where" line names: '' the tracker (the far view of the Earth with no craft chosen is the same world). */
+  const sceneOf = (where: string): string => {
+    const q = new URLSearchParams(where);
+    const place = q.get('place') ?? '';
+    return place === 'earth' && !q.has('craft') ? '' : place;
+  };
+  /** The craft a camera is held to at another world ('' on the solar system, where nothing carries the camera). */
+  const craftOf = (where: string): string => {
+    const q = new URLSearchParams(where);
+    const place = q.get('place');
+    return place && place !== 'system' ? q.get('craft') ?? '' : '';
+  };
+
+  // ---- the operator's end
+
+  const lastTarget = new THREE.Vector3();
+  const lastPlace = new THREE.Vector3();
+  const moved = new THREE.Vector3();
+  const offset = new THREE.Vector3();
+  let rodeAt = -1e9; // when the camera was last being carried along by what it looks at
+  let camAt = 0;
+  let stateAt = 0;
+  let keyAt = 0;
+  let stateText = '';
+  function sendFrame(now: number): void {
+    const picture = app.picture();
+    // Is the camera being carried by its target (a followed satellite, a planet with the clock
+    // running)? Then the display keeps ITS copy of that object in view: two clocks a tenth of
+    // a second apart put a satellite hundreds of metres apart.
+    const step = moved.copy(picture.target).sub(lastTarget).length();
+    offset.copy(picture.camera.position).sub(lastPlace).sub(moved);
+    if (step > 1e-7 && offset.length() <= 0.5 * step) rodeAt = now;
+    lastTarget.copy(picture.target);
+    lastPlace.copy(picture.camera.position);
+    if (now - camAt >= 66) {
+      camAt = now;
+      const t = app.time(), sp = app.speed();
+      offset.copy(picture.camera.position).sub(picture.target);
+      link?.send({
+        k: 'c', w: app.where(), t, sp, live: sp === 1 && Math.abs(t - Date.now()) < 1500,
+        o: offset.toArray(), q: picture.camera.quaternion.toArray(), l: picture.target.toArray(), u: picture.camera.up.toArray(),
+        ride: now - rodeAt < 300, free: !!picture.free, x: !!picture.other,
+      });
+    }
+    if (now - stateAt >= 250) {
+      stateAt = now;
+      const state: StateMessage = { k: 's', dome: saved, hold, cut: cutCount, where: app.where(), sat: app.selected()?.noradId ?? 0, fp: fpMode(), settings: app.settings() as unknown as Record<string, unknown> };
+      const text = JSON.stringify(state);
+      if (text !== stateText || now - keyAt > 2000) {
+        stateText = text;
+        keyAt = now;
+        link?.send(JSON.parse(text) as Record<string, unknown>);
+      }
+    }
+  }
+  let pumping = false;
+  const pump = (now: number): void => {
+    if (role !== 'operator' || !link) return void (pumping = false);
+    if (linkOpen) {
+      try {
+        sendFrame(now);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+    requestAnimationFrame(pump);
+  };
+
+  function unlink(): void {
+    link?.close();
+    link = null;
+    role = null;
+    linkOpen = false;
+    linkGo.textContent = 'Link';
+    linkInput.disabled = false;
+    linkState.textContent = '';
+    remote.hidden = !dome;
+    if (!dome) setDesk(false);
+    pace();
+  }
+  function linkTo(code: string): void {
+    role = 'operator';
+    linkOpen = false;
+    stateText = '';
+    linkGo.textContent = 'Unlink';
+    linkInput.disabled = true;
+    linkState.textContent = `Looking for dome display ${code}…`;
+    try {
+      localStorage.setItem(LAST_CODE, code);
+    } catch {
+      // private mode
+    }
+    link = openLink(code, false, {
+      open: (via) => {
+        linkOpen = true;
+        stateText = '';
+        linkState.textContent = `Linked to dome display ${code} ${via}`;
+        remote.hidden = false;
+        if (!dome) remoteState.textContent = 'linked';
+        pace();
+      },
+      message: (data) => {
+        if (data.k !== 'r') return;
+        const lag = Number(data.lag) > 2 ? `${data.lag}° behind` : '';
+        linkState.textContent = `Linked to dome display ${code} · ${fmtInt(Number(data.w))} × ${fmtInt(Number(data.h))} · ${data.fps} frames a second${Number(data.detail) < 0.99 ? ` · detail ${Math.round(Number(data.detail) * 100)} %` : ''}${lag ? ` · ${lag}` : ''}`;
+        if (!dome) remoteState.textContent = hold ? (lag ? `held · ${lag}` : 'held') : lag || 'with your view';
+      },
+      lost: () => {
+        linkOpen = false;
+        linkState.textContent = `Dome display ${code} has gone quiet. Looking for it…`;
+        remote.hidden = !dome;
+        pace();
+      },
+      problem: (text) => (linkState.textContent = text),
+    });
+    if (!pumping) {
+      pumping = true;
+      requestAnimationFrame(pump);
+    }
+  }
+  linkInput.addEventListener('input', () => (linkInput.value = cleanCode(linkInput.value)));
+  linkInput.addEventListener('keydown', (event) => {
+    event.stopPropagation(); // the tracker's one-letter shortcuts must not fire while a code is typed
+    if (event.key === 'Enter') linkGo.click();
+  });
+  linkGo.addEventListener('click', () => {
+    if (role === 'operator') return unlink();
+    const code = cleanCode(linkInput.value);
+    if (code.length < 5) return void (linkState.textContent = 'Type the five characters the dome display shows.');
+    linkTo(code);
+  });
+  try {
+    linkInput.value = cleanCode(localStorage.getItem(LAST_CODE) ?? '');
+  } catch {
+    // private mode
+  }
+
+  // ---- the display's end
+
+  let want: StateMessage | null = null; // what the operator's page last said
+  let camA: CamMessage | null = null; // the two newest camera messages: the picture is drawn between them
+  let camB: CamMessage | null = null;
+  let failed = ''; // a place this page could not follow the operator to
+  let triedMode = -1e9;
+  const qa = new THREE.Quaternion();
+  const qb = new THREE.Quaternion();
+  const va = new THREE.Vector3();
+
+  /** Bring this page to where the operator's is: settings, world, selection, first-person view, clock. */
+  async function reconcile(): Promise<void> {
+    const state = want;
+    if (!state) return;
+    const mine = app.settings() as unknown as Record<string, unknown>;
+    for (const [key, value] of Object.entries(state.settings ?? {})) {
+      if (!OWN_SETTINGS.has(key) && key in mine && mine[key] !== value) app.setSetting(key as never, value as never);
+    }
+    const here = app.where();
+    if (sceneOf(state.where) !== sceneOf(here) || craftOf(state.where) !== craftOf(here)) {
+      if (state.where === failed) return;
+      busy = true;
+      // Another world is travelled to as a visitor would, the scenes dissolving on the dome.
+      // A craft chosen or let go simply appears, so the dome goes there through black.
+      const appears = sceneOf(state.where) === sceneOf(here) || new URLSearchParams(state.where).has('craft');
+      try {
+        if (appears && dome && !cut) {
+          cut = 'out';
+          await wait(450);
+        }
+        if (!(await app.goWhere(state.where))) failed = state.where;
+        if (appears) await wait(350);
+      } catch (error) {
+        failed = state.where;
+        console.error(error);
+      } finally {
+        busy = false;
+      }
+      return;
+    }
+    failed = '';
+    const now = performance.now();
+    if (!sceneOf(here)) {
+      const sat = state.sat ? app.catalog()?.byNorad.get(state.sat) ?? null : null;
+      if ((sat?.noradId ?? 0) !== (app.selected()?.noradId ?? 0)) app.select(sat);
+      const mode = fpMode();
+      if (mode !== state.fp && now - triedMode > 3000) {
+        triedMode = now;
+        if (mode === 'satellite') app.toggle('ride', false);
+        if (mode === 'ground') app.toggle('sky', false);
+        if (state.fp === 'satellite') app.toggle('ride', true);
+        if (state.fp === 'ground') app.toggle('sky', true);
+      }
+    }
+    // The clock. Live means each computer's own present. Otherwise stay on the operator's time:
+    // a large difference is a jump, a small one is taken up by running a little fast or slow.
+    const cam = camB;
+    if (!cam || now - cam.at > 3000) return;
+    if (cam.live) {
+      if (Math.abs(app.time() - Date.now()) > 3000) app.jumpToNow();
+      if (app.speed() !== 1) app.setSpeed(1);
+      return;
+    }
+    const expected = cam.t + (now - cam.at) * cam.sp;
+    const error = expected - app.time();
+    if (Math.abs(error) > Math.max(600, Math.abs(cam.sp) * 500)) {
+      app.jumpTo(expected);
+      if (app.speed() !== cam.sp) app.setSpeed(cam.sp);
+    } else {
+      const trimmed = cam.sp === 0 || Math.abs(cam.sp) < 2 ? cam.sp : cam.sp + error / 1500;
+      if (Math.abs(app.speed() - trimmed) > Math.abs(cam.sp) * 0.002) app.setSpeed(trimmed);
+    }
+  }
+
+  /** Put this page's camera where the operator's is; the dome's own camera then follows it calmly. */
+  function applyCam(picture: DomePicture, now: number): void {
+    const b = camB;
+    if (!b || !want || b.x || picture.other || now - b.at > 1500) return; // a hidden operator's tab sends nothing: carry on alone
+    const here = app.where();
+    if (sceneOf(b.w) !== sceneOf(here)) return;
+    const a = camA && !camA.x && camA.w === b.w && camA.free === b.free && camA.ride === b.ride && b.at - camA.at < 400 ? camA : b;
+    const span = b.at - a.at;
+    const f = span > 0 ? Math.min(1, Math.max(0, (now - b.at) / span)) : 1;
+    qa.fromArray(a.q).slerp(qb.fromArray(b.q), f);
+    if (picture.free || b.free) {
+      if (picture.free && b.free) picture.camera.quaternion.copy(qa); // aboard: this page rides its own copy of the craft
+      return;
+    }
+    const same = sceneOf(here) ? craftOf(b.w) === craftOf(here) : want.sat === (app.selected()?.noradId ?? 0);
+    if (!(b.ride && same)) picture.target.fromArray(a.l).lerp(va.fromArray(b.l), f);
+    picture.camera.position.fromArray(a.o).lerp(va.fromArray(b.o), f).add(picture.target);
+    picture.camera.quaternion.copy(qa);
+    picture.camera.up.fromArray(b.u);
+    picture.camera.updateMatrixWorld();
+  }
+
+  if (/(^|&)display(&|=|$)/.test(location.hash.slice(1))) {
+    role = 'display';
+    document.body.classList.add('dome-display');
+    let code = '';
+    try {
+      code = cleanCode(localStorage.getItem(OWN_CODE) ?? '');
+    } catch {
+      // private mode: a new code each visit
+    }
+    if (code.length < 5) code = newCode();
+    try {
+      localStorage.setItem(OWN_CODE, code);
+    } catch {
+      // private mode
+    }
+    // What the dome shows until an operator links: the code to type. It is the one thing ever
+    // written on a dome's picture, and it leaves as soon as the two computers are talking.
+    const plate = document.createElement('div');
+    plate.className = 'dome-plate';
+    plate.innerHTML = `<div class="dome-plate-in"><div class="dome-plate-name">Apsis · dome display</div><div class="dome-plate-code">${code}</div>
+      <p class="dome-plate-how">On your own computer open Apsis, then Objects → Tools → Dome, and type this code.</p>
+      <p class="dome-plate-note">Double-click to fill the screen.</p></div>`;
+    document.body.appendChild(plate);
+    const note = plate.querySelector<HTMLElement>('.dome-plate-note')!;
+    const begin = (): void => {
+      if (!app.ready()) return void window.setTimeout(begin, 400);
+      if (!dome) openHere();
+    };
+    begin();
+    document.addEventListener('dblclick', () => {
+      if (document.fullscreenElement) void document.exitFullscreen();
+      else void document.documentElement.requestFullscreen().catch(() => undefined);
+    });
+    link = openLink(code, true, {
+      open: () => {
+        linkOpen = true;
+        cutCount = -1;
+        plate.classList.add('is-linked');
+      },
+      message: (data) => {
+        if (data.k === 'c') {
+          camA = camB;
+          camB = { ...(data as unknown as CamMessage), at: performance.now() };
+        } else if (data.k === 's') {
+          const state = data as unknown as StateMessage;
+          want = state;
+          // The dome's settings are the operator's, but the picture's size and "Keep it smooth" are this computer's own.
+          saved = { ...saved, ...state.dome, size: 'window', auto: saved.auto, detail: 1 };
+          show();
+          if (hold !== (!!state.hold && saved.calm)) setHold(!!state.hold);
+          if (cutCount < 0) cutCount = state.cut;
+          else if (state.cut !== cutCount) {
+            cutCount = state.cut;
+            cutNow();
+          }
+        }
+      },
+      lost: () => {
+        linkOpen = false;
+        want = null;
+        camA = camB = null;
+        setHold(false);
+        plate.classList.remove('is-linked');
+        plate.classList.add('is-waiting');
+      },
+      problem: (text) => (note.textContent = text),
+    });
+  }
 }

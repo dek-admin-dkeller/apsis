@@ -183,6 +183,14 @@ Verified so far: in a browser on a laptop, not on any dome.
   audience, the instrument panel below, two windows overhead. Real proportions, painted frames,
   lit by what the windows let in. Not yet seen on a dome: whether looking "down" overhead reads
   well from tilted seats, and how dark the frames should be under real projectors.
+- **Two computers.** Culp runs Spitz's usual pair: the operator's computer and Renderbox,
+  whose desktop is the dome. At the first session Apsis was opened on Renderbox and worked
+  through a remote-desktop window. Now Renderbox opens the site with `#display` (only the dome's
+  picture, and a code until linked) and the operator types that code on their own computer:
+  Renderbox draws the dome at its own speed and follows what the operator does. Only small
+  messages cross, directly between the two (WebRTC). To try at the dome: does the link open on
+  their network at all (if not, both pages say so), the frame rate Renderbox reports, and how
+  the follow feels from the seats.
 - Next for this view: other craft's real windows (a Dragon's, Tiangong's), a flight between
   worlds seen from a ship, and steering it.
 

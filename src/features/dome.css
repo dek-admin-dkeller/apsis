@@ -77,3 +77,28 @@ body.dome-here-on .dome-desk { left: 12px; bottom: 60px; }
 /* "View here": the picture is clean while the pointer rests. */
 body.dome-here-on.dome-rest .dome-remote, body.dome-here-on.dome-rest .dome-here-back { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
 @media (max-width: 760px) { .dome-desk { display: none; } }
+
+/* A dome on another computer: the code field in the controls. */
+.dome-link-row input {
+  flex: 1 1 90px; min-width: 0; padding: 6px 9px; border: 1px solid var(--line); border-radius: var(--radius-s);
+  background: transparent; color: var(--text); font: 600 13px/1 var(--mono, ui-monospace, monospace); letter-spacing: 0.22em; text-transform: uppercase;
+}
+.dome-link-row input:focus { outline: none; border-color: var(--amber); }
+.dome-link-url { color: var(--text); font-weight: 600; word-break: break-all; }
+
+/* The dome display (#display): this page IS the dome's picture, so nothing of the interface
+   may show and there is no pointer. The plate is the one thing written on it: the code to type,
+   gone as soon as an operator links. */
+body.dome-display, body.dome-display * { cursor: none !important; }
+body.dome-display .dome-remote, body.dome-display .dome-desk, body.dome-display .dome-here-back { display: none !important; }
+.dome-plate { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; pointer-events: none; transition: opacity 0.8s; }
+.dome-plate-in { text-align: center; color: #e9eef5; padding: 26px 34px; border-radius: 18px; background: rgba(6, 9, 14, 0.72); max-width: min(78vmin, 560px); }
+.dome-plate-name { font-size: clamp(13px, 2vmin, 22px); letter-spacing: 0.08em; opacity: 0.75; }
+.dome-plate-code { font: 700 clamp(44px, 11vmin, 150px)/1.1 var(--mono, ui-monospace, monospace); letter-spacing: 0.16em; margin: 0.12em 0 0.18em 0.16em; color: #ffb454; }
+.dome-plate-how { font-size: clamp(13px, 2.1vmin, 24px); line-height: 1.4; margin: 0; }
+.dome-plate-note { font-size: clamp(11px, 1.6vmin, 18px); opacity: 0.6; margin: 0.7em 0 0; }
+.dome-plate.is-linked { opacity: 0; }
+/* The operator has gone quiet: the code again, small and dim, so a show is not spoiled by it. */
+.dome-plate.is-waiting:not(.is-linked) { opacity: 0.4; place-items: end center; padding-bottom: 6vmin; }
+.dome-plate.is-waiting:not(.is-linked) .dome-plate-how, .dome-plate.is-waiting:not(.is-linked) .dome-plate-note { display: none; }
+.dome-plate.is-waiting:not(.is-linked) .dome-plate-code { font-size: clamp(20px, 4vmin, 48px); }

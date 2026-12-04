@@ -121,7 +121,7 @@ export const FEATURES: FeatureGroup[] = [
       { name: 'Launches, trains and re-entries', text: 'The newest objects in orbit; freshly launched batches still flying in a line, shown whole and followed as they fly (Done puts them away); and the lowest orbits, which will come down next.' },
       { name: 'Designer', text: 'An orbit lab: pick any of the 3D models and a mass, shape the orbit with the preview drawn live, and read the physics (how fast the Earth’s bulge turns it, whether it is sun-synchronous, time in shadow, how long drag leaves it up, the Δv to get there). Launch it among the real objects and see what it passes; select any other object and its card offers to aim yours at it.', fresh: true },
       { name: 'Collision course', text: 'In the designer, choose any object as a target, when and from which direction: Apsis solves the orbit that meets it, shows the approach in its hash-grid cells, slows the last moments down until the two 3D models meet, and at the moment of impact a cloud of fragments (NASA’s break-up model) spreads along the orbit while the same screening counts the close approaches it causes. A simulation in your page only.', fresh: true },
-      { name: 'Planetarium dome', text: 'Show Apsis on a planetarium dome: a second window draws everything as the round fisheye picture domes are fed with, or records it as a 2K or 4K video for a dome that plays films. The dome follows your own window calmly, turning no faster than you allow, and can be held still or cut to a new view; names are drawn on the dome, orbit lines can be left off it, and on the whole solar system it can stand at the Sun with the planets all round the audience. In the sky view the dome becomes the real sky over your ground station. Aboard a spacecraft puts the audience on the Space Station, Tiangong, Hubble or any satellite, looking out through the Cupola’s seven windows or from the pilot’s seat of a flight deck. Every control stays on your own screen: the dome’s picture never carries a button.', fresh: true },
+      { name: 'Planetarium dome', text: 'Show Apsis on a planetarium dome: a second window draws everything as the round fisheye picture domes are fed with, or records it as a 2K or 4K video for a dome that plays films. The dome follows your own window calmly, turning no faster than you allow, and can be held still or cut to a new view; names are drawn on the dome, orbit lines can be left off it, and on the whole solar system it can stand at the Sun with the planets all round the audience. In the sky view the dome becomes the real sky over your ground station. Aboard a spacecraft puts the audience on the Space Station, Tiangong, Hubble or any satellite, looking out through the Cupola’s seven windows or from the pilot’s seat of a flight deck. Every control stays on your own screen: the dome’s picture never carries a button. And the dome can be drawn by another computer: open the #display address on the one wired to the projectors, type its code on yours, and it follows everything you do.', fresh: true },
       { name: 'Autopilot and recording', text: 'A hands-free tour of the highlights. Save a picture or record a video of what you see.' },
       { name: 'Share', text: 'A QR code, the site’s address in large type for an audience to type in, and the full link that reopens exactly what you are looking at.' },
       { name: 'Visible tonight', text: 'The bright passes you could see with your own eyes in the next 24 hours from where you are, and where to look. On a phone it opens inside the sky view.', fresh: true },
@@ -234,6 +234,15 @@ export interface Update {
 }
 
 export const WHATS_NEW: Update[] = [
+  {
+    date: '2026-12-04',
+    title: 'A dome on another computer',
+    items: [
+      'Planetariums run two computers: one you sit at, one wired to the projectors. Open the address ending in #display on the dome computer and make it fill the screen; it shows a five-character code. Type the code under Objects → Tools → Dome on your own computer. The dome computer then draws the dome by itself, at its own full speed, and follows everything you do: where you go, what you select, the clock, the layers, Hold, Cut, From the Sun and every dome setting.',
+      'Nothing of the picture crosses the network, only what you are doing, so there is no remote-desktop lag and nothing but the dome’s picture on the dome.',
+      'It also works between two windows of one computer with two screens.',
+    ],
+  },
   {
     date: '2026-12-04',
     title: 'A calmer dome, with names',

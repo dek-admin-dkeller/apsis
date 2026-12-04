@@ -22,6 +22,12 @@ Next steps, in order:
 4. Captions for the dome (what a selected object's card says, in a line), and a small preview
    of the dome's picture in the operator's window.
 5. Live input, once we know what their system accepts.
+   The link between the operator's computer and the dome computer (`#display`): try it on the
+   planetarium's network. If that network keeps the two apart, add a relay: a small relay of
+   our own (a free Cloudflare Worker) or an encrypted fallback through a public one. Then: the
+   display drawing only the dome (its hidden main view still costs a full frame), close
+   approaches and the designer across the link, and travelling to a chosen craft instead of
+   appearing there.
 6. Aboard a spacecraft, further: other craft's real windows, a ship flying between worlds, and
    steering it (the owner's idea: "drive or steer the ship").
 7. More dome-only switches (constellations, satellites, guides), each needing a render layer

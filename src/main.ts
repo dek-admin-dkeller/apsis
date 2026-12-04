@@ -3003,6 +3003,28 @@ const app: App = {
   },
   autoplaying: () => cinema.isPlaying || spaceTour.isPlaying,
   goSystem: () => void places.visitSystem(),
+  where: () => {
+    const q = new URLSearchParams();
+    places.linkParams(q);
+    return q.toString();
+  },
+  goWhere: async (where) => {
+    const q = new URLSearchParams(where);
+    const place = q.get('place');
+    const here = new URLSearchParams();
+    places.linkParams(here);
+    // The far view of the Earth is the tracker's own world: without a craft to look at there, the tracker will do.
+    const tracker = !place || (place === 'earth' && !q.has('craft'));
+    if (tracker) {
+      if (places.elsewhere) await places.visit('earth');
+      return true;
+    }
+    if (q.has('craft') || here.get('place') === place) return places.applyLink(q); // a craft, or a change within this scene
+    if (place === 'system') await places.visitSystem();
+    else if (place in BODIES) await places.visit(place as keyof typeof BODIES);
+    else return false;
+    return true;
+  },
   atSun: () => places.atSun,
   ground: () => {
     if (fp.mode !== 'ground' || places.away) return null;

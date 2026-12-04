@@ -229,6 +229,16 @@ export interface App {
   autoplaying(): boolean;
   /** Go out to the whole solar system. */
   goSystem(): void;
+  /**
+   * Where the visitor is, as a share link says it: '' in the tracker, else `place=mars`,
+   * `place=system&at=jupiter`, `place=mars&craft=mro`. For the link between two computers.
+   */
+  where(): string;
+  /**
+   * Go where such a line says. A change of world is travelled (the scenes dissolve); a craft
+   * to look at, or leaving one, simply appears. False if the line could not be followed.
+   */
+  goWhere(where: string): Promise<boolean>;
   /** Is the whole solar system on show with nothing chosen (the camera turning about the Sun)? */
   atSun(): boolean;
 
