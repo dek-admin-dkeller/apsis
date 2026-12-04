@@ -1590,6 +1590,46 @@ dome, and a view from the Sun.
   the `DomeCamera` on `window` for the session and read `lagDeg` and `pose.position` while
   dragging (remove it after).
 
+### The day of the first working session (4 Dec 2026): controls, autoplay, aboard a spacecraft
+
+- **The dome's picture never carries a control** (the owner's rule: "there shouldnt be any buttons
+  in the dome view"). The pop-up dome window has none. Everything is on the operator's screen:
+  the section in Objects → Tools, and, while a dome is on, `.dome-remote` (a strip beside the
+  rail, appended to `<body>` so it shows at every world: Hold, Cut, From the Sun, how far behind
+  the dome is, All controls) and `.dome-desk` (a window the SAME controls element is moved into:
+  `setDesk()` reparents `.dome-panel`, so there is one set of controls and one set of listeners).
+  In "View here" the strip and "Leave the dome view" fade out 2.5 s after the pointer rests
+  (`body.dome-rest`) unless the desk is open. A dome-only switch is a setting in `DomeSaved`
+  read by `drawFrame()`; what the operator's own Layers show is never changed for the dome.
+- **Autoplay cuts** (`App.autoplaying()`): with the calm camera on, a tour's change of scene left
+  the dome 50–100° behind and turning all through the next scene. Over `AUTO_CUT_DEG` (25°)
+  behind, the dome fades to black, waits (at most 5 s) until the operator's camera has stopped
+  flying (`DomeCamera.leadDegS`), snaps and fades back.
+- **A first-person view is always a cut** (`picture.free` changing): the calm camera otherwise
+  swooped from orbit down to the ground station.
+- **Aboard a spacecraft** (`aboard()` in `features/dome.ts`): go to the Earth, select the craft by
+  catalogue number (25544, 48274, 20580, or the selection) and switch the ride-along on. With
+  `windows` on and a ride-along running (`picture.free`, no ground station), the dome is aimed
+  with its top straight DOWN at the Earth and its front along the camera's heading
+  (`DomeAim` horizon with `up` = towards the Earth's centre), and the fisheye pass paints the
+  Cupola over it (`uCupola`): a round top window out to 23° from the dome's top, six
+  trapezoid windows from 29° to 74° with struts every 60°, dark metal elsewhere with a lit
+  lip. The proportions follow the real Cupola (80 cm top window, six side windows, about
+  2.95 m across); the frame is painted, not modelled, and names are left off that view.
+- **The selected object's orbit line and ground track are on `GUIDE_LAYER`** (`orbitLine.ts`,
+  `groundTrack.ts`), so "Hide orbit lines" keeps them off the dome too (the Station's own orbit
+  ran through the middle of the Cupola).
+- **Never-fail drawing**: `draw()` wraps `drawFrame()`; thirty failed frames in a row close the
+  dome with a toast. `dispose()` gives the WebGL context back (`forceContextLoss`), or opening
+  and closing the dome a dozen times ran the browser out of contexts.
+- **Keep it smooth** waits 8 s after the dome starts (the first seconds compile shaders) and may
+  raise the detail again, twice at most, after 15 calm seconds.
+- **The dome's floor is never further out than the operator** (`Math.min(floor, |P|)`): standing
+  beside a rover the operator is inside the nominal radius, and the dome hovered above.
+- Not done, from the same review (in `docs/ROADMAP.md`): the space views' star backdrop is
+  centred on the operator's camera (a few degrees off from the Sun), the sixth cube face is
+  drawn for any field over 180°, layout follows only `resize` events.
+
 ## Ideas not built yet
 
 They are kept in `docs/ROADMAP.md` (with what is planned next and the known problems). Add new

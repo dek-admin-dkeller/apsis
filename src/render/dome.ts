@@ -117,6 +117,8 @@ export interface DomeOptions {
    * wherever it is; for seats facing one way, upright as seen from those seats, all the way over.
    */
   ring: boolean;
+  /** Draw the frame of the Space Station's Cupola over the picture (the dome's top is then straight down at the Earth). */
+  cupola?: boolean;
 }
 
 export const DOME_DEFAULTS: DomeOptions = {
@@ -163,6 +165,7 @@ const fisheyeShader = /* glsl */ `
   uniform float uSpin;       // radians
   uniform vec2 uSize;        // output size, pixels
   uniform float uGrid;
+  uniform float uCupola;     // 1: seen through the windows of the Space Station's Cupola
   varying vec2 vUv;
 
   vec2 faceUv(int i, vec3 d) {
@@ -189,6 +192,27 @@ const fisheyeShader = /* glsl */ `
     else if (a.x >= a.y) c = d.x > 0.0 ? texture2D(tFace1, faceUv(1, d)).rgb : texture2D(tFace2, faceUv(2, d)).rgb;
     else c = d.y > 0.0 ? texture2D(tFace3, faceUv(3, d)).rgb : texture2D(tFace4, faceUv(4, d)).rgb;
 
+    if (uCupola > 0.5) {
+      // The Space Station's Cupola, seen from inside with the dome's top straight down at the
+      // Earth: one round window (80 cm across, about 23° either side of straight down from where
+      // a head is) and six trapezoid ones round it, out to about 74°, with the frame between.
+      // The window in the middle of the row faces the front of the dome. A strut is as wide
+      // everywhere, so it takes more of the circle near the top.
+      float off = degrees(theta);
+      float azc = degrees(atan(p.x, -p.y));                  // 0 = front
+      float seg = abs(mod(azc + 360.0, 60.0) - 30.0);        // 0 on a strut, 30 in the middle of a window
+      float strut = 2.4 / max(sin(theta), 0.2);
+      float top = 1.0 - smoothstep(22.6, 23.2, off);
+      float side = smoothstep(28.6, 29.2, off) * (1.0 - smoothstep(73.6, 74.4, off)) * smoothstep(strut, strut + 0.45, seg);
+      float glass = max(top, side);
+      // A lip round each pane catches a little of the light coming in.
+      float topLip = 1.0 - smoothstep(22.6, 25.0, off);
+      float sideLip = smoothstep(26.8, 29.2, off) * (1.0 - smoothstep(73.6, 76.2, off)) * smoothstep(strut - 1.6, strut + 0.45, seg);
+      float lip = clamp(max(topLip, sideLip) - glass, 0.0, 1.0);
+      float light = min(dot(c, vec3(0.3, 0.5, 0.2)), 1.5);
+      vec3 metal = vec3(0.010, 0.011, 0.013) + lip * (0.02 + 0.05 * light) * vec3(0.9, 0.95, 1.0);
+      c = mix(metal, c, glass);
+    }
     if (uGrid > 0.5) {
       // Calibration: rings every 10° of altitude (the 0° ring is the rim of a 180° dome), spokes
       // every 30° of azimuth, and the front of the dome marked by a warm spoke and a wedge.
@@ -255,6 +279,7 @@ class Fisheye {
         uSpin: { value: 0 },
         uSize: { value: new THREE.Vector2(1, 1) },
         uGrid: { value: 0 },
+        uCupola: { value: 0 },
       },
       vertexShader: passVertex,
       fragmentShader: fisheyeShader,
@@ -360,6 +385,7 @@ class Fisheye {
     u.uSpin.value = THREE.MathUtils.degToRad(options.spinDeg);
     u.uSize.value.set(output.width, output.height);
     u.uGrid.value = options.grid ? 1 : 0;
+    u.uCupola.value = options.cupola ? 1 : 0;
     renderer.setRenderTarget(output);
     this.quad.render(renderer);
     renderer.setRenderTarget(keepTarget);
@@ -525,7 +551,10 @@ export class DomeCamera {
 
     // A world at the origin is never entered (the dome's camera can be turning about a target
     // far out while the operator's has already moved on).
-    const floor = picture.floor ?? 0;
+    // Outside the world at the origin, but never further out than the operator's own camera is:
+    // beside a rover the operator is nearer the ground than the usual floor, and the dome, held
+    // above it, looked over the rover's head.
+    const floor = Math.min(picture.floor ?? 0, P.length());
     if (floor > 0 && !free && at.lengthSq() < floor * floor) {
       if (at.lengthSq() < 1e-12) at.copy(P);
       at.setLength(floor);
@@ -552,7 +581,7 @@ export class DomeCamera {
       const scale = here > 1e-9 ? oP.distanceTo(other.target) / here : 1;
       this.otherPose.quaternion.copy(oQ).multiply(turn);
       this.otherPose.position.copy(shift).multiplyScalar(scale).applyQuaternion(oQ).add(oP);
-      const otherFloor = other.floor ?? 0;
+      const otherFloor = Math.min(other.floor ?? 0, oP.length());
       if (otherFloor > 0 && this.otherPose.position.lengthSq() < otherFloor * otherFloor) {
         if (this.otherPose.position.lengthSq() < 1e-12) this.otherPose.position.copy(oP);
         this.otherPose.position.setLength(otherFloor);
@@ -880,5 +909,9 @@ export class DomeRenderer {
     this.pass.dispose();
     this.composer.dispose();
     this.renderer.dispose();
+    // three.js leaves its listeners on the app's shared materials, so a disposed renderer and its
+    // graphics context would stay alive; a browser allows about sixteen and then drops the oldest,
+    // which is the main view's. Give this one back now.
+    this.renderer.forceContextLoss();
   }
 }

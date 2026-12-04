@@ -1,5 +1,6 @@
 /** The selected object's full orbit, drawn as a glowing line that fades behind the satellite. */
 
+import { GUIDE_LAYER } from './scene.ts';
 import * as THREE from 'three';
 import { json2satrec, sgp4, type OMMJsonObject, type SatRec } from 'satellite.js';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
@@ -29,6 +30,7 @@ export class OrbitLine {
     this.line.frustumCulled = false;
     this.line.visible = false;
     this.line.renderOrder = 1;
+    this.line.layers.set(GUIDE_LAYER); // a guide: the dome can leave it out ("Hide orbit lines")
     parent.add(this.line);
   }
 

@@ -170,6 +170,20 @@ Names are on the dome: they are drawn into the fisheye itself.
 
 Verified so far: in a browser on a laptop, not on any dome.
 
+### Added on 4 Dec 2026, before the first working session
+
+- **No control is ever on the dome.** While a dome is on, a strip beside the rail on the
+  operator's screen keeps Hold, Cut and From the Sun at hand at every world, and "All controls"
+  opens every dome setting in a window there.
+- **Autoplay fades between scenes** on the dome instead of swinging across the sky.
+- **Aboard a spacecraft:** Space Station, Tiangong, Hubble or the selected satellite. With the
+  Cupola's windows on, the dome becomes the Station's seven-window Cupola seen from inside, the
+  top of the dome looking straight down at the Earth. Real proportions, a painted frame. Not yet
+  seen on a dome: whether looking "down" overhead reads well from tilted seats, and how dark the
+  frame should be under real projectors.
+- Next for this view: other craft's real windows (a Dragon's, Tiangong's), a flight between
+  worlds seen from a ship, and steering it.
+
 ## What Apsis could do on a dome
 
 Roughly in order of value for HPU, and of effort.
