@@ -48,7 +48,8 @@ import type { Body, BodyId, Craft, Vec } from '../../space/types.ts';
 import { easeIn, easeOut } from '../cameraRig.ts';
 import { buildModel, modelBase } from '../satModels.ts';
 import { GroundTiles } from '../tiles.ts';
-import type { OtherView, SceneKit } from '../scene.ts';
+import { GUIDE_LAYER, type OtherView, type SceneKit } from '../scene.ts';
+import type { DomeLabel } from '../dome.ts';
 import { addRing, createBody, glowTexture, MAX_OCCLUDERS, type BodyMesh } from './bodyMesh.ts';
 
 export type Where = { kind: 'system' } | { kind: 'place'; body: BodyId };
@@ -266,6 +267,8 @@ export class SpaceView {
   private readonly upAxis = new THREE.Vector3();
   private flight: Flight | null = null;
   private live = false; // on screen and taking input
+  /** The idle turn runs at this share of its usual pace (lowered while a planetarium dome is being driven). */
+  driftScale = 1;
   private idle = 0;
   private interacting = false;
   private downAt: { x: number; y: number; time: number } | null = null;
@@ -276,6 +279,7 @@ export class SpaceView {
   private snap = true; // size the map's dots outright on the next frame (a new view, a camera that was just placed)
   private readonly shift = { x: 0, y: 0, wantX: 0, wantY: 0 }; // how far the picture is moved aside, fractions of the screen
   private readonly scratch = new THREE.Vector3();
+  private readonly vecA = new THREE.Vector3();
   private readonly vec: Vec = [0, 0, 0];
   private ground: GroundTiles | null = null; // close-up ground of the place's body, where its map is served in tiles
   private sharpGround = true; // the Layers switch (Settings.sharpGround)
@@ -330,6 +334,7 @@ export class SpaceView {
     this.scene.add(this.footprint);
 
     const canvas = kit.renderer.domElement;
+    this.camera.layers.enable(GUIDE_LAYER);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.09;
@@ -871,6 +876,7 @@ export class SpaceView {
     const material = new THREE.LineBasicMaterial({ color: new THREE.Color(color[0], color[1], color[2]), transparent: true, opacity, depthWrite: false });
     const line = closed ? new THREE.LineLoop(geometry, material) : new THREE.Line(geometry, material);
     line.frustumCulled = false;
+    line.layers.set(GUIDE_LAYER); // a guide, not a thing: the dome's picture can leave it out
     this.content.add(line);
     this.lines.push({ line, key, anchor });
   }
@@ -1422,6 +1428,7 @@ export class SpaceView {
     this.cells = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false }));
     if (!map) this.cells.quaternion.copy(this.frame); // mapPoint already gives this view's axes
     this.cells.frustumCulled = false;
+    this.cells.layers.set(GUIDE_LAYER);
     this.cells.renderOrder = 6;
     this.content.add(this.cells);
   }
@@ -1461,6 +1468,45 @@ export class SpaceView {
       }
       tag.style.display = visible ? '' : 'none';
       if (visible) tag.style.transform = `translate(${screen.x.toFixed(1)}px, ${screen.y.toFixed(1)}px) translate(-50%, -50%)`;
+    }
+  }
+
+  /**
+   * The names for a planetarium dome (render/dome.ts draws them in its fisheye): the worlds and
+   * craft this view would name, wherever they are round the dome's camera — not only those in
+   * the app's own narrower view — and the constellations while their figures are on.
+   */
+  domeNames(eye: THREE.Vector3, out: DomeLabel[]): void {
+    if (!this.where) return;
+    const focusItem = this.focus ? this.item(targetKey(this.focus)) : null;
+    const map = this.where.kind === 'system';
+    for (const item of this.items) {
+      const text = item.tag?.textContent;
+      if (!text || !item.shown) continue;
+      const strong = item === focusItem;
+      const distance = eye.distanceTo(item.pos);
+      const disc = item.radius > 0 ? item.radius / Math.max(distance, 1e-6) : 0; // radians, near enough
+      if (!strong) {
+        if (item.beside > 0 && disc < 0.006) continue; // a moon beside its planet, still a speck
+        if (item.quiet && !this.options.allCraft && distance > 60) continue;
+        if (item.target.kind === 'craft' && item.target.craft.site && distance > R * 2.4) continue;
+        if (item.target.kind === 'craft' && !this.options.craft) continue;
+      }
+      // Hidden behind a bigger body, seen from the dome's camera?
+      let behind = false;
+      for (const other of this.items) {
+        if (other === item || !other.mesh || other.radius < item.radius || (map && other.centre)) continue;
+        const along = this.scratch.copy(other.pos).sub(eye).dot(this.vecA.copy(item.pos).sub(eye).normalize());
+        if (along <= 0 || along >= distance) continue;
+        if (this.scratch.addScaledVector(this.vecA, -along).length() < other.radius) {
+          behind = true;
+          break;
+        }
+      }
+      if (!behind) out.push({ text, at: item.pos, radius: item.radius, strong });
+    }
+    if (this.backdrop.children[2].visible) {
+      for (const figure of this.host.figures()) out.push({ text: figure.name, at: figure.direction.clone().applyQuaternion(this.frame), far: true, faint: true });
     }
   }
 
@@ -1752,7 +1798,7 @@ export class SpaceView {
       if (this.live && this.host.drift() && this.idle > 4) {
         // Close to the ground the same turn would send the surface racing past: slower there.
         const low = anchor === ORIGIN && this.where?.kind === 'place' ? THREE.MathUtils.clamp((offset.length() - R) / (R * 0.5), 0.03, 1) : 1;
-        offset.applyAxisAngle(UP, dt * 0.022 * low * Math.min(1, (this.idle - 4) / 4));
+        offset.applyAxisAngle(UP, dt * 0.022 * low * this.driftScale * Math.min(1, (this.idle - 4) / 4));
       }
       controls.target.copy(anchor);
       camera.position.copy(anchor).add(offset);

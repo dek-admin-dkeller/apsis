@@ -636,7 +636,7 @@ tracker. Each module draws inside an empty element reserved for it in `index.htm
 | `dsn.ts` | `#dsn-body` | Live Deep Space Network links (`space/dsn.ts`): one read 4 s after start for the tile, then once a minute only while on screen |
 | `ascent.ts` | `.ascent-tags` (its own layer), objects in `app.eciGroup` | Estimated climbs of launches (`data/ascent.ts`) on the simulated clock; `watchLaunch()` is used by `launches.ts` and `bell.ts` |
 | `bell.ts` | `#bell`, `#bell-menu` (top bar; phones: the menu's "Live and coming up") | Three kinds of row on the REAL clock: alerts (a launch in flight or within 20 min, a shower within a day of its peak, an asteroid within 6 h; counted on the bell), ongoing (DSN contacts, a shower in its active weeks: routine, never counted, the owner's rule) and coming up (next launches, asteroid, shower peak); each row goes there (`app.showDeepCraft`, `app.goEarth`). Launch list through `loadLaunches()` (its hour-old copy, so at most one request an hour), DSN feed once every 5 min while the tab is visible |
-| `dome.ts` | `#dome-body` (Objects → Tools, computers only) | The planetarium dome: a second window drawn as a domemaster fisheye (`render/dome.ts`), "View here" over this window, recording, calibration. See "The planetarium dome" |
+| `dome.ts` | `#dome-body` (Objects → Tools, computers only) | The planetarium dome: a second window drawn as a domemaster fisheye (`render/dome.ts`) from a calm camera of its own, with names, "View here" over this window, the view from the Sun, recording, calibration. See "The planetarium dome" |
 
 To add a feature: write the module, reserve an element if it needs one (in the Objects panel:
 a `<details class="sec" data-tab data-section>` in the right tab), add one import and one name
@@ -1486,7 +1486,7 @@ so the site works from any sub-path.
   (a wrapped block, not a one-line field that hid most of it). Measured with the published
   address at 1280, 1440, 1920 and 390 px wide. A shorter address needs a custom domain.
 
-## The planetarium dome (`render/dome.ts`, `features/dome.ts`, Nov 2026)
+## The planetarium dome (`render/dome.ts`, `features/dome.ts`, Nov–Dec 2026)
 
 The first direction after the class project: Apsis on the dome of HPU's Culp Planetarium (a
 Spitz SciDome, 50 ft, tilted 23°, two 4K laser projectors). The research, the options and the
@@ -1501,9 +1501,10 @@ plan are in `docs/PLANETARIUM.md`; this is how the code works.
   the circle; bloom, the NaN guard and the output pass follow, as in `scene.ts`.
 - **It mirrors the app; nothing is synchronised.** `DomeRenderer` has a WebGL renderer of its
   own, on a canvas in another window (`window.open` of about:blank, same origin) or over this
-  one ("View here"), and draws `kit.picture()` — the very scene, camera and dissolve the main
-  view just drew — from `kit.afterRender` (`App.onRendered`). Everything (flights, places, the
-  dissolve between scenes, selections, time) appears on the dome with no protocol to maintain.
+  one ("View here"), and draws `kit.picture()` — the very scene and dissolve the main view just
+  drew, from a camera of the dome's own (below) — from `kit.afterRender` (`App.onRendered`).
+  Everything (places, the dissolve between scenes, selections, time) appears on the dome with
+  no protocol to maintain.
   three.js keeps each renderer's GPU copies of shared geometries, materials and textures apart.
   **The one exception:** a texture rendered into a `WebGLRenderTarget` exists only in the
   renderer that drew it. The baked Milky Way was the only such texture in a scene; `Sky.shareable()`
@@ -1515,18 +1516,79 @@ plan are in `docs/PLANETARIUM.md`; this is how the code works.
   `tiltDeg` towards the audience's front so a tilted dome shows a level horizon.
 - **Things for a flat screen only** carry `userData.screenOnly` and are hidden while the faces
   are drawn (the Sun's lens-flare ghosts). **Point sprites** (anything whose material has a
-  `uPixelRatio` uniform) are drawn `dotScale` times larger on the dome. DOM overlays (name tags,
-  the place captions, cards) are not on the dome at all; in-scene labels are on the roadmap.
+  `uPixelRatio` uniform) are drawn `dotScale` times larger on the dome. DOM overlays (the app's
+  name tags, the place captions, cards) are not on the dome at all; names are drawn for it
+  separately (below).
 - The dome is drawn from the main window's frame loop: if that window is hidden or minimised,
   the dome freezes (the dome window's hint says so). Keys pressed in the dome window are passed
   on to the app, except F (full screen) and G (the calibration grid).
 - **Record** is `MediaRecorder` on the dome canvas (WebM, ~10 bits per pixel per second): real
   time, so it is only as smooth as the machine. A frame-exact offline render (fixed time step,
   PNG sequence) is the next step on the roadmap for films a planetarium will play.
-- Never verified on real hardware: a dome, a second display in full screen, a capture card.
-  Verified in a browser: the fisheye geometry (the line of sight lands at the set height; rings
-  and spokes of the grid where they belong), the sky view's level horizon, the solar system and
-  the dissolve into it, closing.
+- Never verified on real hardware BY US: a dome, a second display in full screen, a capture
+  card (the planetarium's director ran the first version on the dome on 4 Dec 2026; her notes
+  are in `docs/PLANETARIUM.md`). Verified in a browser: the fisheye geometry (the line of sight
+  lands at the set height; rings and spokes of the grid where they belong), the sky view's
+  level horizon, the solar system and the dissolve into it, closing, and everything below.
+
+### After the first trial on the dome (Dec 2026): the rules it brought
+
+The director's notes: all motion too fast at that scale, the idle turn sickening, labels
+wanted, "Window" the only output that did not lag. The owner added: orbit lines litter the
+dome, and a view from the Sun.
+
+- **The dome never copies the operator's camera; it follows it** (`DomeCamera` in
+  `render/dome.ts`, `DomeMotion`). Each frame the dome's pose is worked out relative to what
+  the operator's camera turns about (`DomePicture.target`: `controls.target` of the scene on
+  show): its orientation turns towards the operator's at no more than `turnDegS` (6°/s by
+  default), with a soft start (`RAMP_S`) and landing (`GAIN`); its distance from the target
+  changes by ratio at `turnDegS / 12` e-folds a second; the side of the target it is on eases
+  at the turn's pace. So a drag becomes a slow turn ABOUT THE SAME POINT, never a cut through
+  the planet. Rules learned while building it:
+  - The dome's position is kept ABSOLUTE and re-expressed about the target every frame. A
+    first version stored "distance from the target" and, when the operator let go of a
+    satellite (the target jumps to the Earth's centre while the distance was still 100 m), put
+    the dome's camera inside the Earth for seconds.
+  - A target that moves AND takes the operator's camera with it (a followed satellite, a
+    planet with the clock running) carries the dome's camera too; a target that moves on its
+    own (a flight) does not. The test is one line: |ΔP − ΔL| ≤ ½ |ΔL|.
+  - `DomePicture.floor` (and `other.floor`): the radius of the world at the scene's origin; the
+    dome's camera is pushed out to it. `App.picture()` in `main.ts` fills it per scene
+    (`places.floorOf`), and sets `free` in a first-person view (nothing to turn about: the dome
+    turns about the camera's own position).
+  - During a dissolve the incoming scene is drawn with THE SAME LAG, in that camera's own axes
+    and scaled by the two cameras' distances to their targets (`otherPose`); when that camera
+    takes over, the dome carries on from `otherPose`. Any other change of camera is a cut.
+  - In the sky view the dome's "front" comes from the dome's own camera, not the operator's.
+  - **Hold** stops the easing (the dome stays; the target still carries it). **Cut** is a fade
+    to black, `snap()`, and a fade back (`features/dome.ts`); changing into or out of the view
+    from the Sun is always a cut.
+- **The app's own motion is paced while a dome is on** (`App.setPace(drift, hold)`):
+  `CameraRig.driftScale` and `SpaceView.driftScale` scale the idle turns (25 % by default),
+  `Cinema.pace` and `SpaceTour.pace` lengthen each scene (×2). `close()` puts them back.
+- **Names** are drawn in the fisheye, after the fold (`LabelLayer`): `App.domeLabels(eye)` gives
+  `DomeLabel`s for the scene on show (tracker: the selected object, `Labels.named`, Sun, Moon,
+  planets, constellations while their figures are on; elsewhere `SpaceView.domeNames`), each a
+  small canvas texture placed where its object falls on the dome, under it, `labelDeg` tall.
+  Not sprites in the scene: a flat name would be cut and bent where two cube faces meet.
+  Which way up: seats facing the front (the default, a tilted dome) read upright from the front
+  rim over the top to the back, turning towards the dome's top only at the sides; `ring` is for
+  seats in a circle. The world at the origin hides names behind it (`floor`).
+- **Orbit lines are on `GUIDE_LAYER`** (three.js layer 2, `scene.ts`; every app camera enables
+  it): `SpaceView.addLine` and the screening cells. With `clean` the dome's face cameras leave
+  that layer out. A new guide line that should stay off the dome goes on that layer.
+- **From the Sun** (`DomeMotion.outward`, only while `App.atSun()`: the whole solar system,
+  nothing chosen, no flight): the dome stands AT the target (the Sun, the origin of the map)
+  and looks the way the operator looks. The Sun's sphere is culled from inside; the map
+  squeezes distance radially from the Sun, so directions from there are true.
+- **Picture quality and pace:** multisampled faces (4× up to 1024², 2× up to 1536² at full
+  detail), an FXAA pass after the output pass, and `detail` (face resolution × 0.5–1) under
+  "Keep it smooth": it steps down under 40 fps, then CHECKS that the step helped, and if not
+  puts it back and stops (a 30 Hz output or a throttled window is not a slow GPU; the first
+  version dropped to 50 % in a browser pane capped at 30 fps and gained nothing).
+- Testing the dome's camera in a browser: there is no way to see lag in a screenshot. Expose
+  the `DomeCamera` on `window` for the session and read `lagDeg` and `pose.position` while
+  dragging (remove it after).
 
 ## Ideas not built yet
 

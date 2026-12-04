@@ -80,6 +80,11 @@ export class Labels {
     this.lastPick = -Infinity;
   }
 
+  /** The objects named right now, most important first (the planetarium dome names the same ones). */
+  get named(): readonly number[] {
+    return this.mode === 'off' ? [] : this.chosen;
+  }
+
   /** Decide which objects deserve a label right now. */
   private pick(cameraEci: THREE.Vector3): void {
     // Names arrive as you zoom in, so the wide view stays clean — but they start arriving early:

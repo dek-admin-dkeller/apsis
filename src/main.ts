@@ -69,6 +69,7 @@ import { BODIES } from './space/bodies.ts';
 import { WorldStrip } from './ui/worldStrip.ts';
 import { WHATS_NEW } from './ui/featureList.ts';
 import type { App, FrameInfo, SearchProvider } from './ui/app.ts';
+import type { DomeLabel } from './render/dome.ts';
 import { freshLaunches, type FreshLaunch } from './data/fresh.ts';
 import { Labels } from './ui/labels.ts';
 import { DOCKED_KM, Monitor } from './ui/monitor.ts';
@@ -2958,7 +2959,50 @@ const app: App = {
   eciGroup: kit.eciGroup,
   camera: kit.camera,
 
-  picture: () => kit.picture(),
+  picture: () => {
+    const picture = kit.picture();
+    // What the dome's own camera needs to know about the scene: a first-person view has nothing
+    // to turn about, and a world at the origin must not be entered.
+    const floorOf = (scene: THREE.Scene) => (scene === kit.scene ? EARTH_RADIUS * 1.015 : places.floorOf(scene));
+    picture.free = picture.scene === kit.scene && fp.mode !== 'off';
+    picture.floor = floorOf(picture.scene);
+    if (picture.other) picture.other.floor = floorOf(picture.other.scene);
+    return picture;
+  },
+  domeLabels: (eye) => {
+    const out: DomeLabel[] = [];
+    if (places.elsewhere) {
+      places.domeNames(eye, out);
+      return out;
+    }
+    const p = { x: 0, y: 0, z: 0 };
+    const where = (index: number) => (sim.getPosition(index, p) ? new THREE.Vector3(p.x, p.y, p.z).applyMatrix4(kit.eciGroup.matrixWorld) : null);
+    if (selected) {
+      const at = where(selected.index);
+      if (at) out.push({ text: displayName(selected), at, strong: true });
+    }
+    if (catalog) for (const index of labels.named) {
+      const sat = catalog.sats[index];
+      const at = sat && sat !== selected && cloud.visible[index] ? where(index) : null;
+      if (at) out.push({ text: sat.name, at });
+    }
+    out.push({ text: 'Sun', at: globe.sunDirection, far: true });
+    for (const body of sky.bodies) {
+      if (body.name === 'Moon') out.push({ text: 'Moon', at: body.direction.clone().multiplyScalar(MOON_DISTANCE), radius: 1.737 });
+      else out.push({ text: body.name, at: body.direction, far: true });
+    }
+    if (store.settings.constellations && store.settings.stars) {
+      for (const figure of sky.constellations) out.push({ text: figure.name, at: figure.direction, far: true, faint: true });
+    }
+    return out;
+  },
+  setPace: (drift, hold) => {
+    rig.driftScale = drift;
+    places.setDriftScale(drift);
+    cinema.pace = spaceTour.pace = hold;
+  },
+  goSystem: () => void places.visitSystem(),
+  atSun: () => places.atSun,
   ground: () => {
     if (fp.mode !== 'ground' || places.away) return null;
     // The camera stands at the ground station, so the vertical there is its direction from the Earth's centre.

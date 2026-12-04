@@ -1,7 +1,9 @@
 /* Planetarium dome — a section of the Objects panel (features/dome.ts). */
 
-.dome-panel { display: grid; gap: 0; min-width: 0; }
-.dome-open-row { display: flex; gap: 6px; margin-top: 2px; }
+/* One column that may not grow past the panel: a row of buttons used to set its width and push
+   every switch and figure off the right edge. */
+.dome-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; min-width: 0; }
+.dome-open-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 .dome-open-row .dome-open { flex: 1; }
 .dome-rec.is-rec { border-color: var(--red); color: var(--red); }
 .dome-status { min-height: 1.45em; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
@@ -30,3 +32,7 @@
 /* the interface steps aside, as with H, so a drag reaches the globe and not an unseen panel */
 body.dome-here-on #hud, body.dome-here-on #labels { opacity: 0; pointer-events: none; }
 body.dome-here-on #hud > *, body.dome-here-on .dock > * { pointer-events: none; }
+
+/* The panel's groups (Motion, Picture, The dome) and the two buttons that steer the dome's own camera. */
+.dome-panel .group-label { margin-top: 14px; }
+.dome-panel .dome-hold.is-on { border-color: var(--amber, #ffb454); color: var(--amber, #ffb454); }

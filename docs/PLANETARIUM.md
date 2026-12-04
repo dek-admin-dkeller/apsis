@@ -25,13 +25,32 @@ think is worth doing on a dome, and the plan. Research done 30 Nov 2026; anythin
   - It can record the picture as a 2K or 4K square video.
   - It has calibration settings (aim, field of view, tilt, turn, dot size, a grid) and a "real
     sky" mode for the sky view.
+  - Since the first trial on the dome (4 Dec 2026, below): a calm camera of its own for the
+    dome, names in the dome's picture, orbit lines left off it, and a view from the Sun.
   - Together these cover route 1 today (record, then convert), and route 2 the moment we learn
     what input they have.
 - **What to do next:**
   - Answer the questions below with the director.
   - Bring them a 2–3 minute test film and a laptop demo.
-  - Build the frame-exact film renderer and on-dome labels, so the films are smooth and
-    readable.
+  - Build the frame-exact film renderer, so the films are smooth.
+
+## The first trial on the dome (4 Dec 2026)
+
+The director ran the live site on the dome before our first meeting. Her notes, and what was
+changed the same day:
+
+| What she saw | What was done |
+| --- | --- |
+| All motion a little too fast at that scale | The dome has **its own camera** that follows the operator's calmly: **Fastest turn** (6° a second to begin with), with a soft start and landing, and distance closed at a matching pace. **Hold the dome** keeps it still while the operator finds the next view; **Cut to my view** jumps there through a short fade to black. |
+| The idle rotation was sickening | While the dome is on, the idle turning (round the Earth, a followed object, another world) runs at **Idle drift** per cent of its usual pace: 25 % to begin with, 0 stops it. |
+| The autoplay moves and spins too fast | It goes through the same calm camera, and stays twice as long on each scene so the dome has time to arrive. |
+| The "Window" output worked best; 2K and 4K lagged | Window is now the default output. **Keep it smooth** lowers the picture's detail a step when the frame rate drops, checks that it helped, and puts it back if it did not (a 30 Hz output is not a slow computer). |
+| Could the labels be seen in the dome view? | **Names** are drawn in the dome's own picture: satellites, worlds, spacecraft, and constellations while their figures are on. Sized in degrees of dome; upright for seats that all face the front (or **Seats in a circle**). |
+| (Ours) Orbit lines litter the dome | **Hide orbit lines**: they stay on the operator's screen and are left off the dome. |
+| (Ours) A view to look round from | **From the Sun**: on the whole solar system the dome stands at the Sun and looks out, the planets all round the audience. The operator turns their own overview to look round, and runs time to see the planets move. |
+
+Still to learn at the dome: whether 6° a second and 25 % feel right there (both are sliders),
+how big names should be from the seats, and what frame rate the dome computer holds.
 
 ## The Culp Planetarium
 
@@ -141,9 +160,13 @@ how it works.
   level for the audience. This is the planetarium's own kind of picture, with every satellite
   in it.
 
-**What is not on the dome yet:** the name tags, captions and cards. They are drawn by the web
-page, not in 3D, so they exist only in the operator's window. Labels drawn into the 3D scene
-are the first item of the plan.
+- **Motion** (see "The first trial on the dome"): Calm camera, Fastest turn, Idle drift, Hold
+  the dome, Cut to my view.
+- **Picture:** Names and their size, Hide orbit lines, From the Sun, Output, Keep it smooth.
+
+**What is not on the dome:** captions and cards (a selected object's card, the caption under a
+world on the solar system). They are parts of the web page, in the operator's window only.
+Names are on the dome: they are drawn into the fisheye itself.
 
 Verified so far: in a browser on a laptop, not on any dome.
 
@@ -203,12 +226,13 @@ Roughly in order of value for HPU, and of effort.
   and camera time), each frame waits for the positions it needs, and frames are written as a
   numbered PNG sequence through the browser's folder access (Chrome) or a zip. It is perfectly
   smooth at 4K on any computer, however slow. Real-time recording cannot promise that.
-- **Labels in the 3D scene:** names of satellites, planets and places, drawn as textures in
-  3D so they appear on the dome. Sized in degrees of dome, not pixels.
+- [x] **Names on the dome:** satellites, worlds, spacecraft and constellations, drawn in the
+  fisheye, sized in degrees of dome.
 - **Camera paths for films:** key views (an existing view, a selected object, a place) joined
   by slow, eased moves within the dome's motion limits. Saved as a small "show script" that
   can be edited and replayed. The autopilot and the guided overview become such scripts.
-- **A dome-safe motion mode** for live use: camera speeds capped, no fast downward swoops.
+- [x] **A dome-safe motion mode** for live use: the dome's own calm camera, with Hold and Cut.
+  Still open: slowing a *downward* move more than others (what makes people queasy fastest).
 
 ### Step 2: live on the dome (depends on their answers)
 - **If they have a capture input (HDMI/SDI):** use a laptop's second output at the size they

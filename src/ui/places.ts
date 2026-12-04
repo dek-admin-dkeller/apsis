@@ -29,6 +29,7 @@
 
 import '../space.css';
 import type * as THREE from 'three';
+import type { DomeLabel } from '../render/dome.ts';
 import type { OtherView, SceneKit } from '../render/scene.ts';
 import { MAP_REST, PLACE_REST, PLACE_REST_PHONE, SpaceView, targetKey, type Pose, type SpaceHost, type SpaceOptions, type Target } from '../render/space/spaceView.ts';
 import { wikiSummary } from '../data/wiki.ts';
@@ -352,6 +353,25 @@ export class Places {
   }
   get drifting(): boolean {
     return this.spot === 'place' ? this.place.drifting : this.spot === 'map' ? this.map.drifting : false;
+  }
+
+  // ---- for the planetarium dome (features/dome.ts) ------------------------------------------------
+
+  /** The idle turn round a world or the solar system, as a share of its usual pace. */
+  setDriftScale(scale: number): void {
+    this.place.driftScale = this.map.driftScale = scale;
+  }
+  /** The names the scene on show would give, seen from the dome's own camera. */
+  domeNames(eye: THREE.Vector3, out: DomeLabel[]): void {
+    if (this.spot !== 'tracker') this.view(this.spot).domeNames(eye, out);
+  }
+  /** The radius a camera must stay outside of in one of these scenes: the world in the middle of a place (none on the solar system). */
+  floorOf(scene: THREE.Scene): number {
+    return scene === this.place.view.scene ? 6.371 * 1.03 : 0;
+  }
+  /** The whole solar system with nothing chosen: the camera turns about the Sun. */
+  get atSun(): boolean {
+    return this.spot === 'map' && !this.map.focus && !this.busy && !this.map.flying;
   }
 
   private view(spot: Spot): SpaceView {

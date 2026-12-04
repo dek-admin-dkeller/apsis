@@ -10,17 +10,25 @@ Last reviewed: 30 Nov 2026.
 
 The plan, research and open questions are in [PLANETARIUM.md](PLANETARIUM.md).
 
+The director ran the site on the dome on 4 Dec 2026; what she saw and what was changed that
+day (a calm camera for the dome, names on it, orbit lines off it, the view from the Sun) is in
+PLANETARIUM.md, "The first trial on the dome".
+
 Next steps, in order:
-1. Meet the Culp Planetarium's director with a 2–3 minute test film and a laptop demo.
+1. At the dome: tune Fastest turn, Idle drift and Name size from the seats; note the frame
+   rate the dome computer holds and how the picture gets onto the two projectors.
 2. A frame-exact film renderer: a fixed time step, numbered PNG frames, 4K at 30 or 60 fps.
-3. Labels drawn in the 3D scene, so names appear on the dome.
-4. Saved camera paths ("show scripts") with motion slowed for a dome.
+3. Saved camera paths ("show scripts") with motion slowed for a dome.
+4. Captions for the dome (what a selected object's card says, in a line), and a small preview
+   of the dome's picture in the operator's window.
 5. Live input, once we know what their system accepts.
 
 ## Known problems to work through
 
 - **Never tested on real hardware:**
-  - a dome, or a dome window in full screen on a second display;
+  - the dome's calm camera, names and view from the Sun on a dome (written the day of the
+    first trial and tested in a browser only), or a dome window in full screen on a second
+    display by us (the planetarium's director has run it that way);
   - the phone's motion-driven sky view;
   - geolocation end to end;
   - Safari and iOS specifics;

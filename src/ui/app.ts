@@ -18,7 +18,7 @@
 
 import type * as THREE from 'three';
 import type { FreshLaunch } from '../data/fresh.ts';
-import type { DomePicture } from '../render/dome.ts';
+import type { DomeLabel, DomePicture } from '../render/dome.ts';
 import type { BodyId } from '../space/types.ts';
 import type { Catalog } from '../data/catalog.ts';
 import type { Observer } from '../data/ephemeris.ts';
@@ -217,6 +217,18 @@ export interface App {
   shareTextures(): void;
   /** Run right after each frame is drawn (null to stop). One at a time: a second call replaces the first. */
   onRendered(run: (() => void) | null): void;
+  /** The names the scene on show would give, placed for a camera at `eye` (the dome draws them in its own picture). */
+  domeLabels(eye: THREE.Vector3): DomeLabel[];
+  /**
+   * Pace the app for a dome: `drift` is the share of the usual idle turning (round the Earth, a
+   * followed object, another world), `hold` how many times longer the autoplay stays on each scene.
+   * (1, 1) puts everything back.
+   */
+  setPace(drift: number, hold: number): void;
+  /** Go out to the whole solar system. */
+  goSystem(): void;
+  /** Is the whole solar system on show with nothing chosen (the camera turning about the Sun)? */
+  atSun(): boolean;
 
   // ---- being told about changes -----------------------------------------------------------
   onFrame(run: (frame: FrameInfo) => void): void;

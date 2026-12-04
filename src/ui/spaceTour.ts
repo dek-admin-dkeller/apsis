@@ -143,6 +143,8 @@ const STOPS: Stop[] = [
 const GRACE_MS = 600;
 
 export class SpaceTour {
+  /** Each stop is held this many times longer (a planetarium dome needs slower moves and time to arrive). */
+  pace = 1;
   private readonly host: SpaceTourHost;
   private playing = false;
   private run = 0; // which play() the running loop belongs to: a stop and a quick restart must not leave two loops
@@ -232,7 +234,7 @@ export class SpaceTour {
       // Hold, unless ← / → asks for another stop first.
       const next = await new Promise<number>((resolve) => {
         this.jump = resolve;
-        if (Number.isFinite(stop.hold)) window.setTimeout(() => resolve(this.index + 1), stop.hold * 1000);
+        if (Number.isFinite(stop.hold)) window.setTimeout(() => resolve(this.index + 1), stop.hold * 1000 * this.pace);
       });
       this.jump = null;
       if (!alive() || next < 0) return;

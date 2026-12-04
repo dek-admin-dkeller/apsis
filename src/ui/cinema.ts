@@ -49,6 +49,8 @@ export class Cinema {
   /** Called whenever isPlaying / isRecording changes (so buttons can follow). */
   onChange: (() => void) | null = null;
 
+  /** Each scene is held this many times longer (a planetarium dome needs slower moves and time to arrive). */
+  pace = 1;
   private readonly actions: CinemaActions;
   private readonly glCanvas: HTMLCanvasElement;
   private readonly scenes: Scene[];
@@ -199,7 +201,7 @@ export class Cinema {
       this.undoScene();
       if (scene.enter() === false) continue; // not available: try the one after
       this.showCaption(scene.title, typeof scene.text === 'string' ? scene.text : scene.text());
-      if (scene.seconds > 0) this.sceneTimer(scene.seconds * 1000, () => this.next());
+      if (scene.seconds > 0) this.sceneTimer(scene.seconds * 1000 * this.pace, () => this.next());
       return;
     }
     this.stop(); // nothing could run at all
