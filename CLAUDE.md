@@ -1013,7 +1013,8 @@ Enter always runs the best match overall.
 `orbithash.settings.v2` (settings), `apsis.watchlist`, `apsis.stations`,
 `apsis.tour.seen`, `apsis.location.consent`, `apsis.weather` (NOAA readings, 3 h),
 `apsis.launches` (launch list, 1 h), `apsis.reloads` (the one-reload guard after a lost
-graphics context), `apsis.dome` (the planetarium dome's calibration: field of view, aim, tilt …).
+graphics context), `apsis.dome` (the planetarium dome's calibration: field of view, aim, tilt …), `apsis.link.code`
+(a dome display's own code), `apsis.link.last` (the code an operator last linked to).
 
 ## Outside services (all optional at run time; the app works offline without them)
 
@@ -1030,6 +1031,7 @@ launches section is opened, and by the bell a few seconds after start; about 15 
 hour, so a visitor asks at most once an hour), NASA's DSN Now feed (`src/space/dsn.ts`: one read shortly after start, once a
 minute while the Deep Space Network section or the bell's list is on screen, and once every five minutes for the bell's badge while the tab is visible), NASA Solar System Treks map
 tiles (the layers in `src/space/imagery.ts`, for whatever draws other bodies close up),
+the PeerJS public broker (`0.peerjs.com`, only when a dome on another computer is linked: it passes the two pages' handshake and none of what they then say to each other),
 nothing else from the browser. SatNOGS is read at BUILD time only
 (`scripts/fetch-radio.mjs`, 5.5 h guard, at most 22 requests; its API sends no CORS headers,
 and its data is CC BY-SA and credited in About). JPL Horizons and JPL CNEOS are also BUILD
@@ -1638,6 +1640,37 @@ dome, and a view from the Sun.
   raise the detail again, twice at most, after 15 calm seconds.
 - **The dome's floor is never further out than the operator** (`Math.min(floor, |P|)`): standing
   beside a rover the operator is inside the nominal radius, and the dome hovered above.
+- **A dome on another computer** (`features/domeLink.ts`, the last part of `features/dome.ts`).
+  A planetarium has two computers: the operator's, and one wired to the projectors (at Culp:
+  Spitz's Renderbox, whose desktop IS the dome). Before, the operator worked the whole app
+  through a remote-desktop window on the dome computer. Now the dome computer opens the site
+  with `#display` (a page that is only the dome's picture and, until linked, a five-character
+  code), the operator types the code in the dome controls, and the display FOLLOWS:
+  - **Nothing of the picture crosses the link.** Each end is a whole Apsis. The operator's end
+    sends, four times a second when changed, a state (`where` as a share link says it,
+    selected catalogue number, first-person view, every setting but `landing` and `quality`,
+    the dome's own settings, Hold, a count of Cuts) and, fifteen times a second, the clock and
+    the camera (offset from its target, orientation, target, up). The display's `reconcile()`
+    goes to the same place as a visitor would (`App.goWhere`: a change of world is travelled
+    and dissolves on the dome; a craft chosen or let go appears through black), selects the
+    same object, sets the switches, keeps its clock on the operator's (a jump when far off,
+    otherwise running a little fast or slow; "live" means each computer's own present), and
+    `applyCam()` puts its camera where the operator's is before the dome's calm camera reads it.
+  - **A camera carried by its target** (a followed satellite) is placed about the DISPLAY's
+    copy of that object (`ride`): two clocks a tenth of a second apart put a satellite hundreds
+    of metres apart. In a ride-along only the direction of view is copied.
+  - **Transport:** on one computer a `BroadcastChannel`; between two a WebRTC data channel
+    through PeerJS and its public broker (a new library, fetched only when a link is asked
+    for). The broker passes the handshake only. A network that keeps its computers apart lets
+    the handshake through and not the connection: both ends then say so in words (`BLOCKED`).
+    `localStorage['apsis.link.network'] = '1'` leaves the same-computer way out, for testing.
+  - The operator's end counts as "a dome is on" (`driving()`): the strip, All controls and
+    the paced idle drift work with no dome of its own.
+  - **Verified:** every part of following, between two tabs over the BroadcastChannel (select,
+    Cut, aboard a spacecraft with the flight deck, a journey to Mars). **Not verified:** the
+    WebRTC connection itself. In the test browser and in two headless Chromes on one Mac the
+    handshake arrives and ICE never completes (no mDNS there); on a real network it is untried.
+    If the planetarium's network blocks it too, the next step is a relay (in the roadmap).
 - Not done, from the same review (in `docs/ROADMAP.md`): the space views' star backdrop is
   centred on the operator's camera (a few degrees off from the Sun), the sixth cube face is
   drawn for any field over 180°, layout follows only `resize` events.
