@@ -1608,14 +1608,26 @@ dome, and a view from the Sun.
 - **A first-person view is always a cut** (`picture.free` changing): the calm camera otherwise
   swooped from orbit down to the ground station.
 - **Aboard a spacecraft** (`aboard()` in `features/dome.ts`): go to the Earth, select the craft by
-  catalogue number (25544, 48274, 20580, or the selection) and switch the ride-along on. With
-  `windows` on and a ride-along running (`picture.free`, no ground station), the dome is aimed
-  with its top straight DOWN at the Earth and its front along the camera's heading
-  (`DomeAim` horizon with `up` = towards the Earth's centre), and the fisheye pass paints the
-  Cupola over it (`uCupola`): a round top window out to 23° from the dome's top, six
-  trapezoid windows from 29° to 74° with struts every 60°, dark metal elsewhere with a lit
-  lip. The proportions follow the real Cupola (80 cm top window, six side windows, about
-  2.95 m across); the frame is painted, not modelled, and names are left off that view.
+  catalogue number (25544, 48274, 20580, or the selection) and switch the ride-along on. While
+  a ride-along runs (`picture.free`, no ground station) "Looking out of" (`DomeSaved.inside`)
+  chooses a cabin, which is two things: how the dome is turned (`cabinAim()`), and a painting
+  of the inside laid over the picture by the fisheye pass (`cabin()` in the shader, `uCabin`).
+  - **Cupola** (1): the dome's top is straight DOWN at the Earth. One round window out to 23°
+    from the top, six trapezoid windows from 29° to 74° with a strut every 60° (the real
+    Cupola: an 80 cm top window, six side windows, about 2.95 m across), a bolt ring, the
+    flange, the module's wall, and the robotic workstation's two screens behind the audience.
+  - **Flight deck** (2), laid out like the Space Shuttle's: six forward windows with a centre
+    post, two overhead, two aft, the glare shield and eight displays under the windscreen,
+    rows of lights on the overhead panel. Heads up, nose along the flight path, and the top
+    tipped forward so the Earth's horizon ahead is `DECK_HORIZON_DEG` (27°) above the front rim
+    at ANY height (the lean is 90 + 27 − the Earth's angular radius).
+  - Everything is laid out in degrees on the dome (angle off the top, azimuth from the front,
+    turned with `spinDeg`); each pane is a rounded box whose signed distance gives the seal,
+    the retaining ring and the body. The cabin is lit by twelve capped samples of the view, so
+    it brightens over the day side and one bright dot cannot make it flicker. It is painted,
+    not modelled; names are left off these views; lights are kept under 0.12 for the bloom.
+  - `cabinAim` undoes the tilt the renderer adds to a level-horizon aim: a cabin is painted on
+    the dome itself. Checked at tilt 0 and 23: the horizon stays in the windscreen.
 - **The selected object's orbit line and ground track are on `GUIDE_LAYER`** (`orbitLine.ts`,
   `groundTrack.ts`), so "Hide orbit lines" keeps them off the dome too (the Station's own orbit
   ran through the middle of the Cupola).

@@ -44,8 +44,11 @@ interface DomeSaved extends DomeOptions {
   size: OutputSize;
   /** In the sky view, keep the dome level with the real horizon (the planetarium's own sky). */
   level: boolean;
-  /** Aboard a spacecraft: look out through the windows of the Cupola, straight down at the Earth. */
-  windows: boolean;
+  /**
+   * Aboard a spacecraft, what the audience looks out of: nothing (the open view), the Space
+   * Station's Cupola (straight down at the Earth), or a flight deck (the horizon ahead).
+   */
+  inside: 'none' | 'cupola' | 'deck';
   /** The dome follows the operator's view calmly instead of copying it. */
   calm: boolean;
   /** The fastest the dome's view may turn, degrees a second. */
@@ -63,7 +66,47 @@ interface DomeSaved extends DomeOptions {
 const STORE = 'apsis.dome';
 /** During an autoplay, a view this far ahead of the dome (degrees) is reached by a cut, not a turn. */
 const AUTO_CUT_DEG = 25;
-const DEFAULTS: DomeSaved = { ...DOME_DEFAULTS, size: 'window', level: true, calm: true, turnDegS: 6, driftPct: 25, labels: true, auto: true, sun: false, windows: true };
+const DEFAULTS: DomeSaved = { ...DOME_DEFAULTS, size: 'window', level: true, calm: true, turnDegS: 6, driftPct: 25, labels: true, auto: true, sun: false, inside: 'cupola' };
+
+/** Where the Earth's horizon sits in a flight deck's windscreen: degrees above the dome's front rim. */
+const DECK_HORIZON_DEG = 27;
+/** The Earth's radius in the tracker's scene (1 unit = 1,000 km). */
+const EARTH_UNITS = 6.371;
+
+/**
+ * How the dome is turned inside a cabin, for a craft at `position` (tracker scene, the Earth at
+ * the origin) whose camera looks along `look`.
+ *  - Cupola: the dome's top is straight down at the Earth, as the real Cupola faces.
+ *  - Flight deck: heads up, nose along the flight path, the dome's top tipped forward just far
+ *    enough that the Earth's horizon ahead lies DECK_HORIZON_DEG above the front rim, in the
+ *    windscreen: the Earth below it, the sky above. The horizon's dip follows the height
+ *    (20° at the Space Station, 81° at a geostationary satellite, where the Earth is a ball).
+ * The renderer leans a level-horizon dome forward by the dome's own tilt; that is undone here,
+ * because a cabin is painted on the dome itself, not seen through it.
+ */
+function cabinAim(cabin: 1 | 2, position: THREE.Vector3, look: THREE.Vector3, tiltDeg: number): DomeAim {
+  const zenith = position.clone().normalize();
+  const ahead = look.clone().addScaledVector(zenith, -look.dot(zenith));
+  if (ahead.lengthSq() < 1e-8) ahead.set(1, 0, 0).addScaledVector(zenith, -zenith.x);
+  ahead.normalize();
+  let top: THREE.Vector3;
+  if (cabin === 1) top = zenith.clone().negate();
+  else {
+    const disc = THREE.MathUtils.radToDeg(Math.asin(Math.min(1, EARTH_UNITS / position.length()))); // the Earth's angular radius
+    const lean = THREE.MathUtils.degToRad(90 + DECK_HORIZON_DEG - disc);
+    top = zenith.clone().multiplyScalar(Math.cos(lean)).addScaledVector(ahead, Math.sin(lean));
+  }
+  // The front, square to the top, in the plane of the flight path.
+  const front = ahead.clone().addScaledVector(top, -ahead.dot(top));
+  if (front.lengthSq() < 1e-8) front.copy(zenith).addScaledVector(top, -zenith.dot(top));
+  front.normalize();
+  const tilt = THREE.MathUtils.degToRad(tiltDeg);
+  return {
+    kind: 'horizon',
+    up: top.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(front, -Math.sin(tilt)),
+    front: front.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(top, Math.sin(tilt)),
+  };
+}
 
 function load(): DomeSaved {
   try {
@@ -121,7 +164,7 @@ export function installDome(app: App): void {
     </div>
 
     <div class="group-label">Aboard a spacecraft</div>
-    <p class="note">The dome becomes the view from on board: the Earth below, the sky and other satellites ahead. Drag on your own screen to look round.</p>
+<p class="note">The audience is on board, looking out of its windows. Drag on your own screen to turn.</p>
     <div class="dome-open-row dome-aboard">
       <button class="btn" type="button" data-aboard="25544" title="Ride the International Space Station, about 420 km up, once round the Earth every 92 minutes">Space Station</button>
       <button class="btn" type="button" data-aboard="48274" title="Ride China’s Tiangong space station">Tiangong</button>
@@ -129,7 +172,9 @@ export function installDome(app: App): void {
       <button class="btn" type="button" data-aboard="selected" title="Ride whatever is selected: any satellite, rocket stage or fragment">Selected</button>
       <button class="btn dome-ashore" type="button" title="Back to the ordinary view of it from outside">Step off</button>
     </div>
-    <label class="row-toggle" title="On: the dome is the Space Station’s Cupola seen from inside, one round window with six round it, looking straight down at the Earth passing below. Off: no frame, the horizon ahead and the sky above."><span>Look out through the Cupola’s windows</span><input type="checkbox" data-flag="windows" /></label>
+    <div class="set-row" title="What the audience looks out of while aboard. Cupola: the Space Station’s seven-window dome seen from inside, straight down at the Earth passing below. Flight deck: the pilot’s seat, laid out like the Space Shuttle’s (six forward windows, two overhead), the Earth’s horizon ahead in the windscreen. Open: no cabin, the plain view from on board."><span>Looking out of</span>
+      <div class="segmented dome-cabin"><button data-value="cupola">Cupola</button><button data-value="deck">Flight deck</button><button data-value="none">Open</button></div>
+    </div>
 
     <div class="group-label">Picture</div>
     <label class="row-toggle" title="Names of satellites, worlds, spacecraft and (with their figures on) constellations, drawn in the dome’s picture"><span>Names</span><input type="checkbox" data-flag="labels" /></label>
@@ -162,11 +207,12 @@ export function installDome(app: App): void {
   const hereButton = panel.querySelector<HTMLButtonElement>('.dome-here-btn')!;
   const status = panel.querySelector<HTMLElement>('.dome-status')!;
   const sizeButtons = [...panel.querySelectorAll<HTMLButtonElement>('.dome-size button')];
+  const cabinButtons = [...panel.querySelectorAll<HTMLButtonElement>('.dome-cabin button')];
   const ranges = [...panel.querySelectorAll<HTMLInputElement>('input[type=range]')];
   const flags = [...panel.querySelectorAll<HTMLInputElement>('input[data-flag]')];
   const holdButton = panel.querySelector<HTMLButtonElement>('.dome-hold')!;
   const cutButton = panel.querySelector<HTMLButtonElement>('.dome-cut')!;
-  type Flag = 'calm' | 'labels' | 'clean' | 'sun' | 'auto' | 'ring' | 'windows';
+  type Flag = 'calm' | 'labels' | 'clean' | 'sun' | 'auto' | 'ring';
   const level = panel.querySelector<HTMLInputElement>('.dome-level')!;
   const gridBox = panel.querySelector<HTMLInputElement>('.dome-grid')!;
 
@@ -213,6 +259,7 @@ export function installDome(app: App): void {
 
   const show = () => {
     for (const button of sizeButtons) button.classList.toggle('is-on', button.dataset.value === String(saved.size));
+    for (const button of cabinButtons) button.classList.toggle('is-on', button.dataset.value === saved.inside);
     for (const input of ranges) {
       const spec = SLIDERS.find((s) => s.key === input.dataset.key)!;
       input.value = String(saved[spec.key]);
@@ -234,6 +281,12 @@ export function installDome(app: App): void {
     save();
     show();
     layout();
+  });
+  for (const button of cabinButtons) button.addEventListener('click', () => {
+    const value = button.dataset.value;
+    saved.inside = value === 'deck' ? 'deck' : value === 'none' ? 'none' : 'cupola';
+    save();
+    show();
   });
   for (const input of ranges) input.addEventListener('input', () => {
     saved[input.dataset.key as SliderKey] = Number(input.value);
@@ -407,7 +460,6 @@ export function installDome(app: App): void {
   }
 
   const forward = new THREE.Vector3();
-  const down = new THREE.Vector3();
 
   /** One dome frame. A failure here must never take the main view with it: after a second of them the dome closes. */
   function draw(): void {
@@ -479,22 +531,24 @@ export function installDome(app: App): void {
     // follows the dome's own calm camera, not the operator's hand.
     const standing = app.ground();
     const ground = saved.level ? standing : null;
-    // Aboard a spacecraft with the windows on: the dome's top is straight down at the Earth (the
-    // way the Cupola faces) and its front is the way the operator looks, so the ground slides
-    // through the panes. Only in the tracker, whose Earth is at the scene's origin.
-    const cupola = saved.windows && freeNow && !standing && eye.pose.position.lengthSq() > 1;
+    // Aboard a spacecraft, looking out of something: the dome is turned the way that cabin
+    // faces and the renderer paints its inside over the picture. Only in the tracker, whose
+    // Earth is at the scene's origin.
+    const riding = freeNow && !standing && eye.pose.position.lengthSq() > 1;
+    const cabin: 0 | 1 | 2 = !riding || saved.inside === 'none' ? 0 : saved.inside === 'deck' ? 2 : 1;
+    forward.set(0, 0, -1).applyQuaternion(eye.pose.quaternion);
     const aim: DomeAim = ground
-      ? { kind: 'horizon', up: ground.up, front: forward.set(0, 0, -1).applyQuaternion(eye.pose.quaternion).clone() }
-      : cupola
-        ? { kind: 'horizon', up: down.copy(eye.pose.position).normalize().negate(), front: forward.set(0, 0, -1).applyQuaternion(eye.pose.quaternion).clone() }
+      ? { kind: 'horizon', up: ground.up, front: forward.clone() }
+      : cabin
+        ? cabinAim(cabin, eye.pose.position, forward, saved.tiltDeg)
         : { kind: 'camera' };
     dome.render({
       picture,
       pose: eye.pose,
       otherPose: eye.otherPose,
       aim,
-      options: { ...saved, detail, labelDeg: saved.labels && !cupola ? saved.labelDeg : 0, cupola },
-      labels: saved.labels && !cupola ? app.domeLabels(eye.pose.position) : [],
+      options: { ...saved, detail, labelDeg: saved.labels && !cabin ? saved.labelDeg : 0, cabin },
+      labels: saved.labels && !cabin ? app.domeLabels(eye.pose.position) : [],
       fade,
     });
 
