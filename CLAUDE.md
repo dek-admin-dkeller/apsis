@@ -1562,7 +1562,19 @@ dome, and a view from the Sun.
     and scaled by the two cameras' distances to their targets (`otherPose`); when that camera
     takes over, the dome carries on from `otherPose`. Any other change of camera is a cut.
   - In the sky view the dome's "front" comes from the dome's own camera, not the operator's.
-  - **Hold** stops the easing (the dome stays; the target still carries it). **Cut** is a fade
+  - **Freeze** (it was "Hold", which only stopped the easing: selecting something, going aboard,
+    changing world or the clock all still reached the dome, and the owner called it "very
+    buggy") keeps the dome's PICTURE: `DomeFrame.still` makes `DomePass` draw the frame once
+    more at full brightness into a kept buffer and then show only that, touching no scene;
+    `fade` still applies to it. `features/dome.ts`: `hold` is what the operator asked, `frozen`
+    the still being shown, `strayed` anything no calm travel can follow (another camera, a
+    dissolve, a first-person view, a linked display travelling). On release the operator's
+    camera is compared with the one frozen (turn ≤ 25°, offset ≤ 60 %, same selection, no jump
+    in time, not aboard): near, the dome carries on; otherwise `thaw`: the still fades to
+    black, `snap()`, the live picture fades in. Cut while frozen is that release, forced. No
+    cut may START while frozen (the Sun change, autoplay and a display's "appears" all wait).
+    It does not need the calm camera. A linked display goes on following behind its still, so
+    it is already there at the release. **Cut** is a fade
     to black, `snap()`, and a fade back (`features/dome.ts`); changing into or out of the view
     from the Sun is always a cut.
 - **The app's own motion is paced while a dome is on** (`App.setPace(drift, hold)`):
@@ -1597,7 +1609,7 @@ dome, and a view from the Sun.
 - **The dome's picture never carries a control** (the owner's rule: "there shouldnt be any buttons
   in the dome view"). The pop-up dome window has none. Everything is on the operator's screen:
   the section in Objects → Tools, and, while a dome is on, `.dome-remote` (a strip beside the
-  rail, appended to `<body>` so it shows at every world: Hold, Cut, From the Sun, how far behind
+  rail, appended to `<body>` so it shows at every world: Freeze, Cut, From the Sun, how far behind
   the dome is, All controls) and `.dome-desk` (a window the SAME controls element is moved into:
   `setDesk()` reparents `.dome-panel`, so there is one set of controls and one set of listeners).
   In "View here" the strip and "Leave the dome view" fade out 2.5 s after the pointer rests
@@ -1630,6 +1642,14 @@ dome, and a view from the Sun.
     not modelled; names are left off these views; lights are kept under 0.12 for the bloom.
   - `cabinAim` undoes the tilt the renderer adds to a level-horizon aim: a cabin is painted on
     the dome itself. Checked at tilt 0 and 23: the horizon stays in the windscreen.
+- **Zoom on the dome** (`DomeOptions.zoom`, `zoomOffDeg`): a first-person view's wheel only
+  narrows the flat screen's field of view, which a dome does not have, so the fisheye pass
+  magnifies the scene instead (angle from an axis divided by the zoom) by tan(55°/2) / tan(fov/2),
+  1–4×, about straight down in the Cupola, the horizon ahead on the flight deck, the line of
+  sight otherwise. The cabin's painting is not magnified; names are left off while zoomed. The
+  operator's field of view crosses the link in the camera message (`f`).
+- **A display's `failed` place is `null` when there is none**: it was `''`, which is also how
+  the tracker is written, so a linked display never came back to the Earth from another world.
 - **The selected object's orbit line and ground track are on `GUIDE_LAYER`** (`orbitLine.ts`,
   `groundTrack.ts`), so "Hide orbit lines" keeps them off the dome too (the Station's own orbit
   ran through the middle of the Cupola).
@@ -1649,7 +1669,7 @@ dome, and a view from the Sun.
   - **Nothing of the picture crosses the link.** Each end is a whole Apsis. The operator's end
     sends, four times a second when changed, a state (`where` as a share link says it,
     selected catalogue number, first-person view, every setting but `landing` and `quality`,
-    the dome's own settings, Hold, a count of Cuts) and, fifteen times a second, the clock and
+    the dome's own settings, Freeze, a count of Cuts) and, fifteen times a second, the clock and
     the camera (offset from its target, orientation, target, up). The display's `reconcile()`
     goes to the same place as a visitor would (`App.goWhere`: a change of world is travelled
     and dissolves on the dome; a craft chosen or let go appears through black), selects the

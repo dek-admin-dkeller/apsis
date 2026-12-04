@@ -236,9 +236,18 @@ export interface Update {
 export const WHATS_NEW: Update[] = [
   {
     date: '2026-12-04',
+    title: 'Freeze the dome, and zoom from inside a spacecraft',
+    items: [
+      'Freeze (it was Hold) now truly freezes the dome: it keeps the picture it has as a still, whatever you do on your own screen. Choose another object, go aboard, travel to another world, move the clock: none of it reaches the dome. Release, and the dome fades through black to your view (or simply carries on, if you have hardly moved). Cut while frozen is the same release. It works with or without the calm camera, and on a dome on another computer.',
+      'Aboard a spacecraft, the scroll wheel now zooms the dome’s picture too: straight down through the Cupola, towards the horizon from the flight deck, along your line of sight in the open view. A linked dome display takes your zoom.',
+      'A dome on another computer now comes back to the Earth with you. It used to stay behind on the solar system when you returned from another world.',
+    ],
+  },
+  {
+    date: '2026-12-04',
     title: 'A dome on another computer',
     items: [
-      'Planetariums run two computers: one you sit at, one wired to the projectors. Open the address ending in #display on the dome computer and make it fill the screen; it shows a five-character code. Type the code under Objects → Tools → Dome on your own computer. The dome computer then draws the dome by itself, at its own full speed, and follows everything you do: where you go, what you select, the clock, the layers, Hold, Cut, From the Sun and every dome setting.',
+      'Planetariums run two computers: one you sit at, one wired to the projectors. Open the address ending in #display on the dome computer and make it fill the screen; it shows a five-character code. Type the code under Objects → Tools → Dome on your own computer. The dome computer then draws the dome by itself, at its own full speed, and follows everything you do: where you go, what you select, the clock, the layers, Freeze, Cut, From the Sun and every dome setting.',
       'Nothing of the picture crosses the network, only what you are doing, so there is no remote-desktop lag and nothing but the dome’s picture on the dome.',
       'It also works between two windows of one computer with two screens.',
     ],
@@ -247,9 +256,9 @@ export const WHATS_NEW: Update[] = [
     date: '2026-12-04',
     title: 'A calmer dome, with names',
     items: [
-      'After the first trial on a real dome: the dome now has a camera of its own. It follows your view gently (Fastest turn, 6° a second to begin with), so a quick drag on your screen becomes a slow turn overhead. Hold the dome keeps it still while you find the next view; Cut to my view jumps there through a short fade.',
+      'After the first trial on a real dome: the dome now has a camera of its own. It follows your view gently (Fastest turn, 6° a second to begin with), so a quick drag on your screen becomes a slow turn overhead. Freeze the dome keeps its picture while you find the next view; Cut to my view jumps there through a short fade.',
       'While the dome is on, the idle drift runs at a quarter of its usual pace (Idle drift) and the autoplay stays twice as long on each scene. Between its scenes the dome fades to black and comes back at the next one, instead of swinging across the sky.',
-      'Hold, Cut and From the Sun stay on your own screen wherever you are, in a small strip beside the rail: at Mars and on the solar system as well as at the Earth. All controls opens every dome setting in a window on your screen. The dome’s own picture never carries a button.',
+      'Freeze, Cut and From the Sun stay on your own screen wherever you are, in a small strip beside the rail: at Mars and on the solar system as well as at the Earth. All controls opens every dome setting in a window on your screen. The dome’s own picture never carries a button.',
       'Aboard a spacecraft: one press puts the audience on the Space Station, Tiangong, Hubble or whatever is selected, looking out of its windows. Cupola: the Station’s seven-window dome seen from inside, straight down at the Earth passing below. Flight deck: the pilot’s seat, laid out like the Space Shuttle’s, with the Earth’s horizon ahead in the windscreen, the instrument panel below and two windows overhead. The cabin is lit by what its windows let in.',
       'Names on the dome: satellites, worlds, spacecraft and constellations are drawn in the dome’s own picture, upright for the seats.',
       'Hide orbit lines keeps the planets’ and spacecraft’s paths on your screen and off the dome.',

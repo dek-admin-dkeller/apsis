@@ -41,7 +41,7 @@ changed the same day:
 
 | What she saw | What was done |
 | --- | --- |
-| All motion a little too fast at that scale | The dome has **its own camera** that follows the operator's calmly: **Fastest turn** (6° a second to begin with), with a soft start and landing, and distance closed at a matching pace. **Hold the dome** keeps it still while the operator finds the next view; **Cut to my view** jumps there through a short fade to black. |
+| All motion a little too fast at that scale | The dome has **its own camera** that follows the operator's calmly: **Fastest turn** (6° a second to begin with), with a soft start and landing, and distance closed at a matching pace. **Freeze the dome** (first built as "Hold", rebuilt the same day: it now keeps the dome's picture as a still whatever the operator does, and the release fades through black) covers the time the operator needs to find the next view; **Cut to my view** jumps there through a short fade to black. |
 | The idle rotation was sickening | While the dome is on, the idle turning (round the Earth, a followed object, another world) runs at **Idle drift** per cent of its usual pace: 25 % to begin with, 0 stops it. |
 | The autoplay moves and spins too fast | It goes through the same calm camera, and stays twice as long on each scene so the dome has time to arrive. |
 | The "Window" output worked best; 2K and 4K lagged | Window is now the default output. **Keep it smooth** lowers the picture's detail a step when the frame rate drops, checks that it helped, and puts it back if it did not (a 30 Hz output is not a slow computer). |
@@ -160,7 +160,7 @@ how it works.
   level for the audience. This is the planetarium's own kind of picture, with every satellite
   in it.
 
-- **Motion** (see "The first trial on the dome"): Calm camera, Fastest turn, Idle drift, Hold
+- **Motion** (see "The first trial on the dome"): Calm camera, Fastest turn, Idle drift, Freeze
   the dome, Cut to my view.
 - **Picture:** Names and their size, Hide orbit lines, From the Sun, Output, Keep it smooth.
 
@@ -173,7 +173,7 @@ Verified so far: in a browser on a laptop, not on any dome.
 ### Added on 4 Dec 2026, before the first working session
 
 - **No control is ever on the dome.** While a dome is on, a strip beside the rail on the
-  operator's screen keeps Hold, Cut and From the Sun at hand at every world, and "All controls"
+  operator's screen keeps Freeze, Cut and From the Sun at hand at every world, and "All controls"
   opens every dome setting in a window there.
 - **Autoplay fades between scenes** on the dome instead of swinging across the sky.
 - **Aboard a spacecraft:** Space Station, Tiangong, Hubble or the selected satellite, looking
@@ -255,7 +255,7 @@ Roughly in order of value for HPU, and of effort.
 - **Camera paths for films:** key views (an existing view, a selected object, a place) joined
   by slow, eased moves within the dome's motion limits. Saved as a small "show script" that
   can be edited and replayed. The autopilot and the guided overview become such scripts.
-- [x] **A dome-safe motion mode** for live use: the dome's own calm camera, with Hold and Cut.
+- [x] **A dome-safe motion mode** for live use: the dome's own calm camera, with Freeze (a still of the dome's picture until released) and Cut.
   Still open: slowing a *downward* move more than others (what makes people queasy fastest).
 
 ### Step 2: live on the dome (depends on their answers)
