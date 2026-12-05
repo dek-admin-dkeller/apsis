@@ -18,6 +18,7 @@ are, and the limits of the close-approach screening.
 | Space weather and aurora | NOAA Space Weather Prediction Center | in the browser, when used |
 | Deep Space Network contacts | NASA DSN Now | in the browser: once at start, then every 1–5 minutes while the tab is visible |
 | Photos and descriptions | Wikipedia | in the browser, when an object is selected |
+| The globe's maps (day, night lights, clouds, relief, water) | NASA Blue Marble and Black Marble, NASA's MODIS water mask, NOAA's ETOPO1 relief (all public domain) | bundled |
 | Close-up ground imagery | NASA GIBS (Earth); NASA Solar System Treks (Moon, Mars, Mercury) | streamed while zoomed in |
 | Maps of other worlds | NASA mosaics (public domain); Solar System Scope textures (CC BY 4.0) | bundled |
 | Coastlines, borders, country names | Natural Earth, via the `world-atlas` package | bundled |
@@ -69,6 +70,17 @@ from npm so no network request is needed).
   an estimate from size and distance, not a measurement.
 - **Growth by year counts what is still in orbit today**, not everything ever launched, and
   a fragment carries the launch year of the object it came from.
+- **The globe's own maps** are bundled, and every one is public domain:
+  - the day map is NASA's Blue Marble Next Generation with shaded relief, for a winter month of 2004;
+  - the night lights are NASA's Black Marble 2016, from the VIIRS instrument;
+  - the clouds are NASA's Blue Marble 2002 cloud layer. They show one moment in 2002 and do not
+    move. Over polar ice, where a cloud cannot be told apart from the ice, they are an even haze;
+  - the relief shading is NOAA's ETOPO1 elevation model;
+  - the coastlines and water, which give the sea its glint of sunlight, come from NASA's MODIS
+    land/water mask.
+
+  `scripts/build-earth-maps.py` makes all of them except the day map, and its header names the
+  address of every source. It replaced copies that came with a code library and named no source.
 - **Close-up ground imagery** is NASA's Blue Marble (shaded relief and bathymetry), streamed
   as map tiles from the public GIBS service only while the camera is within about 6,000 km of
   the ground. Its finest level is roughly 600 m per pixel, so cities and coastlines sharpen

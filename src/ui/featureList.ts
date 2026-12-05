@@ -235,6 +235,14 @@ export interface Update {
 
 export const WHATS_NEW: Update[] = [
   {
+    date: '2026-12-05',
+    title: 'The Earth’s maps, straight from NASA and NOAA',
+    items: [
+      'The globe’s night lights are now NASA’s Black Marble, made from the VIIRS instrument’s night-time images: sharper cities, and dark land and sea between them.',
+      'The clouds, the relief shading and the coastlines that catch the sun’s glint were rebuilt from NASA’s and NOAA’s own public-domain originals, and About lists where each one comes from. Over the polar ice the clouds are now a light, even haze: there, a cloud cannot be told apart from the ice in NASA’s pictures.',
+    ],
+  },
+  {
     date: '2026-12-04',
     title: 'Freeze the dome, and zoom from inside a spacecraft',
     items: [
