@@ -109,6 +109,15 @@ const PLANET_NAME: Record<(typeof SKY_PLANETS)[number], string> = { mercury: 'Me
  *   - the peak stays under 2, and only stars of about third magnitude and brighter (the 180
  *     that draw the constellations) cross the bloom pass's threshold of 0.9: those glow, the
  *     sky between them stays black.
+ *   - the stars that draw the patterns (magnitude 2.5 and brighter: Orion's belt, the Plough,
+ *     Cassiopeia) get a further step in size and light (`lift`), which tails off again before
+ *     Sirius and the planets, already as large as they should be. Without it the belt was
+ *     modest beside Sirius and the patterns needed the figures' lines to be found.
+ *   - COLOUR shows only in bright stars, as to the eye (whose colour vision needs light):
+ *     the full colour of its temperature at first magnitude and brighter (Betelgeuse orange,
+ *     Rigel blue-white), a sixth of it by magnitude 4 and fainter. The temperature itself is
+ *     untouched; this is how much of it shows, as Stellarium's saturation does. Before, the
+ *     faint field was a scatter of strong orange and blue specks.
  * `aMotion` is the star's proper motion; `uYears` the years since J2000.0.
  */
 const STAR_VERTEX = /* glsl */ `
@@ -127,13 +136,16 @@ const STAR_VERTEX = /* glsl */ `
   void main() {
     // gentle twinkle, each star on its own phase (planets shine steadily: uTwinkle = 0)
     vBright = aBright * (1.0 + uTwinkle * sin(uTime * (0.7 + aSeed * 1.9) + aSeed * 400.0));
-    vGlow = (0.25 + 1.6 * vBright) * (1.0 - exp(-vBright * 9.0)) * uFade;
-    vColor = aColor;
+    // 0 below magnitude 3.2, 1 from magnitude 1.5 to 0, back to a quarter at Sirius and beyond
+    float lift = smoothstep(0.45, 0.65, aBright) * (1.0 - 0.75 * smoothstep(0.85, 1.05, aBright));
+    vGlow = (0.25 + 1.6 * vBright + 0.35 * lift) * (1.0 - exp(-vBright * 9.0)) * uFade;
+    // how much of the star's colour shows: a sixth at magnitude 4 (0.35) and fainter, all of it by magnitude 0.6 (0.75)
+    vColor = mix(vec3(1.0), aColor, 0.16 + 0.84 * smoothstep(0.33, 0.75, aBright));
     // Proper motion: a straight line on the sky, brought back to the star sphere. position is
     // a point of that sphere and the motion is a hair beside it, so normalize() never sees 0.
     vec3 onSphere = normalize(position + aMotion * uYears) * length(position);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(onSphere, 1.0);
-    gl_PointSize = (2.4 + 3.5 * aBright + 10.0 * aBright * aBright * aBright) * uPixelRatio;
+    gl_PointSize = (2.4 + 3.5 * aBright + 10.0 * aBright * aBright * aBright + 3.0 * lift) * uPixelRatio;
   }`;
 
 const STAR_FRAGMENT = /* glsl */ `
@@ -145,7 +157,7 @@ const STAR_FRAGMENT = /* glsl */ `
     float r2 = dot(p, p);
     float core = exp(-r2 * 4.0);
     // a soft skirt round the stars of the first magnitudes, so they read as bright and not merely as large
-    float skirt = exp(-r2 * 1.3) * 0.22 * smoothstep(0.5, 1.0, vBright);
+    float skirt = exp(-r2 * 1.3) * 0.22 * smoothstep(0.42, 0.8, vBright);
     // faint diffraction cross, only on the very brightest
     float spikes = (exp(-abs(p.x) * 18.0) + exp(-abs(p.y) * 18.0)) * exp(-r2 * 2.5) * smoothstep(0.62, 1.0, vBright) * 0.3;
     float fade = 1.0 - smoothstep(0.7, 1.0, sqrt(r2));
@@ -219,6 +231,12 @@ function figureMaterial(): THREE.ShaderMaterial {
 }
 const FIGURE_OPACITY = 0.3;
 const BOUNDARY_OPACITY = 0.34;
+/**
+ * In the views beyond the Earth (`backdrop()`) the figures and boundaries are drawn at this
+ * share of their strength in the Earth's sky: out there the sky is a backdrop to orbits and
+ * worlds, and 88 figures at full strength criss-crossed the map of the solar system.
+ */
+const FAR_GUIDES = 0.5;
 
 /** Every figure's lines as one set of segments on the star sphere, each stopping a little short of its stars. */
 function fillFigures(geometry: THREE.BufferGeometry, constellations: Constellation[], cat: StarCatalogue): void {
@@ -279,6 +297,12 @@ function emptyGeometry(...extra: string[]): THREE.BufferGeometry {
  */
 const MILKY_WAY_GAIN = 0.34;
 const MILKY_WAY_CURVE = 1.35;
+/**
+ * How much of the map's colour is kept (the rest goes to grey of the same brightness). Gaia's
+ * colour comes from its blue and red photometers and is stronger than a camera's: at 1 the
+ * bulge in Sagittarius was orange-brown, where photographs show a warm grey.
+ */
+const MILKY_WAY_COLOUR = 0.6;
 
 /**
  * Fetch a picture and decode it off the main thread where the browser can (as the maps of
@@ -379,6 +403,7 @@ export function createSky(kit: SceneKit, after: Promise<unknown> = Promise.resol
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', /* glsl */ `
       vec4 sampledDiffuseColor = texture2D(map, vMapUv);
       sampledDiffuseColor.rgb = pow(max(sampledDiffuseColor.rgb, vec3(0.0)), vec3(${MILKY_WAY_CURVE.toFixed(2)}));
+      sampledDiffuseColor.rgb = mix(vec3(dot(sampledDiffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), sampledDiffuseColor.rgb, ${MILKY_WAY_COLOUR.toFixed(2)});
       diffuseColor *= sampledDiffuseColor;`);
   };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(3200, 96, 48), milkyMaterial);
@@ -404,6 +429,9 @@ export function createSky(kit: SceneKit, after: Promise<unknown> = Promise.resol
   boundaries.renderOrder = 1;
   celestial.add(boundaries);
   const boundaryCopies: THREE.Object3D[] = []; // the backdrops' own (they follow the same switch)
+  // The backdrops' figures and boundaries: the same lines, their own fainter materials (FAR_GUIDES).
+  const farFigureMaterial = figureMaterial();
+  const farBoundaryMaterial = boundaryMaterial.clone();
   let starsOn = true, figuresOn = true, boundariesOn = false;
   let starsIn = false; // the catalogue has arrived
   let starFade = 0;
@@ -711,6 +739,9 @@ export function createSky(kit: SceneKit, after: Promise<unknown> = Promise.resol
       starUniforms.uFade.value = starFade;
       figureUniforms.uOpacity.value = FIGURE_OPACITY * starFade;
       boundaryMaterial.opacity = BOUNDARY_OPACITY * starFade;
+      farFigureMaterial.uniforms.uYears.value = years;
+      farFigureMaterial.uniforms.uOpacity.value = FIGURE_OPACITY * FAR_GUIDES * starFade;
+      farBoundaryMaterial.opacity = BOUNDARY_OPACITY * FAR_GUIDES * starFade;
       milkyMaterial.color.setScalar(MILKY_WAY_GAIN * milkyFade);
 
       for (const points of [stars, planets]) {
@@ -762,10 +793,10 @@ export function createSky(kit: SceneKit, after: Promise<unknown> = Promise.resol
       points.renderOrder = stars.renderOrder;
       points.frustumCulled = false;
       // Children 0 and 1 are the Milky Way and the stars, 2 the figures (the views count on that order), 3 the boundaries.
-      const lines = new THREE.LineSegments(figures.geometry, figures.material);
+      const lines = new THREE.LineSegments(figures.geometry, farFigureMaterial);
       lines.renderOrder = figures.renderOrder;
       lines.frustumCulled = false;
-      const edges = new THREE.LineSegments(boundaries.geometry, boundaries.material);
+      const edges = new THREE.LineSegments(boundaries.geometry, farBoundaryMaterial);
       edges.renderOrder = boundaries.renderOrder;
       edges.frustumCulled = false;
       edges.visible = boundaries.visible;
