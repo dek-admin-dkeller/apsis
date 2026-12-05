@@ -1,7 +1,7 @@
 {
   "name": "apsis",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Every tracked object in Earth orbit and the solar system, live in the browser, with close-approach screening on a 3D spatial hash grid",
   "homepage": "https://dek-admin-dkeller.github.io/apsis/",
   "repository": {
