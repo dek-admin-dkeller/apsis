@@ -56,7 +56,7 @@ export const FEATURES: FeatureGroup[] = [
       { name: 'Colour and filter', text: 'Colour the dots by type, orbit, height, owner, launch year or tilt, and hide what you do not need.' },
       { name: 'Search', text: 'One field finds an object by name, nickname or number, a place, a time or an action, and forgives a misspelling. Press / or Ctrl K.', fresh: true },
       { name: 'Search by type', text: 'Type “spacex”, “telescope” or “chinese radar” and choose the type: only those objects stay on the globe, and you step through them one at a time with their 3D models (‹ ›, the arrow keys, or a swipe on a phone). Done leaves you on the one you stopped at.', fresh: true },
-      { name: 'The sky behind', text: 'Real stars, constellations, the planets, the Moon, and tonight’s aurora over the poles.' },
+      { name: 'The sky behind', text: 'The real sky: 15,556 stars in their own colours, the 88 constellations and their borders, the Milky Way as ESA’s Gaia mapped it, the planets, the Moon, and tonight’s aurora over the poles.', fresh: true },
       { name: 'Views and time', text: 'Whole Earth, low orbit, the geostationary ring, Earth with the Moon. Pause time, run it backwards, or up to a thousand times faster.' },
       { name: 'Growth by year', text: 'Drag across a chart of launch years, or press play, and the globe winds back to 1957: only what was launched by then stays.', fresh: true },
       { name: 'Data age', text: 'Colour every object by how recently its orbit was measured, so stale ones stand out.', fresh: true },
@@ -234,6 +234,18 @@ export interface Update {
 }
 
 export const WHATS_NEW: Update[] = [
+  {
+    date: '2026-12-06',
+    title: 'The real sky',
+    items: [
+      'Every star you can see without a telescope is now in the sky behind the Earth, and a few more: 15,556 of them, each where it really is, as bright as it really is and in its own colour. Betelgeuse is orange, Rigel blue-white. Before, only the brightest were real and the rest were scattered at random.',
+      'All 88 constellations are drawn the way the International Astronomical Union draws them, each with its name. Layers has a new switch, Constellation borders, for the official lines that divide the sky between them.',
+      'The Milky Way is the real one, from the map ESA’s Gaia telescope made of 1.8 billion stars: the bright clouds towards Sagittarius, the dark rift through Cygnus, the two Magellanic Clouds in the south.',
+      'The sky follows the calendar. Stars drift by their own motion and the whole sky turns slowly with the Earth’s axis, so it is right for the date on the clock, and the Sun, the Moon and the planets are placed from the same calculation as the solar system view.',
+      'In the phone’s sky view you can now tap a bright star to see its name.',
+      'About lists where the stars, the constellations and the Milky Way come from.',
+    ],
+  },
   {
     date: '2026-12-05',
     title: 'Apsis 1.0.0',

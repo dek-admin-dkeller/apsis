@@ -1442,7 +1442,11 @@ export class SpaceView {
       if (this.skyRoot) this.skyRoot.hidden = true;
       return;
     }
-    if (!this.skyRoot) {
+    // (Built again if the list has grown: the sky's files arrive a moment after start-up, so
+    // a view opened straight from a share link can get here before the 88 names exist.)
+    if (!this.skyRoot || this.skyTags.length !== this.host.figures().length) {
+      this.skyRoot?.remove();
+      this.skyTags.length = 0;
       this.skyRoot = document.createElement('div');
       this.tagRoot.prepend(this.skyRoot);
       for (const figure of this.host.figures()) {

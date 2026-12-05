@@ -22,6 +22,9 @@ are, and the limits of the close-approach screening.
 | Close-up ground imagery | NASA GIBS (Earth); NASA Solar System Treks (Moon, Mars, Mercury) | streamed while zoomed in |
 | Maps of other worlds | NASA mosaics (public domain); Solar System Scope textures (CC BY 4.0) | bundled |
 | Coastlines, borders, country names | Natural Earth, via the `world-atlas` package | bundled |
+| Stars (15,556, to magnitude 7.0) | [HYG Database](https://codeberg.org/astronexus/hyg) v4.4 (CC BY-SA 4.0) | bundled |
+| Constellation figures, names, boundaries | [Stellarium](https://github.com/Stellarium/stellarium/tree/v26.3/skycultures/modern_iau) "Modern (IAU)" sky culture, v26.3 (CC BY-SA 4.0) | bundled |
+| The Milky Way | ESA Gaia, Early Data Release 3 sky map (ESA/Gaia/DPAC, CC BY-SA 3.0 IGO) | bundled |
 
 Apsis has no analytics and no accounts. Your location is used only after you agree in the app
 and in the browser's own prompt, and it stays in your browser.
@@ -170,6 +173,61 @@ from npm so no network request is needed).
   of the mission or the agency's press kit gives one answer; where sources disagree the line
   is left off. Landing-site coordinates are NASA's measurements from orbit where the
   hardware has been found (`src/space/sites.ts` names the source of each).
+
+## The sky
+
+The stars, the constellations and the Milky Way are real data, bundled with the app. Each of the
+three sets of files below is made from ONE source and nothing else, by
+`scripts/build-sky.py` (run by hand; its header records the address, the version and the
+SHA-256 of every download). Each set stays under its source's own share-alike licence and is
+kept in files of its own, apart from the app's code and from every other data file; the app's
+own licence, when one is chosen, does not cover them. All three were checked at their source
+on 5 December 2026.
+
+| Files | Source and version | Licence | What Apsis changed |
+| --- | --- | --- | --- |
+| `public/data/stars.bin`, `public/data/starnames.json` | [HYG Database](https://codeberg.org/astronexus/hyg) v4.4 (12 Jul 2026) by David Nash (astronexus): Hipparcos, the Yale Bright Star Catalogue and the Gliese catalogue merged | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Kept the 15,556 stars of V ≤ 7.0 (of 119,614 rows) and, of each, the J2000 position, proper motion, V magnitude, B−V colour, Hipparcos number and names. Left out the Sun and 41 companions of double stars that have no Hipparcos entry of their own (their light is already in the primary's magnitude). Gave ξ Ursae Majoris its Hipparcos number (55203), which the table lacks. Positions rounded to 0.001″, magnitudes to 0.01 |
+| `public/data/constellations.json` | [Stellarium](https://github.com/Stellarium/stellarium/tree/v26.3/skycultures/modern_iau)'s "Modern (IAU)" sky culture, v26.3 (28 Sep 2026), by Stellarium's team: the 88 figures of the IAU and Sky & Telescope as lines between Hipparcos numbers, and the IAU's boundaries (Delporte, 1930) as 781 edges at equinox B1875.0, from [P. Barbier's transcription](https://pbarbier.com/constellations/boundaries.html) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Kept the lines, the Latin and English names, the abbreviations and the edges; dropped the artwork, the descriptions and the star names (HYG has those). No line was added, moved or removed |
+| `public/textures/milkyway.webp`, `milkyway_m.webp`, `milkyway_s.webp` | ESA Gaia, [The colour of the sky from Gaia's Early Data Release 3](https://sci.esa.int/web/gaia/-/the-colour-of-the-sky-from-gaia-s-early-data-release-3-equirectangular-projection) (3 Dec 2020), 16000 × 8000. **Copyright: ESA/Gaia/DPAC; CC BY-SA 3.0 IGO. Acknowledgement: A. Moitinho** | [CC BY-SA 3.0 IGO](https://creativecommons.org/licenses/by-sa/3.0/igo/) | Turned from galactic to equatorial (J2000) coordinates; the stars Apsis draws itself painted out and the rest smoothed, so no star is drawn twice; the sky's faint floor subtracted and one tone curve applied; resized to 4096, 2048 and 1024 pixels wide. No structure was added |
+
+**What is drawn, and how exactly.**
+
+- **Stars.** Each star's colour comes from its measured B−V (Ballesteros' formula to a
+  temperature, then the colour of a black body at that temperature); its size and brightness
+  from its magnitude, by a law set by eye, because a screen cannot show a range of a million to
+  one. Every star moves by its own proper motion to the date on the clock.
+- **Which frame.** The tracker's sky is the equator and equinox OF DATE: the star sphere, the
+  figures, the boundaries and the Milky Way are turned from J2000 by the IAU 1976 precession.
+  The views beyond the Earth (another world, the solar system) are in the J2000 frame the
+  planets' positions are in, and are not turned.
+- **Left out on purpose:** nutation (up to 17″), annual aberration (up to 20.5″), parallax of
+  the stars and atmospheric refraction. A star is therefore drawn within 0.01° of where an
+  almanac puts it.
+- **The Sun, the Moon and the planets** in the tracker's sky come from the app's own ephemeris
+  (the one the solar system is drawn from), seen from the Earth's centre and turned to the
+  date; the planets are where their light left them. The Moon is at its real distance, so
+  from a ground station it is shifted by its parallax as the real one is. A planet's brightness
+  follows the Astronomical Almanac's formulas (Saturn's with its rings).
+- **Constellation figures** are a convention, not data: these are the ones the IAU and Sky &
+  Telescope publish, which Stellarium also shows by default. The boundaries are exact: they
+  are arcs of the 1875 grid, which precession has since tilted.
+
+**The evidence** is `scripts/check-sky.mjs`, part of `npm run check`. On the committed files it
+finds:
+
+| What | Compared with | Result |
+| --- | --- | --- |
+| Proper motion and precession | Meeus, *Astronomical Algorithms*, example 21.b (θ Persei, 2028) | 0.005″ |
+| 54 navigational stars on 6 Dec 2026 | The U.S. Naval Observatory's almanac data (apparent places) | as drawn, within 32″ (0.009°); with nutation and aberration added by the check, within 0.98″, mean 0.20″ |
+| Alpha Centauri | the same | 16″: its two stars orbit each other, which a catalogue's straight-line motion cannot follow |
+| Sun, Mars, Jupiter, Saturn | the same, nutation and aberration added by the check | within 0.5″ |
+| Venus | the same | 11″, towards the Sun: the almanac gives the middle of the lit crescent, Apsis the middle of the disc (36″ wide that day) |
+| Sun and planets, twelve dates 2024–2030 | JPL Horizons, astrometric places from the Earth's centre | within 0.6″ |
+| The Moon | JPL Horizons | 15″ (the 70-term series); as drawn 24″, because the 20″ the Earth moves during the Moon's light-time is left out, so that the Moon in the sky is the one the eclipse shadow is worked out from |
+| Constellation boundaries | 1,516 stars with a Bayer letter, each of which names its constellation | all 1,516 inside the constellation their letter names |
+| Star file | the HYG table | counts, order and five stars' values to the last digit kept |
+
+Never checked: how the sky looks on a real dome, and the star sizes on a real phone.
 
 ## Limits of the screening and the app
 

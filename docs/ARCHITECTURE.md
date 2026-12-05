@@ -195,7 +195,10 @@ scripts/
   build-country-labels.mjs  where to write each country's name (public/data/countries.json), from the same data
   bench.mjs              the benchmark in Node
   check-*.mjs  decay-check.mjs  test-command.mjs    the feature checks behind `npm run check`
-                         (check-deep.mjs: planets, moons, rotation and spacecraft against JPL Horizons)
+                         (check-deep.mjs: planets, moons, rotation and spacecraft against JPL Horizons;
+                         check-sky.mjs: the stars, precession, constellations and the sky's Sun, Moon and
+                         planets against Meeus, the U.S. Naval Observatory and Horizons)
+  build-sky.py           how the star, constellation and Milky Way files were made (run by hand; Python with Pillow and NumPy)
   shots.mjs              retakes the home page's screenshots
 ```
 

@@ -213,7 +213,7 @@ const { globe, ready: texturesReady, essential: globeReady } = createGlobe(
   () => loading.progress(0.4 + 0.1 * ++texturesDone, 'Loading Earth textures'),
   snapshotArrived,
 );
-const sky = createSky(kit);
+const sky = createSky(kit, globeReady); // its files are asked for once the globe's first maps are in
 const overlay = new GeoOverlay(globe.earth, kit.scene);
 const countryLabels = new CountryLabels(globe.earth, kit.camera); // Layers → Country names
 const cloud = new SatelliteCloud(kit, sim);
@@ -390,6 +390,7 @@ function applySettings(s: Settings, changed: keyof Settings | null): void {
   site.set(s.siteLat, s.siteLon);
   site.setVisible(s.siteMarker);
   sky.setConstellations(s.constellations);
+  sky.setBoundaries(s.boundaries);
   aurora.setVisible(s.aurora);
   tiles.enabled = s.sharpGround;
   places.setSharpGround(s.sharpGround);
@@ -1825,6 +1826,19 @@ function skyThingAt(x: number, y: number): { name: string; what: string; more?: 
     }
   }
   if (best) return best;
+  // A star with a name of its own, if the tap is on one (the brighter of two that are close).
+  if (store.settings.stars) {
+    let star: { name: string; what: string } | null = null, starD = reach;
+    for (const s of sky.namedStars(4.5)) {
+      const p = onScreen(s.direction, 0);
+      const d = p ? Math.hypot(p.x - x, p.y - y) : Infinity;
+      if (d < starD) {
+        starD = d;
+        star = { name: s.name, what: s.what };
+      }
+    }
+    if (star) return star;
+  }
   // Otherwise the constellation whose middle is nearest, if the tap is anywhere near one.
   let figure: string | null = null, figureD = 140;
   for (const f of sky.constellations) {

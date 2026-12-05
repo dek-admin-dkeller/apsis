@@ -5,10 +5,10 @@
  * Sun's disc the Moon covers AS SEEN FROM THAT POINT: the overlap of two small discs, worked
  * out per pixel. That one formula draws the dark core (umbra, total), the ring of an annular
  * eclipse and the wide soft partial shadow exactly, with no shadow map. This module gives the
- * shader the Moon's position and the Sun's direction, precisely: the tracker's own sky Moon is
- * a low-precision series (~0.3°, which would put the shadow up to 2,000 km wrong), so the
- * solar system's ephemeris is used (space/ephem.ts: the Moon to ~0.01°), carried from J2000
- * to the equator of date (IAU 1976 precession) because the tracker's frame is of date.
+ * shader the Moon's position and the Sun's direction from the solar system's ephemeris
+ * (space/ephem.ts: the Moon to ~0.004°), carried from J2000 to the equator of date because the
+ * tracker's frame is of date. They come from space/skyBodies.ts, which also places the Moon
+ * the tracker's sky draws: the shadow and the Moon that casts it are one calculation.
  *
  * Work is done only near new Moon (the Moon within a few degrees of the Sun, seen from the
  * Earth); the rest of the month this costs one dot product a frame.
@@ -19,7 +19,7 @@
  */
 
 import * as THREE from 'three';
-import { bodyRelative } from '../space/ephem.ts';
+import { moonAndSunOfDate as moonAndSun } from '../space/skyBodies.ts';
 import { eclipses, type SkyEvent } from '../space/skyEvents.ts';
 import type { Vec } from '../space/types.ts';
 import { EARTH_RADIUS } from './scene.ts';
@@ -28,31 +28,10 @@ const DEG = Math.PI / 180;
 const EARTH_KM = 6371;
 const TRACK_LIFT = 1.0025; // just above the ground, like the pad marks
 
-/** J2000 → mean equator and equinox of date (IAU 1976): the transpose of ephem.ts's ofDateToJ2000. */
-function toDate(v: Vec, tMs: number): Vec {
-  const T = (tMs - Date.UTC(2000, 0, 1, 12)) / (36525 * 86400000);
-  const AS = DEG / 3600;
-  const zeta = (2306.2181 * T + 0.30188 * T * T + 0.017998 * T * T * T) * AS;
-  const zed = (2306.2181 * T + 1.09468 * T * T + 0.018203 * T * T * T) * AS;
-  const theta = (2004.3109 * T - 0.42665 * T * T - 0.041833 * T * T * T) * AS;
-  const cz = Math.cos(zeta), sz = Math.sin(zeta), cZ = Math.cos(zed), sZ = Math.sin(zed), ct = Math.cos(theta), st = Math.sin(theta);
-  const [x, y, z] = v;
-  return [
-    (cz * ct * cZ - sz * sZ) * x + (-sz * ct * cZ - cz * sZ) * y - st * cZ * z,
-    (cz * ct * sZ + sz * cZ) * x + (-sz * ct * sZ + cz * cZ) * y - st * sZ * z,
-    cz * st * x - sz * st * y + ct * z,
-  ];
-}
-
 /** Greenwich sidereal angle, radians (IAU 1982). */
 function gmst(tMs: number): number {
   const d = (tMs - Date.UTC(2000, 0, 1, 12)) / 86400000;
   return ((((280.46061837 + 360.98564736629 * d) % 360) + 360) % 360) * DEG;
-}
-
-/** Moon and Sun relative to the Earth's centre, km, equator of date. */
-function moonAndSun(tMs: number): { moon: Vec; sun: Vec } {
-  return { moon: toDate(bodyRelative('moon', 'earth', tMs), tMs), sun: toDate(bodyRelative('sun', 'earth', tMs), tMs) };
 }
 
 /** Where the shadow's axis meets the Earth (a sphere), km of date; null if it misses. */
@@ -95,7 +74,7 @@ export class EclipseShadow {
    * a quick test first, and the precise work only near new Moon.
    */
   update(tMs: number, roughSun: THREE.Vector3, roughMoonDir: THREE.Vector3): void {
-    const near = roughSun.dot(roughMoonDir) > Math.cos(4 * DEG); // within 4°: the rough Moon is 0.3° out at worst
+    const near = roughSun.dot(roughMoonDir) > Math.cos(4 * DEG); // within 4°: no eclipse begins further apart than 1.6°
     if (near) {
       const { moon, sun } = moonAndSun(tMs);
       // ECI (x, y, z) km → scene (x, z, −y) in thousands of km.

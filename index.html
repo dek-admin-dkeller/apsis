@@ -804,15 +804,20 @@
             </div>
             <h3 class="group-label" data-everywhere>Sky</h3>
             <div class="layer-tiles" data-everywhere>
-              <label class="layer-tile" data-everywhere title="Real bright stars and the Milky Way">
+              <label class="layer-tile" data-everywhere title="Every star the eye can see, in its measured place and colour, and the Milky Way as ESA's Gaia mapped it">
                 <input type="checkbox" data-setting="stars" />
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3l1.7 4.6 4.6 1.7-4.6 1.7L10 15.6 8.3 11 3.7 9.3l4.6-1.7z" /><circle cx="15.8" cy="15" r="0.8" /></svg>
                 <span>Stars</span>
               </label>
-              <label class="layer-tile" data-everywhere title="The constellation figures">
+              <label class="layer-tile" data-everywhere title="The 88 constellation figures, as the International Astronomical Union draws them">
                 <input type="checkbox" data-setting="constellations" />
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 14.5l4-8 5 3.5 3.5-5.5M13 10l-1 6" /><circle cx="4" cy="14.5" r="1.3" /><circle cx="8" cy="6.5" r="1.3" /><circle cx="13" cy="10" r="1.3" /><circle cx="16.5" cy="4.5" r="1.3" /><circle cx="12" cy="16" r="1.3" /></svg>
                 <span>Constellations</span>
+              </label>
+              <label class="layer-tile" data-everywhere title="The official borders between the 88 constellations (IAU, 1930)">
+                <input type="checkbox" data-setting="boundaries" />
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h6v4h5v-3h3M3 15.5h4v-3h6v3h4M9 8.5v4" stroke-dasharray="2 1.6" /></svg>
+                <span>Constellation borders</span>
               </label>
               <label class="layer-tile" title="The planets, the Sun and the Moon">
                 <input type="checkbox" data-setting="planets" />
@@ -1402,6 +1407,9 @@
             <div><dt>Earth imagery</dt><dd>NASA Blue Marble (day and clouds), Black Marble (night lights) and the MODIS water mask, and NOAA's ETOPO1 relief, all public domain; close-up detail streamed from <a href="https://nasa-gibs.github.io/gibs-api-docs/" target="_blank" rel="noopener noreferrer">NASA GIBS</a></dd></div>
             <div><dt>Other worlds, close up</dt><dd>Streamed from <a href="https://trek.nasa.gov" target="_blank" rel="noopener noreferrer">NASA Solar System Treks</a>: the Moon from the Lunar Reconnaissance Orbiter's wide-angle camera (NASA / GSFC / Arizona State University), Mars from the Viking orbiters' colour mosaic (NASA / JPL / USGS), Mercury from MESSENGER (NASA / Johns Hopkins APL / Carnegie Institution)</dd></div>
             <div><dt>Operator logos</dt><dd>Loaded from each operator's Wikipedia article; they are trademarks of their owners, shown only to identify who runs an object</dd></div>
+            <div><dt>Stars</dt><dd>The <a href="https://codeberg.org/astronexus/hyg" target="_blank" rel="noopener noreferrer">HYG Database</a> v4.4 by David Nash (astronexus), compiled from ESA's Hipparcos catalogue, the Yale Bright Star Catalogue and the Gliese catalogue, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Apsis keeps the 15,556 stars of magnitude 7.0 and brighter</dd></div>
+            <div><dt>Constellations</dt><dd>Figures, names and the IAU boundaries from <a href="https://github.com/Stellarium/stellarium/tree/v26.3/skycultures/modern_iau" target="_blank" rel="noopener noreferrer">Stellarium</a>'s "Modern (IAU)" sky culture by Stellarium's team, v26.3, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>; the figures are those of the IAU and Sky &amp; Telescope, the boundaries Delporte's of 1930 as transcribed by P. Barbier</dd></div>
+            <div><dt>The Milky Way</dt><dd><a href="https://sci.esa.int/web/gaia/-/the-colour-of-the-sky-from-gaia-s-early-data-release-3-equirectangular-projection" target="_blank" rel="noopener noreferrer">The colour of the sky from Gaia's Early Data Release 3</a>. Copyright: ESA/Gaia/DPAC; <a href="https://creativecommons.org/licenses/by-sa/3.0/igo/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0 IGO</a>. Acknowledgement: A. Moitinho. Apsis turned it from galactic to equatorial coordinates, took out the stars it draws itself, and made it smaller</dd></div>
             <div><dt>Coastlines and borders</dt><dd>Natural Earth, public domain, via world-atlas</dd></div>
             <div><dt>Radio records</dt><dd><a href="https://satnogs.org" target="_blank" rel="noopener noreferrer">SatNOGS</a>, a volunteer ground-station network of the Libre Space Foundation, CC BY-SA</dd></div>
             <div><dt>Upcoming launches</dt><dd><a href="https://thespacedevs.com" target="_blank" rel="noopener noreferrer">The Space Devs</a>, Launch Library 2. A rocket's climb is an estimate made in the app from the pad, the time and the target orbit, not tracking data</dd></div>

@@ -66,7 +66,8 @@ npm run shots        # retake the home page's product pictures (needs Chrome and
 npm run build-borders  # regenerate public/data/borders.bin from the world-atlas package
 npm run build-countries  # regenerate public/data/countries.json (country name points) from the same package
 npm run check        # the feature checks (orbit changes, visible passes, report, decay, search, groups, and the
-                     # solar system against JPL Horizons: check-deep prints the worst errors); exits 1 on a failure
+                     # solar system against JPL Horizons: check-deep prints the worst errors; and the sky:
+                     # check-sky, see "The real sky"); exits 1 on a failure
 ```
 
 Node ≥ 22.18 (the bench imports `.ts` files directly; `erasableSyntaxOnly` keeps that legal).
@@ -182,13 +183,15 @@ src/worker/                 sim.worker (+ SimClient, protocol, propagate), looka
                             unseen.worker (the never-photographed parts of a few worlds, guessed)
 src/render/                 space/spaceView + space/bodyMesh (the scenes away from the tracker; see "Places"),
                             scene (renderer, bloom, quality presets, the dissolve between scenes), dome (the planetarium fisheye: see "The planetarium dome"), globe (Earth shader), tiles (close-up ground:
-                            NASA GIBS map tiles streamed in below ~6,000 km), geoOverlay (borders, grid, terminator), sky (Milky Way, stars, constellations, planets, Sun, Moon), aurora, satellites
+                            NASA GIBS map tiles streamed in below ~6,000 km), geoOverlay (borders, grid, terminator), sky (the real stars, constellations, Milky Way, planets, Sun, Moon: see "The real sky"), aurora, satellites
                             (the point cloud, colour modes, highlighting, picking), satModels + modelParts + observatoryModels +
                             deepModels + planetaryModels + constellationModels + vehicleModels + rocketModels + missionModels + planetMissionModels + historicModels + fleetModels (127 procedural models: see "3D models"; satModels also holds the
                             previews, thumbnails), prewarm (models built in idle slices from the home page), cameraRig (fly-to, object focus, Earth drift), firstPerson (ride-along,
                             sky view, phone motion), orbitLine, groundTrack, encounterViz (close-approach drawing),
                             conjunctionMarkers, gridViz, constellation (orbits + coverage map), siteMarker, padMarkers
-src/space/                  beyond Earth orbit (see "Beyond Earth orbit"): types (the contract), bodies, ephem (positions,
+src/space/                  the sky's maths (see "The real sky"): stars (the star file, precession, colour, figures,
+                            boundaries), skyBodies (the Sun, Moon and planets in the Earth's sky); and
+                            beyond Earth orbit (see "Beyond Earth orbit"): types (the contract), bodies, ephem (positions,
                             rotation, Kepler), deep (deep.json, craft positions), imagery (maps, tile layers, credits),
                             dsn (live Deep Space Network), showers (annual meteor showers)
 src/features/               optional modules installed through the App interface (see "Feature modules"): radio, changes,
@@ -206,11 +209,12 @@ src/ui/                     places (+ space.css: the moves between the tracker, 
 index.html                  all static markup; ids are the contract between HTML and the ui modules
 scripts/                    fetch-data.mjs, fetch-radio.mjs, fetch-deep.mjs (+ deep-craft.mjs, horizons.mjs), diff-elements.mjs
                             (writes changes.json), carry-over.mjs (push builds keep the published data), build-borders.mjs,
-                            bench.mjs, shots.mjs, make-deep-fixture.mjs, build-space-maps.py and build-earth-maps.py (all three
+                            bench.mjs, shots.mjs, make-deep-fixture.mjs, build-space-maps.py, build-earth-maps.py and build-sky.py (all four
                             run by hand), and the
                             checks behind `npm run check`: check-changes, check-visibility, check-report, decay-check,
-                            test-command (the search: grammar, matching, keyword index), check-groups, check-deep (fixtures/ holds its two reference files)
-public/                     data/ (satellites.json, satcat.json, radio.json, deep.json, borders.bin; changes.json exists only
+                            test-command (the search: grammar, matching, keyword index), check-groups, check-deep (fixtures/ holds its two reference files), check-sky (fixtures/usno-celnav.json)
+public/                     data/ (satellites.json, satcat.json, radio.json, deep.json, borders.bin; stars.bin, starnames.json and
+                            constellations.json, which are CC BY-SA: see "The real sky"; changes.json exists only
                             in the published site), shots/, textures/ (space/ = the maps of other bodies), icons/,
                             manifest.webmanifest
 .github/workflows/deploy.yml  build + deploy to Pages; every hour it refreshes whatever its guards allow (CelesTrak at most every 2 h) and publishes only if something is new (not
@@ -736,7 +740,8 @@ it is used. So:
 - **The Moon's shadow on the Earth** (`render/eclipseShadow.ts`, `ECLIPSE_GLSL` in `globe.ts`,
   shared word for word by `tiles.ts`): per pixel, the share of the Sun's disc the Moon covers,
   squared for the screen; the precise Moon and Sun from `space/ephem.ts`, precessed to date
-  (the sky's own Moon is 0.3° out); only near new Moon. During a central eclipse the track of
+  (since Dec 2026 through `space/skyBodies.ts`, which also places the Moon the sky draws: they
+  are one calculation); only near new Moon. During a central eclipse the track of
   the shadow's centre is drawn on the globe. Ground tiles must get the same uniforms or they
   hide the shadow (they did).
 - **The bell** also has: the Space Station over the visitor (`findPasses`, only with their own
@@ -1542,9 +1547,11 @@ plan are in `docs/PLANETARIUM.md`; this is how the code works.
   no protocol to maintain.
   three.js keeps each renderer's GPU copies of shared geometries, materials and textures apart.
   **The one exception:** a texture rendered into a `WebGLRenderTarget` exists only in the
-  renderer that drew it. The baked Milky Way was the only such texture in a scene; `Sky.shareable()`
-  (`App.shareTextures()`, called before the first dome frame) reads it back once into a
-  DataTexture. Anything new that puts a render-target texture into a scene must do the same.
+  renderer that drew it. The painted Milky Way was the only such texture in a scene, and
+  `Sky.shareable()` (`App.shareTextures()`, called before the first dome frame) read it back
+  into a DataTexture. The Milky Way is an ordinary picture now and `shareable()` does nothing,
+  but it is still called: anything new that puts a render-target texture into a scene must be
+  made shareable there.
 - **How the dome is pointed** (`DomeAim`): normally it follows the camera, with the line of
   sight `aimDeg` above the front rim (default 35°, IMERSA's "safe action" band is 10–60°); in
   the sky view (`App.ground()`) it is level with the real horizon, the dome's top leaning
@@ -1727,6 +1734,69 @@ dome, and a view from the Sun.
 - Not done, from the same review (in `docs/ROADMAP.md`): the space views' star backdrop is
   centred on the operator's camera (a few degrees off from the Sun), the sixth cube face is
   drawn for any field over 180°, layout follows only `resize` events.
+
+## The real sky (`src/space/stars.ts`, `src/space/skyBodies.ts`, `render/sky.ts`, Dec 2026)
+
+Built for an astronomer's review: the sky behind every view is data, with its evidence in
+`scripts/check-sky.mjs`. Nothing in the sky is generated or entered by hand any more.
+
+- **The files** (made by `scripts/build-sky.py`, run by hand; its header has every address,
+  version and SHA-256; `docs/DATA.md`, "The sky", has the credits and what was changed):
+  - `public/data/stars.bin`: the 15,556 stars of the HYG database v4.4 to V 7.0, brightest
+    first. 16-byte header (`APST`, version, record size, count, limit), then 24 bytes a star:
+    J2000 right ascension and declination in milliarcseconds, proper motion (μα·cos δ, μδ,
+    mas/yr), V × 100, B−V × 1000 (32767 = not measured), Hipparcos number. 373 kB.
+  - `public/data/starnames.json`: `[index, proper name, "α Ori"]` for the 2,345 named ones.
+  - `public/data/constellations.json`: Stellarium's "Modern (IAU)" culture: 88 figures as
+    Hipparcos pairs, names, abbreviations; 781 boundary edges on the B1875.0 grid, each with
+    the two constellations it parts.
+  - `public/textures/milkyway.webp` (4096), `_m` (2048), `_s` (1024): ESA's Gaia EDR3 map,
+    turned to equatorial J2000 (u = (RA − 180°)/360, north up), catalogue stars painted out.
+  **These files are CC BY-SA** (4.0, and 3.0 IGO for the Milky Way). Keep each made from its one
+  source, in files of its own, credited in About and DATA.md; do not merge them into other
+  data or into the code. That is what keeps the share-alike terms from reaching the rest.
+- **`space/stars.ts`** is pure maths Node can import: the file parsers, `precession(years)`
+  (IAU 1976: ζ, z, θ as one matrix), proper motion, B−V → temperature (Ballesteros) → colour
+  (a black body's), `brightnessFromMagnitude`, figures (`figureSegments`, `figureCentre`) and
+  boundaries (`boundarySegments`: a parallel of 1875 is an arc, cut every half degree, then
+  turned to J2000).
+- **Frames.** The tracker's frame is the equator OF DATE, so `render/sky.ts` puts the Milky
+  Way, stars, figures and boundaries in one group (`celestial`) turned by the precession
+  matrix as ONE quaternion (the scene's form of it is S·P·Sᵀ). `Sky.backdrop()` copies are NOT
+  turned: the views beyond the Earth are J2000. Proper motion is in the vertex shader
+  (`aMotion × uYears`), so nothing is recomputed on the CPU per frame: the years are one uniform, and the
+  quaternion and the label centres are renewed only when the clock has moved 0.01 of a year
+  (half an arcsecond of precession).
+- **Left out on purpose**, and said so wherever accuracy is stated: nutation, annual
+  aberration, stellar parallax, refraction. The check ADDS nutation and aberration itself to
+  show the residual against the almanac is then under an arcsecond.
+- **Loading.** `createSky(kit, globeReady)`: the star file is asked for only once the globe's
+  first maps are in, so it never delays the first frame; stars and figures fade in over a
+  second; the Milky Way's 1024 copy first, then 2048 on a phone or 4096 on a computer at idle
+  (`renderer.initTexture` before the swap). Any file failing leaves that layer empty and the
+  rest working. `sky.constellations` is EMPTY until the files arrive: read it each time
+  (`host.figures()` users rebuild their tags when its length changes).
+- **A decoded `ImageBitmap` ignores `flipY`.** The Milky Way was upside down (the Magellanic
+  Clouds beside Polaris) until the flip was asked of `createImageBitmap` itself.
+- **The look** (set against Stellarium's defaults, on a monitor only): the star shader's size
+  and intensity law and the Milky Way's `MILKY_WAY_GAIN` / `MILKY_WAY_CURVE` are commented in
+  `sky.ts` with what was wrong before. One `THREE.Points` draw call for the stars.
+- **`space/skyBodies.ts`**: `skyPlace(id, t)` is where the Sun, the Moon and the five planets
+  are from the Earth's centre (J2000 and of date); planets light-time corrected, the Sun and
+  Moon at the instant. `moonAndSunOfDate` is what the eclipse shadow uses: the same Moon.
+  `planetMagnitude` is the Astronomical Almanac's formulas.
+- **The evidence** (`scripts/check-sky.mjs`, in `npm run check`; no network): the star file
+  against HYG's own values; Meeus example 21.b to 0.005″; 54 navigational stars against the
+  U.S. Naval Observatory's almanac data for 6 Dec 2026 (`scripts/fixtures/usno-celnav.json`:
+  as drawn within 32″, with nutation and aberration added 0.98″); all 88 figures resolve; every
+  one of 1,516 Bayer-lettered stars falls inside the boundary of the constellation its letter
+  names; Sun and planets within 0.6″ of JPL Horizons, the Moon 15″. If you change `stars.ts`,
+  `skyBodies.ts` or a sky file, run it.
+- **Layers:** Stars, Constellations, Constellation borders (`Settings.boundaries`, off by
+  default), Planets, Names in the sky, all `data-everywhere`. In the sky view a tap finds a
+  named star of magnitude 4.5 or brighter (`sky.namedStars`) before a constellation.
+- Not verified: the look on a real dome and on a real phone; the dome's own renderer with the
+  new sky (it draws the same scene, and was not opened in this pass).
 
 ## Ideas not built yet
 
