@@ -1984,6 +1984,7 @@ export class SpaceView {
       this.skyRoot?.remove();
       this.skyTags.length = 0;
       this.skyRoot = document.createElement('div');
+      this.skyRoot.className = 'space-sky-names'; // fainter than on the Earth's sky, like the lines (sky.ts FAR_GUIDES)
       this.tagRoot.prepend(this.skyRoot);
       for (const figure of this.host.figures()) {
         const tag = document.createElement('div');
@@ -1996,9 +1997,12 @@ export class SpaceView {
     this.skyRoot.hidden = false;
     const eye = this.camera.position;
     const ray = new THREE.Vector3(), screen = new THREE.Vector3(), toBody = new THREE.Vector3();
+    // A star is a direction: project a point along it between the near and far planes, which at
+    // true scale move with the camera (from the whole system the near plane is far beyond 1,000 units).
+    const sight = Math.sqrt(this.camera.near * this.camera.far);
     for (const { tag, direction } of this.skyTags) {
       ray.copy(direction).applyQuaternion(this.frame);
-      let visible = this.project(screen.copy(eye).addScaledVector(ray, 1000), screen);
+      let visible = this.project(screen.copy(eye).addScaledVector(ray, sight), screen);
       // Behind a body? (The stars are at infinity: any body the sight line passes through hides them.)
       for (const item of this.items) {
         if (!visible) break;
