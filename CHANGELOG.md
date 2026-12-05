@@ -35,10 +35,11 @@ system drawn where, and as large as, they really are.
   path itself and run through their bodies. `scripts/check-scale.mjs` (in `npm run check`) proves
   the proportions against the ephemeris and JPL Horizons. What still departs from true scale is
   listed in [docs/DATA.md](docs/DATA.md).
-- **Markers for what is smaller than a pixel.** Each planet has a ring of a fixed size, and each
-  moon or dwarf planet a dot, which gives way to the real disc up close. A click takes the nearest
-  marker or name within 25 px (32 px by touch). A moon's marker and name appear once it is 20 px
-  clear of its planet.
+- **Markers for what is smaller than a pixel.** Each planet has a dot of a fixed size in its own
+  colour, and each moon or dwarf planet a smaller white dot, which gives way to the real disc up
+  close. The marker under the pointer grows a little. A click takes the nearest marker or name
+  within 25 px (32 px by touch). A moon's marker and name appear once it is 20 px clear of its
+  planet.
 - A new layer, **Enlarge bodies (not to scale)**, off by default: planets ×300, the Sun and moons
   ×31, distances unchanged, and every name says by how much.
 

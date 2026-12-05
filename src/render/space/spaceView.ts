@@ -22,8 +22,8 @@
  *
  *   NOTHING IS BIG ENOUGH TO SEE. From any view that holds two planets, both are far smaller
  *   than a pixel. So every body and craft whose disc is under ten pixels gets a MARKER of a
- *   fixed size on screen (a ring in the planet's colour, a white dot for a moon or dwarf
- *   planet, the craft's dot), which fades into the real disc as that grows. The marker and the
+ *   fixed size on screen (a dot in the planet's own colour, a smaller white dot for a moon or
+ *   dwarf planet, the craft's dot), which fades into the real disc as that grows. The marker and the
  *   name under it are what is seen and clicked; no body is ever drawn larger than it is (unless
  *   the visitor asks: Layers → "Enlarge bodies", every name then saying "×300"). Names give
  *   way to each other by rank (Sun, planets, craft and dwarf planets, moons, small bodies), a
@@ -354,6 +354,8 @@ export class SpaceView {
   private modelKey = '';
   private modelKind: ModelKind = 'probe';
   private marks: THREE.Points | null = null; // the markers: every body and craft as a mark of a fixed size on screen (buildMarks)
+  private markGrow = new Float32Array(0); // how far each mark has grown under the pointer, 0…1 (updateMarks)
+  private marksAt = 0; // when updateMarks last ran, ms (performance.now)
   private lines: Path[] = [];
   /**
    * The floating origin: where this view's scene coordinates are measured from, itself measured
@@ -463,11 +465,10 @@ export class SpaceView {
       // A finger has no hover: what it comes down on lights up and shows its card while it is down.
       if (event.pointerType === 'touch' && event.isPrimary) this.point(this.pick(event.clientX, event.clientY, true), event.clientX, event.clientY);
     });
-    // Pointing at something that can be clicked: its name and marker light up, the hand cursor
-    // and a hover card show (the same test as a click, at most every 50 ms). Nothing changes
-    // SIZE under the pointer: enlarging on hover was considered and turned down — it cannot work
-    // on a touch screen or a dome, it hides the neighbours exactly where they crowd (moons), and
-    // it would bring false sizes back into a picture whose point is the true ones.
+    // Pointing at something that can be clicked: its MARKER grows a little (updateMarks), its
+    // name turns white, the hand cursor and a hover card show (the same test as a click, at most
+    // every 50 ms). The owner asked for the marker to grow rather than glow (6 Dec 2026). Only
+    // the marker, a symbol of a fixed size on screen, changes: a body's own disc never does.
     let hoverAt = 0;
     canvas.addEventListener('pointermove', (event) => {
       if (!this.live) return;
@@ -1256,10 +1257,14 @@ export class SpaceView {
    * The markers: every body and craft as a mark of a FIXED SIZE ON SCREEN, in one draw call. At
    * true scale this is what there is to see of nearly everything: from a view that holds two
    * planets, both are far smaller than a pixel. A craft is a soft amber dot (as it always was),
-   * a planet a ring in its own colour, a moon or dwarf planet a small white dot. The vertex
+   * a planet a dot in its own colour, a moon or dwarf planet a smaller white dot; the two dots
+   * have a dark rim so they still read in front of a sunlit planet. (Planets had a coloured ring
+   * at first; the owner found it looked like a highlight round every planet.) The vertex
    * shader works out how big the body's real disc is for whichever camera is drawing (the
    * planetarium dome has its own) and fades the mark out between 6 and 10 pixels, as the disc
-   * becomes something to look at; nothing is ever drawn larger than it is.
+   * becomes something to look at; nothing is ever drawn larger than it is. What the pointer is
+   * on, and what is being looked at, has its mark grown by half (`aLit`, eased in updateMarks);
+   * nothing is brightened.
    *
    * No depth test: a mark at the centre of a sphere would be hidden by that sphere's own near
    * side. What is behind a body is worked out in updateTags (`clear`) and its mark switched off.
@@ -1292,33 +1297,30 @@ export class SpaceView {
       uniforms: { uPixelRatio: { value: 1 }, uPxPerRad: { value: 1000 } },
       vertexShader: /* glsl */ `
         attribute vec3 aColor;
-        attribute float aShape;   // 0 a craft's dot, 1 a planet's ring, 2 a moon's or dwarf planet's dot
+        attribute float aShape;   // 0 a craft's dot, 1 a planet's dot, 2 a moon's or dwarf planet's dot
         attribute float aRadius;  // the body's drawn radius, scene units (0 for a craft)
         attribute float aShow;    // 0: switched off (hidden behind something, a moon not yet clear of its planet…)
-        attribute float aLit;     // 1: pointed at, or the one being looked at
+        attribute float aLit;     // 0…1: how far it has grown (pointed at, or the one being looked at; eased in updateMarks)
         uniform float uPixelRatio;
         uniform float uPxPerRad;
         varying vec3 vColor;
         varying float vShape;
         varying float vAlpha;
-        varying float vLit;
         void main() {
           vColor = aColor;
           vShape = aShape;
-          vLit = aLit;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           // The real disc's radius on screen, pixels: the mark gives way to it between 6 and 10.
           float disc = aRadius * uPxPerRad / max(length(mv.xyz), 1.0e-9);
           vAlpha = aShow * (1.0 - smoothstep(6.0, 10.0, disc));
-          float size = aShape < 0.5 ? 7.0 : aShape < 1.5 ? 13.0 : 9.0;
-          gl_PointSize = (size + 2.0 * aLit) * uPixelRatio;
+          float size = aShape < 0.5 ? 7.0 : aShape < 1.5 ? 11.0 : 9.0;
+          gl_PointSize = size * (1.0 + 0.5 * aLit) * uPixelRatio;
           gl_Position = vAlpha > 0.004 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); // (off: outside the picture)
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vColor;
         varying float vShape;
         varying float vAlpha;
-        varying float vLit;
         void main() {
           float r = length(gl_PointCoord - 0.5) * 2.0;
           vec3 col;
@@ -1328,18 +1330,16 @@ export class SpaceView {
             float halo = (1.0 - smoothstep(0.5, 1.0, r)) * 0.35;
             col = vColor * (core * 1.25 + halo);
             a = max(core, halo);
-          } else if (vShape < 1.5) {
-            float band = 1.0 - smoothstep(0.1, 0.22, abs(r - 0.74));
-            col = vColor * band;
-            a = band;
           } else {
-            // White, with a dark rim so that it still reads in front of its sunlit planet.
-            float core = 1.0 - smoothstep(0.4, 0.6, r);
-            float rim = (1.0 - smoothstep(0.6, 0.95, r)) * 0.5;
+            // A planet's colour or a moon's white, with a dark rim so that it still reads in
+            // front of a sunlit planet. A planet's dot is the larger, and fuller within its square.
+            float planet = step(vShape, 1.5);
+            float core = 1.0 - smoothstep(mix(0.4, 0.5, planet), mix(0.6, 0.7, planet), r);
+            float rim = (1.0 - smoothstep(mix(0.6, 0.7, planet), 0.95, r)) * 0.5;
             col = vColor * core;
             a = max(core, rim);
           }
-          gl_FragColor = vec4(clamp(col * (1.0 + 0.5 * vLit), 0.0, 2.0), clamp(a * vAlpha, 0.0, 1.0));
+          gl_FragColor = vec4(clamp(col, 0.0, 2.0), clamp(a * vAlpha, 0.0, 1.0));
         }`,
       transparent: true,
       depthWrite: false,
@@ -2724,13 +2724,20 @@ export class SpaceView {
     const show = geometry.getAttribute('aShow') as THREE.BufferAttribute;
     const lit = geometry.getAttribute('aLit') as THREE.BufferAttribute;
     if (position.count !== this.items.length) return;
+    // A mark grows under the pointer over about a tenth of a second, and shrinks back the same way.
+    const now = performance.now();
+    const ease = 1 - Math.exp(-Math.min((now - this.marksAt) / 1000, 0.1) / 0.05);
+    this.marksAt = now;
+    if (this.markGrow.length !== this.items.length) this.markGrow = new Float32Array(this.items.length);
+    const grow = this.markGrow;
     this.items.forEach((item, i) => {
       position.setXYZ(i, item.pos.x, item.pos.y, item.pos.z);
       radius.setX(i, item.radius);
       // (Not `marked`, which is about this window's camera: a second camera, the dome's, may see it differently.)
       const model = item === focusItem && this.modelHolder.visible;
       show.setX(i, item.clear && !item.centre && item !== this.sun && !item.crowded && !model ? 1 : 0);
-      lit.setX(i, item === this.pointed || item === focusItem ? 1 : 0);
+      grow[i] += ((item === this.pointed || item === focusItem ? 1 : 0) - grow[i]) * ease;
+      lit.setX(i, grow[i]);
     });
     position.needsUpdate = radius.needsUpdate = show.needsUpdate = lit.needsUpdate = true;
     const uniforms = (marks.material as THREE.ShaderMaterial).uniforms;

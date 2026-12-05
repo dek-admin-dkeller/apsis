@@ -102,9 +102,9 @@ body:not(.away) #space-tags, body.ui-hidden #space-tags { display: none; }
 .sp-tag.is-silent { color: #9fb0c8; }
 .sp-tag.is-rock { color: #d9c6b0; }
 .sp-tag.is-site { color: #c3dcff; font-size: 10.5px; }
-/* What the pointer is on (a click would choose it) and what is being looked at. Brighter, never bigger. */
+/* What the pointer is on (a click would choose it) and what is being looked at: the name turns
+   white, with no glow (the owner's wish); the marker above it grows a little instead (spaceView.ts, updateMarks). */
 .sp-tag.is-hover, .sp-tag.is-on { color: #fff; }
-.sp-tag.is-hover { text-shadow: 0 1px 4px #000, 0 0 2px #000, 0 0 12px rgba(255, 255, 255, 0.45); }
 /* A craft some ground station is talking to at this moment. */
 .sp-tag.is-linked::after {
   content: '';

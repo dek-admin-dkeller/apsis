@@ -522,8 +522,9 @@ How the pieces fit:
     in angle, with the body's own position threaded into the line every frame so the line
     passes through it). Do not "help" a small body by scaling it; that is what the markers are for.
   - **Markers stand in for what is too small to see** (`buildMarks`, one `THREE.Points`): a
-    fixed size on screen, a ring in the planet's colour, a white dot for a moon or dwarf planet,
-    the amber dot for a craft; faded out by the shader as the true disc grows from 6 to 10 px,
+    fixed size on screen, a dot in the planet's colour, a smaller white dot for a moon or dwarf
+    planet, the amber dot for a craft (planets had coloured rings at first; the owner disliked
+    them as a highlight round every planet); faded out by the shader as the true disc grows from 6 to 10 px,
     per camera (the dome has its own). A moon's marker, name and orbit wait until it is 20 px
     clear of its planet. Names: Sun > planets > craft and dwarf planets > moons > small bodies,
     ties to the nearer; a name that cannot go under its marker tries above it.
@@ -531,9 +532,11 @@ How the pieces fit:
     `pointer-events: none`): marker and name are one chip at least 24 px tall (44 for a finger);
     then a body's disc; then the nearest marker within 25 px (32 for a finger), a few pixels
     being added for rank. A tap is at most 5 px and 0.5 s, timed by the events' own time stamps
-    (on a slow machine the two handlers run a frame apart). Hover lights what a click would
-    choose; nothing changes size under the pointer (considered and turned down: it cannot work
-    on a touch screen or a dome, and it brings false sizes back).
+    (on a slow machine the two handlers run a frame apart). Under the pointer, what a click
+    would choose has its MARKER grown by half (eased, about 0.1 s) and its name turned white;
+    no glow (the owner asked for a small size increase instead of the glow, 6 Dec 2026). Only
+    the marker grows: a body's disc is never drawn larger than it is. On a touch screen it
+    happens under the finger while it is down.
   - **The numbers are too big for the graphics card**: positions are kept in 64 bits from the
     Sun (`Item.at`) and handed over from a floating origin kept on the point the camera looks
     at (`origin`, `rebase`; `controls.target` is always the scene's origin on the solar system).
