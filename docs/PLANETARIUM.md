@@ -70,8 +70,8 @@ linked display (below, "Two computers") was built for this session. What we took
   the projectors) and links them with a code. They saw that as a clear plus.
 - **The theatre's own software is old.** The dome's sky shows run on a 2017 version of Starry
   Night. A tool with data refreshed every few hours, which updates itself, fills a gap there.
-- **Reference tools to study:** OpenSpace and Starry Night (a feature study is on the
-  [roadmap](ROADMAP.md#next-research)).
+- **Reference tools to study:** OpenSpace and Starry Night. The study is done: see the
+  [feature study](FEATURE_STUDY.md), whose ranking the [roadmap](ROADMAP.md#next-the-dome) follows.
 - **A detailed list of improvements**, now being turned into issues and roadmap items.
 
 ## The Culp Planetarium
