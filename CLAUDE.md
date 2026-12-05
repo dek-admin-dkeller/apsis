@@ -10,9 +10,13 @@ of the documentation is in `docs/`:
 - `docs/VISION.md`: why Apsis exists, who it is for, the three horizons, open decisions;
 - `docs/ROADMAP.md`: what is next, known problems, ideas saved for later;
 - `docs/PLANETARIUM.md`: the planetarium dome work;
-- `docs/FEATURE_STUDY.md`: OpenSpace, Starry Night and Stellarium compared with Apsis, and the
-  ranked list of what to build that the roadmap's "Next" follows.
-Contributor-facing files are at the root (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`,
+- `docs/research/`: dated research behind the plans (its `README.md` lists them): the feature
+  study of OpenSpace, Starry Night and Stellarium (the ranking the roadmap's "Next" follows),
+  the data-sources study (live data, sky accuracy, licences for a paid edition), and the market
+  and direction review. These are working documents, kept apart so they can move to a private
+  repository later: product documentation may link to them, but must not depend on them.
+`CHANGELOG.md` records each release (Semantic Versioning; tags `vX.Y.Z`, the version in
+`package.json`). Contributor-facing files are at the root (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`,
 `SECURITY.md`) and in `.github/` (issue forms, the pull request template). Long sections below
 named "… pass (Nov 2026)" are dated records of what was built then and the rules the owner set
 while it was built: the rules still hold.

@@ -127,7 +127,7 @@ chosen (see below).
 
 Apsis sits alongside some excellent tools. We study them to learn what audiences, teachers and
 planetarium staff value. The planetarium pointed us to several of these as references; the
-[feature study](FEATURE_STUDY.md) compares OpenSpace, Starry Night and Stellarium with Apsis in
+[feature study](research/FEATURE_STUDY.md) compares OpenSpace, Starry Night and Stellarium with Apsis in
 detail.
 
 What we heard at the dome:

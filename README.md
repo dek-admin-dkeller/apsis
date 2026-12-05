@@ -164,7 +164,8 @@ Heavy work runs in Web Workers, and the site is hosted on GitHub Pages. See
 | [Apsis on a planetarium dome](docs/PLANETARIUM.md) | the dome output, the pilot at the Culp Planetarium, and the plan |
 | [Vision](docs/VISION.md) | why Apsis exists, who it is for, and where it is going |
 | [Roadmap](docs/ROADMAP.md) | what is being built next, known problems and ideas |
-| [Feature study](docs/FEATURE_STUDY.md) | what OpenSpace, Starry Night and Stellarium do, what planetarium staff use, and what Apsis should build |
+| [Research](docs/research/README.md) | dated studies behind the plans: other dome and astronomy tools, data sources and licences, the market |
+| [Changelog](CHANGELOG.md) | what changed in each release |
 | [CLAUDE.md](CLAUDE.md) | the detailed engineering guide: conventions, design rules and the reasons behind them (also read by AI coding agents) |
 
 ## Data and credits

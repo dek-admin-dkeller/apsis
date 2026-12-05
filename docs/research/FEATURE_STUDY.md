@@ -2,8 +2,8 @@
 
 A study of what established planetarium and space-visualisation software does, which of its
 features planetarium staff and teachers actually use, and which of those Apsis should build. It
-answers the research item on the [roadmap](ROADMAP.md), which came out of the first working
-session at the Culp Planetarium (see [PLANETARIUM.md](PLANETARIUM.md#the-first-working-session-4-dec-2026)).
+answers the research item on the [roadmap](../ROADMAP.md), which came out of the first working
+session at the Culp Planetarium (see [PLANETARIUM.md](../PLANETARIUM.md#the-first-working-session-4-dec-2026)).
 The planetarium's staff pointed us to OpenSpace as the reference for live dome shows; the dome
 itself runs a 2017 version of Starry Night; Stellarium is the open-source tool most small domes
 know.
@@ -67,8 +67,8 @@ Effort: **S** is days of work, **M** one to two weeks, **L** more. The reasoning
 
 ## What Apsis has today
 
-The starting point, as of 4 Dec 2026 (details in the [user guide](USER_GUIDE.md) and
-[PLANETARIUM.md](PLANETARIUM.md)):
+The starting point, as of 4 Dec 2026 (details in the [user guide](../USER_GUIDE.md) and
+[PLANETARIUM.md](../PLANETARIUM.md)):
 
 | Area | What exists |
 | --- | --- |
@@ -335,7 +335,7 @@ boundaries, add the horizon, meridian, celestial equator and ecliptic as guides,
 view dim satellites that are in the Earth's shadow and size them by estimated brightness.
 - *Evidence:* "tonight's sky" is the first thing presenters use Starry Night for, and Culp's
   Fulldome Fridays open with a Starry Night sky tour. Apsis's "Tonight over High Point"
-  ([ideas](PLANETARIUM.md#what-apsis-could-do-on-a-dome)) would follow it on the same dome, so
+  ([ideas](../PLANETARIUM.md#what-apsis-could-do-on-a-dome)) would follow it on the same dome, so
   its sky will be compared directly. In OpenSpace the night sky was the most-cited missing
   feature until a night-sky panel was added. Starry Night and Stellarium both draw satellites by
   brightness and Stellarium draws the Earth's shadow; Starry Night users complain when the
@@ -383,7 +383,7 @@ shown plainly.
   ([newsletter](https://www.eplanetarium.com/news/pdf/discoverydome_newsletter_202502.pdf)).
 - *Apsis today:* the data is bundled with the site, but loading the site needs the network; the
   roadmap keeps this under "Ideas saved for later". The planetarium has not yet answered whether
-  its computers reach the internet ([open question 5](PLANETARIUM.md#open-questions-for-the-planetarium)).
+  its computers reach the internet ([open question 5](../PLANETARIUM.md#open-questions-for-the-planetarium)).
 - *How:* the manifest exists; cache the app shell and the data files; map tiles stay online-only.
 
 **7. A preview of the dome on the operator's screen.** Already on the roadmap. Digistar 7 and
@@ -411,7 +411,7 @@ user's question on how to do it went unanswered; Data2Dome exists to deliver suc
 operator: a second dome, a classroom's laptops, or audience phones. OpenSpace's linked sessions
 for the Pluto fly-by reached more than a dozen planetaria; lectures have been domecast to 25;
 the teaching edition's "students' screens follow the teacher's view"
-([vision](VISION.md#horizon-3-a-teaching-edition-exploratory)) is the same feature. Across the
+([vision](../VISION.md#horizon-3-a-teaching-edition-exploratory)) is the same feature. Across the
 internet it needs the relay already on the roadmap, and a fan-out that does not load the
 operator's computer.
 
@@ -436,7 +436,7 @@ operator's computer.
   planetarium's own system cut the picture for each projector; Apsis feeds that system one
   fisheye, like Stellarium. Warp meshes and blending belong to the dome system or a desktop build.
 - **Spout and NDI output.** A browser cannot send either; a desktop build could (already in
-  [PLANETARIUM.md](PLANETARIUM.md#step-3-beyond-hpu-product-direction)).
+  [PLANETARIUM.md](../PLANETARIUM.md#step-3-beyond-hpu-product-direction)).
 - **Telescope control, eyepiece fields, walk-through 3D scenery.** Valued by amateurs, not shown
   to be used on domes.
 - **Precession over millennia, historical skies.** Starry Night's territory, outside Apsis's.
@@ -464,7 +464,7 @@ Worth keeping, and worth saying when Apsis is compared with these tools:
 
 ## Licenses and data
 
-Apsis's own license is still being chosen ([vision](VISION.md#open-decisions)), so what can be
+Apsis's own license is still being chosen ([vision](../VISION.md#open-decisions)), so what can be
 reused from these tools depends on their licenses:
 
 | Tool | License | What that means for Apsis |
@@ -488,7 +488,7 @@ The data a real sky needs (item 3) has its own terms, checked at each source:
 ## Questions for the planetarium
 
 New questions from this study, to add to the
-[open questions](PLANETARIUM.md#open-questions-for-the-planetarium):
+[open questions](../PLANETARIUM.md#open-questions-for-the-planetarium):
 
 1. How does the presenter move through a show today: the space bar on Preflight, ATM-4 cues, a
    SciTouch controller? Would a phone or tablet remote be used, and from where in the theatre?
