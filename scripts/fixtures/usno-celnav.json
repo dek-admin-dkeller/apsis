@@ -1,0 +1,253 @@
+{
+ "source": "U.S. Naval Observatory, Astronomical Applications Department: 'Celestial Navigation Data for Assumed Position and Time', API v4.0.1, https://aa.usno.navy.mil/api/celnav?date=2026-12-06&time=00:00:00&coords=0,0 and coords=0,180 (two positions on opposite sides of the Earth, so that every navigational star is above one horizon). A work of the U.S. government.",
+ "fetched": "2026-12-05",
+ "what": "Greenwich hour angle and declination of the Sun, the Moon, the planets and the navigational stars as the almanac gives them: APPARENT geocentric places (true equator and equinox of date, with aberration and nutation), and the Greenwich hour angle of Aries. Right ascension = ariesGhaDeg - ghaDeg.",
+ "utc": "2026-12-06T00:00:00Z",
+ "ariesGhaDeg": 74.7975697604744,
+ "objects": {
+  "Mars": {
+   "ghaDeg": 278.267501,
+   "decDeg": 12.428523
+  },
+  "Jupiter": {
+   "ghaDeg": 285.350761,
+   "decDeg": 13.303912
+  },
+  "Saturn": {
+   "ghaDeg": 66.480414,
+   "decDeg": 0.796661
+  },
+  "Alpheratz": {
+   "ghaDeg": 72.34804,
+   "decDeg": 29.243286
+  },
+  "Ankaa": {
+   "ghaDeg": 67.888404,
+   "decDeg": -42.161687
+  },
+  "Schedar": {
+   "ghaDeg": 64.28022,
+   "decDeg": 56.690578
+  },
+  "Diphda": {
+   "ghaDeg": 63.557211,
+   "decDeg": -17.838903
+  },
+  "Achernar": {
+   "ghaDeg": 50.10833,
+   "decDeg": -57.102417
+  },
+  "Hamal": {
+   "ghaDeg": 42.616731,
+   "decDeg": 23.592485
+  },
+  "Acamar": {
+   "ghaDeg": 29.967712,
+   "decDeg": -40.19728
+  },
+  "Menkar": {
+   "ghaDeg": 28.867749,
+   "decDeg": 4.19665
+  },
+  "Mirfak": {
+   "ghaDeg": 23.222633,
+   "decDeg": 49.958974
+  },
+  "Aldebaran": {
+   "ghaDeg": 5.422005,
+   "decDeg": 16.564104
+  },
+  "Rigel": {
+   "ghaDeg": 355.831244,
+   "decDeg": -8.169772
+  },
+  "Capella": {
+   "ghaDeg": 355.115603,
+   "decDeg": 46.024533
+  },
+  "Bellatrix": {
+   "ghaDeg": 353.145232,
+   "decDeg": 6.374457
+  },
+  "Elnath": {
+   "ghaDeg": 352.789272,
+   "decDeg": 28.629849
+  },
+  "Alnilam": {
+   "ghaDeg": 350.394327,
+   "decDeg": -1.184185
+  },
+  "Betelgeuse": {
+   "ghaDeg": 345.631891,
+   "decDeg": 7.412212
+  },
+  "Canopus": {
+   "ghaDeg": 338.650451,
+   "decDeg": -52.707519
+  },
+  "Sirius": {
+   "ghaDeg": 333.206549,
+   "decDeg": -16.752025
+  },
+  "Adhara": {
+   "ghaDeg": 329.869193,
+   "decDeg": -29.006808
+  },
+  "Procyon": {
+   "ghaDeg": 319.613193,
+   "decDeg": 5.155501
+  },
+  "Pollux": {
+   "ghaDeg": 318.049494,
+   "decDeg": 27.958952
+  },
+  "Avior": {
+   "ghaDeg": 309.025299,
+   "decDeg": -59.591667
+  },
+  "Suhail": {
+   "ghaDeg": 297.546498,
+   "decDeg": -43.53781
+  },
+  "Miaplacidus": {
+   "ghaDeg": 296.422315,
+   "decDeg": -69.822819
+  },
+  "Alphard": {
+   "ghaDeg": 292.565696,
+   "decDeg": -8.774755
+  },
+  "Regulus": {
+   "ghaDeg": 282.342731,
+   "decDeg": 11.834037
+  },
+  "Markab": {
+   "ghaDeg": 88.269718,
+   "decDeg": 15.353242
+  },
+  "Sun": {
+   "ghaDeg": 182.30034,
+   "decDeg": -22.462708
+  },
+  "Moon": {
+   "ghaDeg": 218.785672,
+   "decDeg": -19.467175
+  },
+  "Venus": {
+   "ghaDeg": 225.122941,
+   "decDeg": -9.929285
+  },
+  "Denebola": {
+   "ghaDeg": 257.188203,
+   "decDeg": 14.41975
+  },
+  "Gienah": {
+   "ghaDeg": 250.499089,
+   "decDeg": -17.690157
+  },
+  "Acrux": {
+   "ghaDeg": 247.774233,
+   "decDeg": -63.244197
+  },
+  "Gacrux": {
+   "ghaDeg": 246.632944,
+   "decDeg": -57.26009
+  },
+  "Alioth": {
+   "ghaDeg": 240.996146,
+   "decDeg": 55.808833
+  },
+  "Spica": {
+   "ghaDeg": 233.145194,
+   "decDeg": -11.301161
+  },
+  "Alkaid": {
+   "ghaDeg": 227.649882,
+   "decDeg": 49.175
+  },
+  "Hadar": {
+   "ghaDeg": 223.368434,
+   "decDeg": -60.499514
+  },
+  "Menkent": {
+   "ghaDeg": 222.732057,
+   "decDeg": -36.500143
+  },
+  "Arcturus": {
+   "ghaDeg": 220.576908,
+   "decDeg": 19.040716
+  },
+  "Rigil Kentaurus": {
+   "ghaDeg": 214.442245,
+   "decDeg": -60.943711
+  },
+  "Zubenelgenubi": {
+   "ghaDeg": 211.707269,
+   "decDeg": -16.152676
+  },
+  "Kochab": {
+   "ghaDeg": 212.146372,
+   "decDeg": 74.040511
+  },
+  "Alphecca": {
+   "ghaDeg": 200.843888,
+   "decDeg": 26.622985
+  },
+  "Antares": {
+   "ghaDeg": 187.035768,
+   "decDeg": -26.49067
+  },
+  "Atria": {
+   "ghaDeg": 181.925297,
+   "decDeg": -69.074638
+  },
+  "Sabik": {
+   "ghaDeg": 176.819929,
+   "decDeg": -15.757439
+  },
+  "Shaula": {
+   "ghaDeg": 170.942011,
+   "decDeg": -37.122711
+  },
+  "Rasalhague": {
+   "ghaDeg": 170.754981,
+   "decDeg": 12.541176
+  },
+  "Eltanin": {
+   "ghaDeg": 165.497356,
+   "decDeg": 51.486216
+  },
+  "Kaus Australis": {
+   "ghaDeg": 158.31138,
+   "decDeg": -34.371638
+  },
+  "Vega": {
+   "ghaDeg": 155.340317,
+   "decDeg": 38.810368
+  },
+  "Nunki": {
+   "ghaDeg": 150.566903,
+   "decDeg": -26.263082
+  },
+  "Altair": {
+   "ghaDeg": 136.775751,
+   "decDeg": 8.941211
+  },
+  "Peacock": {
+   "ghaDeg": 127.858865,
+   "decDeg": -56.650559
+  },
+  "Deneb": {
+   "ghaDeg": 124.214345,
+   "decDeg": 45.380609
+  },
+  "Enif": {
+   "ghaDeg": 108.420456,
+   "decDeg": 10.000908
+  },
+  "Alnair": {
+   "ghaDeg": 102.315675,
+   "decDeg": -46.833074
+  }
+ }
+}
