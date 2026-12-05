@@ -236,6 +236,13 @@ export interface Update {
 export const WHATS_NEW: Update[] = [
   {
     date: '2026-12-05',
+    title: 'Apsis 1.0.0',
+    items: [
+      'The first numbered release. About now shows which version you are using, with a link to what changed in each release. Please mention it when you report a problem.',
+    ],
+  },
+  {
+    date: '2026-12-05',
     title: 'The Earth’s maps, straight from NASA and NOAA',
     items: [
       'The globe’s night lights are now NASA’s Black Marble, made from the VIIRS instrument’s night-time images: sharper cities, and dark land and sea between them.',

@@ -1,7 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
+
+// The release number shown in About (src/env.d.ts declares it): one place to change it, package.json.
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
 export default defineConfig({
   base: './',
+  define: { __APP_VERSION__: JSON.stringify(version) },
   worker: { format: 'es' },
   // Split, but never so that a click waits (see "Loading in pieces" in CLAUDE.md):
   //   - three.js and satellite.js in files of their own: they change far less often than the

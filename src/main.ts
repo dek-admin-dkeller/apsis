@@ -2011,6 +2011,8 @@ function applyLink(): boolean {
 // ---- about, tour ---------------------------------------------------------------------------
 
 const aboutOverlay = $('about');
+// The release (package.json, put in by vite.config.ts): what to quote in a bug report.
+$('about-version').textContent = __APP_VERSION__;
 const setAbout = (open: boolean) => {
   aboutOverlay.classList.toggle('is-hidden', !open);
   if (!open) return;

@@ -3,11 +3,12 @@
 What Apsis is working on next, the problems we know about, and ideas saved for later. The
 longer-term direction is in the [vision](VISION.md).
 
-Keep this short and current: when something is done, take it off. The change log visitors see is
-`WHATS_NEW` in `src/ui/featureList.ts` (About → What's new in the app); the record of how things
-were built is [CLAUDE.md](../CLAUDE.md).
+Keep this short and current: when something is done, take it off. Each release is recorded in
+the [changelog](../CHANGELOG.md); the change log visitors see is `WHATS_NEW` in
+`src/ui/featureList.ts` (About → What's new in the app); the record of how things were built is
+[CLAUDE.md](../CLAUDE.md).
 
-*Last reviewed: 4 Dec 2026.*
+*Last reviewed: 5 Dec 2026. Current release: [1.0.0](../CHANGELOG.md).*
 
 ## Now: planetarium feedback, round 1
 
@@ -26,14 +27,42 @@ To try at the next session:
    our own (a free Cloudflare Worker) or an encrypted fallback through a public one.
 3. The Cupola and flight-deck views from tilted seats: whether looking "down" overhead reads
    well, and how dark the window frames should be under real projectors.
-4. The questions the [feature study](FEATURE_STUDY.md#questions-for-the-planetarium) raised: how
+4. The questions the [feature study](research/FEATURE_STUDY.md#questions-for-the-planetarium) raised: how
    the presenter moves through a show today (and whether a phone or tablet remote would be
    used), and whether "Tonight over High Point" should draw its own stars or only the satellites
    over the sky the audience has just seen in Starry Night.
 
+## Next release: 1.1.0
+
+The release for the next review at the Culp Planetarium (the week of 7 Dec 2026, date to be
+set). What it should show, in order of priority:
+
+1. **The 4 Dec feedback, worked through.** The staff's and faculty's list, written up as issues
+   and closed one by one; anything not done by the review says why.
+2. **A real sky on the dome.** Real stars to about magnitude 7 from a published star catalogue
+   (each colour from its measured colour index, positions carried to the date shown) in place of
+   the generated faint stars; all 88 IAU constellation figures with names and boundaries; and a
+   Milky Way made from a real all-sky image instead of a painted band. Sources and their licences
+   are in the [data-sources study](research/DATA_SOURCES_STUDY.md#3-sky-accuracy).
+3. **Saved views and a cue list, first version:** save a view under a name, put views in order,
+   step through them with the space bar or a presentation clicker, with a calm move or a cut
+   between them on the dome. ("Next: the dome", item 1.)
+4. **Ready for a classroom of browsers.** The launch list and "Download current elements" come
+   from the site's own hourly build instead of every browser asking Launch Library 2 and CelesTrak
+   (a class behind one school address would be refused); Launch Library 2.3.0; launch photos
+   shown only with a licence that allows it, and credited.
+5. **A "Data sources and credits" page** in the app: each source, its credit line and licence,
+   how old its data is, and what Apsis changed.
+6. **Dome fixes from the 4 Dec review:** the star backdrop centred on the Sun in "From the Sun",
+   and a dome window that survives F5. If the link between the two computers is blocked on the
+   planetarium's network, a relay.
+
+If time allows: running without the internet on the show computer (item 6 below), and a first
+frame-exact film render (item 2 below).
+
 ## Next: the dome
 
-In the order the [feature study](FEATURE_STUDY.md#ranking-the-gaps) suggests; *(study)* marks
+In the order the [feature study](research/FEATURE_STUDY.md#ranking-the-gaps) suggests; *(study)* marks
 what it added.
 
 1. **Saved views and a cue list** (grown from "saved camera paths"): save any view (place,
@@ -118,7 +147,7 @@ what it added.
 
 - **More from the feature study:** dated daily imagery of the Earth from NASA GIBS, a horizon
   panorama for the sky view, sky cultures, raised terrain at the Moon and Mars, exoplanets (see
-  its [further list](FEATURE_STUDY.md#further-down)).
+  its [further list](research/FEATURE_STUDY.md#further-down)).
 - **A calendar export (.ics)** of upcoming launches and eclipses from the bell.
 - **Beyond Earth orbit:** a camera-lock switch on a craft's card. Today, closing the card lets go
   of the craft.

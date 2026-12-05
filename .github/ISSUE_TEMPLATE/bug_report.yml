@@ -35,6 +35,12 @@ body:
     validations:
       required: true
   - type: input
+    id: version
+    attributes:
+      label: Version
+      description: In the app, About → Version (for example 1.0.0).
+      placeholder: "1.0.0"
+  - type: input
     id: device
     attributes:
       label: Device and browser
