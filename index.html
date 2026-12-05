@@ -776,7 +776,7 @@
                 <svg viewBox="0 0 20 20" aria-hidden="true"><g transform="rotate(-32 10 10)"><rect x="7.6" y="7.4" width="4.8" height="5.2" rx="0.9" /><rect x="1.6" y="8.1" width="4.2" height="3.8" rx="0.5" /><rect x="14.2" y="8.1" width="4.2" height="3.8" rx="0.5" /></g></svg>
                 <span>Spacecraft</span>
               </label>
-              <label class="layer-tile" title="Moons: beside their planets on the solar system, and round the world you are at">
+              <label class="layer-tile" title="Moons: round their planets on the solar system, and round the world you are at">
                 <input type="checkbox" data-setting="spaceMoons" />
                 <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="11" r="5.2" /><circle cx="15.6" cy="5.2" r="1.9" /></svg>
                 <span>Moons</span>
@@ -795,6 +795,11 @@
                 <input type="checkbox" data-setting="guessUnseen" />
                 <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="M10 3a7 7 0 0 0 0 14z" fill="currentColor" stroke="none" opacity="0.35" /><path d="M10 3v14" stroke-dasharray="1.6 1.6" /></svg>
                 <span>Unseen sides</span>
+              </label>
+              <label class="layer-tile is-wide" title="Body size on the solar system. Off: true scale, every body its real size (far smaller than a pixel from most views, so each has a marker). On: enlarged, NOT to scale: planets 300 times their size, the Sun and the moons 31 times, each name saying by how much. Distances stay true either way.">
+                <input type="checkbox" data-setting="enlargeBodies" />
+                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.2" /><circle cx="10" cy="10" r="7" stroke-dasharray="2.2 1.8" /><path d="M13.2 6.8l2.6-2.6M15.8 6.6V4.2h-2.4" /></svg>
+                <span>Enlarge bodies (not to scale)</span>
               </label>
               <label class="layer-tile is-wide" title="On the solar system, name every spacecraft and draw every path, not only the well-known ones">
                 <input type="checkbox" data-setting="spaceAllCraft" />

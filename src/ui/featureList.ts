@@ -39,7 +39,7 @@ export const SHOTS: Shot[] = [
   { file: 'object', tab: 'One object', text: 'Select anything to follow it: live readings, a 3D model beside a real photo, its path over the ground, and when its radio was last heard.' },
   { file: 'approach', tab: 'Close approaches', text: 'Two objects passing within kilometres of each other, each in its cell of the grid that makes the search fast.' },
   { file: 'ground', tab: 'Down to the ground', text: 'Zoom in and the surface sharpens from NASA imagery, with everything overhead still moving above it.' },
-  { file: 'system', tab: 'The solar system', text: 'Zoom out and the satellites fade away, leaving the Earth among the planets, each where it is today. The spacecraft out there are placed from NASA’s own trajectory data.' },
+  { file: 'system', tab: 'The solar system', text: 'Zoom out and the satellites fade away, leaving the Earth among the planets, each where it is today, at true scale. The spacecraft out there are placed from NASA’s own trajectory data.' },
   { file: 'world', tab: 'Other worlds', text: 'Click a planet and go in: Mars with its orbiters and rovers, lit and turning as it is right now.' },
   { file: 'phone', tab: 'On a phone', text: 'The same tracker in your hand. Hold it up and it shows what is overhead.', phone: true },
 ];
@@ -96,6 +96,8 @@ export const FEATURES: FeatureGroup[] = [
     summary: 'Zoom out of the Earth into the solar system, and into any other world in it.',
     items: [
       { name: 'The solar system', text: 'Zoom out, or press Escape, and the satellites fade away, leaving the Earth among the planets, each on the right side of the Sun for today’s date.', fresh: true },
+      { name: 'True scale', text: 'The solar system is drawn in its real proportions: every distance, every size and every moon’s place. From far off a planet is much smaller than a pixel, so each has a marker of a fixed size that gives way to the real disc as you come near. Nothing is drawn larger than it is.', fresh: true },
+      { name: 'Enlarged bodies', text: 'One switch draws the planets 300 times their size and the Sun and moons 31 times, so that all can be seen at once. It is marked not to scale, every name says by how much, and the distances stay true.', fresh: true },
       { name: 'Guided overview', text: 'Press play on the solar system for a hands-free tour of what Apsis does: the Earth’s tracked objects, a real piece of debris, the geostationary ring, then out to the planets, an orbiter at Mars and the Webb telescope. → and ← move between stops; any other key stops it. The menus step aside while it plays; the cards it stops at stay.', fresh: true },
       { name: 'Other worlds', text: 'Click a planet or a moon, then go in: the Moon, Mars, Jupiter and its four big moons, Saturn and its rings, out to Pluto, each lit and turning as it is right now.', fresh: true },
       { name: 'Thirty-five moons', text: 'Every moon that is round or well known, from Phobos to Pluto’s Hydra, each where it really is today. Twenty-one are mapped from NASA’s pictures and open to visit.', fresh: true },
@@ -185,9 +187,11 @@ export const HOW: Record<string, string> = {
   'Screening cells': 'G',
   'Report and data': 'Close-approach view',
   'The solar system': 'Zoom out · Esc',
+  'True scale': 'On the solar system, always',
+  'Enlarged bodies': 'Layers, on the solar system',
   'Guided overview': 'Play, on the solar system',
   'Other worlds': 'Click a planet, then Enter',
-  'Thirty-five moons': 'Beside their planets',
+  'Thirty-five moons': 'On the solar system · at their planets',
   'Unseen sides': 'Layers · Settings',
   'Spacecraft out there': 'Search · Objects',
   'In contact now': 'The bell · craft cards',
@@ -234,6 +238,20 @@ export interface Update {
 }
 
 export const WHATS_NEW: Update[] = [
+  {
+    date: '2026-12-06',
+    title: 'The solar system at true scale',
+    items: [
+      'The solar system is now drawn in its real proportions: every distance, the size of every body and the place of every moon about its planet. Until now distance from the Sun was squeezed and the planets were drawn large, so that all of them fitted in one picture; a review at HPU’s Culp Planetarium pointed out that the proportions on screen were therefore not the real ones. The positions underneath were already NASA JPL’s.',
+      'At true scale a planet is far smaller than a pixel from any view that holds two of them. So each has a marker of a fixed size: a ring in the planet’s colour, a white dot for a moon or a dwarf planet. As you come near, the marker gives way to the real disc. Nothing is ever drawn larger than it is.',
+      'Markers are easy to find and to click. A marker and its name are one target, a click that just misses goes to the nearest one, and what a click would choose lights up under the pointer, or under your finger as it comes down.',
+      'All 35 moons are on the solar system where they really are. Each appears, with its orbit, once you are close enough to tell it from its planet.',
+      'Orbit lines are the real paths, from the same calculation that places the bodies. Jupiter, Saturn, Uranus and Neptune are drawn as flattened as they are: Saturn is a tenth wider than it is tall.',
+      'Going to a planet is one smooth move that pulls back, travels and closes in, and it takes longer the further the planet is. The wheel zooms by a share of your height above the surface, so it never jumps as you come close.',
+      'Layers → Enlarge bodies (not to scale) draws the planets 300 times their size and the Sun and the moons 31 times, for a picture in which everything can be seen at once. Every name then says by how much, and the distances stay true.',
+      'A spacecraft’s 3D model is still drawn far larger than life (at true size it could not be seen), and its card now says so.',
+    ],
+  },
   {
     date: '2026-12-06',
     title: 'The real sky',

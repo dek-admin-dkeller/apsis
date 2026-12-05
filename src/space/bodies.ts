@@ -12,6 +12,11 @@
  *                  with its moons, because it is used for things orbiting close to it. The GM of
  *                  Puck, Nereid, Kerberos and Styx is not measured: a nominal figure is given
  *                  and nothing uses it.
+ *   spheroid       the equatorial and polar radii at the one-bar level of the four giant planets
+ *                  (IAU Working Group on Cartographic Coordinates, Archinal et al. 2018; the same
+ *                  figures as JPL's planetary physical parameters): flattening 0.0649 for Jupiter,
+ *                  0.0980 for Saturn, 0.0229 for Uranus, 0.0171 for Neptune. `radiusKm` stays the
+ *                  volumetric mean radius.
  *   periods        NASA NSSDC planetary and satellite fact sheets; orbital periods are sidereal.
  *                  A moon that keeps one face to its planet has a day equal to its orbit.
  *   temperatures   NSSDC "Planetary Fact Sheet" (mean; at the one-bar level for the giants);
@@ -23,7 +28,7 @@
  * steady rotation to state (Hyperion tumbles).
  *
  * `visitable` = it has a map in imagery.ts. Fourteen small moons have none (never mapped, or,
- * for Deimos, no public-domain global map): they are plain coloured balls beside their planet.
+ * for Deimos, no public-domain global map): they are plain coloured balls, seen from their planet's place and on the solar system.
  */
 
 import type { Body, BodyId } from './types.ts';
@@ -78,7 +83,7 @@ export const BODIES: Record<BodyId, Body> = {
     wiki: 'Deimos (moon)', discovered: 'Asaph Hall, 1877',
   },
   jupiter: {
-    id: 'jupiter', name: 'Jupiter', parent: 'sun', kind: 'planet', radiusKm: 69911, gm: 126686531.9,
+    id: 'jupiter', name: 'Jupiter', parent: 'sun', kind: 'planet', radiusKm: 69911, spheroid: [71492, 66854], gm: 126686531.9,
     dayHours: 9.925, periodDays: 4332.589, visitable: true, color: [0.85, 0.72, 0.56],
     blurb: 'The largest planet: a ball of hydrogen and helium more massive than all the others together, with a storm wider than Earth.',
     wiki: 'Jupiter', tempC: -110, air: 'Hydrogen and helium',
@@ -126,7 +131,7 @@ export const BODIES: Record<BodyId, Body> = {
     wiki: 'Himalia (moon)', discovered: 'Charles Dillon Perrine, 1904',
   },
   saturn: {
-    id: 'saturn', name: 'Saturn', parent: 'sun', kind: 'planet', radiusKm: 58232, gm: 37931206.2,
+    id: 'saturn', name: 'Saturn', parent: 'sun', kind: 'planet', radiusKm: 58232, spheroid: [60268, 54364], gm: 37931206.2,
     dayHours: 10.6562, periodDays: 10759.22, visitable: true, color: [0.89, 0.8, 0.6],
     blurb: 'The ringed planet: its bright rings of ice span 280,000 km and are in places only tens of metres thick.',
     wiki: 'Saturn', tempC: -140, air: 'Hydrogen and helium',
@@ -198,7 +203,7 @@ export const BODIES: Record<BodyId, Body> = {
     wiki: 'Phoebe (moon)', discovered: 'William Henry Pickering, 1899',
   },
   uranus: {
-    id: 'uranus', name: 'Uranus', parent: 'sun', kind: 'planet', radiusKm: 25362, gm: 5793951.3,
+    id: 'uranus', name: 'Uranus', parent: 'sun', kind: 'planet', radiusKm: 25362, spheroid: [25559, 24973], gm: 5793951.3,
     dayHours: -17.24, periodDays: 30685.4, visitable: true, color: [0.62, 0.84, 0.88],
     blurb: 'An ice giant tipped on its side, so each pole has 42 years of daylight followed by 42 of night.',
     wiki: 'Uranus', discovered: 'William Herschel, 1781', tempC: -195, air: 'Hydrogen and helium, tinted by methane',
@@ -240,7 +245,7 @@ export const BODIES: Record<BodyId, Body> = {
     wiki: 'Oberon (moon)', discovered: 'William Herschel, 1787',
   },
   neptune: {
-    id: 'neptune', name: 'Neptune', parent: 'sun', kind: 'planet', radiusKm: 24622, gm: 6835099.97,
+    id: 'neptune', name: 'Neptune', parent: 'sun', kind: 'planet', radiusKm: 24622, spheroid: [24764, 24341], gm: 6835099.97,
     dayHours: 16.11, periodDays: 60189, visitable: true, color: [0.3, 0.45, 0.88],
     blurb: 'The outermost planet, found by calculation before it was seen; its winds are the fastest measured anywhere.',
     wiki: 'Neptune', discovered: 'Johann Galle, where Urbain Le Verrier had calculated, 1846', tempC: -200, air: 'Hydrogen and helium, tinted by methane',

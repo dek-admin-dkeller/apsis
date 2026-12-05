@@ -31,7 +31,7 @@ import '../space.css';
 import type * as THREE from 'three';
 import type { DomeLabel } from '../render/dome.ts';
 import type { OtherView, SceneKit } from '../render/scene.ts';
-import { MAP_REST, PLACE_REST, PLACE_REST_PHONE, SpaceView, targetKey, type Pose, type SpaceHost, type SpaceOptions, type Target } from '../render/space/spaceView.ts';
+import { PLACE_REST, PLACE_REST_PHONE, SpaceView, targetKey, type Pose, type SpaceHost, type SpaceOptions, type Target } from '../render/space/spaceView.ts';
 import { wikiSummary } from '../data/wiki.ts';
 import { BODIES, BODY_LIST } from '../space/bodies.ts';
 import { craftPeriodMs, craftPosition, loadDeep } from '../space/deep.ts';
@@ -365,9 +365,9 @@ export class Places {
   domeNames(eye: THREE.Vector3, out: DomeLabel[]): void {
     if (this.spot !== 'tracker') this.view(this.spot).domeNames(eye, out);
   }
-  /** The radius a camera must stay outside of in one of these scenes: the world in the middle of a place (none on the solar system). */
+  /** The radius a camera must stay outside of in one of these scenes: the world in the middle of a place, or the one the camera is beside on the solar system. */
   floorOf(scene: THREE.Scene): number {
-    return scene === this.place.view.scene ? 6.371 * 1.03 : 0;
+    return scene === this.place.view.scene ? this.place.floor : scene === this.map.view.scene ? this.map.floor : 0;
   }
   /** The whole solar system with nothing chosen: the camera turns about the Sun. */
   get atSun(): boolean {
@@ -724,7 +724,7 @@ export class Places {
     // Pull back until the world is a little bigger than its dot will be at rest; the map then
     // carries the same movement on to rest.
     const now = this.spot === 'tracker' ? 1 / this.host.trackerPose().rel.length() : this.place.apparent(null);
-    const rest = Math.min(MAP_REST, now / 1.6);
+    const rest = Math.min(this.map.restSize(key), now / 1.6);
     const move = reduced() ? FADE : MOVE;
     const factor = Math.max(1.05, now / (rest * 1.3));
     if (this.spot === 'tracker') this.host.surge(factor, move);
@@ -746,7 +746,10 @@ export class Places {
     if (!already) this.map.setFocus(dot, this.host.time(), 1.5);
     this.show(dot);
     this.prepare(dot);
-    await wait(already ? 0.6 : 1.5);
+    // The flight takes as long as the way is far (across the solar system at true scale: up to
+    // six seconds), so wait for the camera itself rather than for a fixed time.
+    await wait(0.1);
+    for (let tries = 0; this.map.flying && tries < 40; tries++) await wait(Math.max(0.05, this.map.flightLeft)); // (bounded: a hidden tab draws no frames)
     return dot;
   }
 
@@ -1164,10 +1167,11 @@ export class Places {
       distance.textContent = farText(km);
       light.textContent = duration((km / LIGHT_KM_S) * 1000);
     };
-    // Its moons that can be visited (each is a dot beside it): a tap goes up to that moon.
+    // Its moons (each is in the picture, where it truly is, but may be a speck or behind the
+    // planet): a tap goes up to that moon.
     const moons = $('ph-moons');
     moons.replaceChildren();
-    for (const moon of BODY_LIST.filter((other) => other.parent === body.id && other.kind === 'moon' && other.visitable)) {
+    for (const moon of BODY_LIST.filter((other) => other.parent === body.id && other.kind === 'moon')) {
       const link = el('button', '', moon.name);
       link.type = 'button';
       link.addEventListener('click', () => this.pick(this.map, { kind: 'body', body: moon }));
@@ -1240,6 +1244,8 @@ export class Places {
       into.append(el('p', 'pc-blurb', text));
       const more = el('p', 'pc-extract', extract);
       into.append(more);
+      // The one thing on screen that is not at its true size, said where its owner is described.
+      if (craft && !craft.site && isModelKind(craft.model)) into.append(el('p', 'note', 'Its 3D model is drawn far larger than life: at true size a spacecraft is much smaller than a pixel. Its position and path are true.'));
       showExtract = () => (more.textContent = extract);
     };
     const tabs: [string, (into: HTMLElement) => void][] = craft ? this.craftTabs(craft, about) : this.bodyTabs(body!, about);

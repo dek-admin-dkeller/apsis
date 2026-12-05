@@ -38,7 +38,10 @@ The release for the next review at the Culp Planetarium (the week of 7 Dec 2026,
 set). What it should show, in order of priority:
 
 1. **The 4 Dec feedback, worked through.** The staff's and faculty's list, written up as issues
-   and closed one by one; anything not done by the review says why.
+   and closed one by one; anything not done by the review says why. Done so far: **the solar
+   system at true scale** (6 Dec): real proportions of distance and size, every moon at its
+   place, markers of a fixed size for what is smaller than a pixel, and an "Enlarge bodies (not
+   to scale)" switch; `npm run check` proves the proportions (`scripts/check-scale.mjs`).
 2. **The real sky, seen on the dome.** The sky itself is done (real stars to magnitude 7.0, the
    88 IAU figures with names and boundaries, the Milky Way from ESA's Gaia map, all turned to
    the date: see [DATA.md](DATA.md#the-sky)). What is left is to look at it on the dome: star

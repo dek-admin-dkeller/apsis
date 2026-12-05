@@ -28,11 +28,30 @@ system drawn where, and as large as, they really are.
   from the app's own ephemeris. `scripts/check-sky.mjs` (in `npm run check`) compares all of it
   with Meeus, the U.S. Naval Observatory and JPL Horizons. Credits and accuracy:
   [docs/DATA.md](docs/DATA.md#the-sky).
+- **The solar system at true scale.** Every distance and every body's size use one scale
+  (1 scene unit = 1,000 km), with positions kept in 64-bit and the scene re-centred on what the
+  camera looks at. All 35 moons sit where they are about their planets, on their real orbits.
+  Jupiter, Saturn, Uranus and Neptune are flattened as they are. Orbit lines are the ephemeris
+  path itself and run through their bodies. `scripts/check-scale.mjs` (in `npm run check`) proves
+  the proportions against the ephemeris and JPL Horizons. What still departs from true scale is
+  listed in [docs/DATA.md](docs/DATA.md).
+- **Markers for what is smaller than a pixel.** Each planet has a ring of a fixed size, and each
+  moon or dwarf planet a dot, which gives way to the real disc up close. A click takes the nearest
+  marker or name within 25 px (32 px by touch). A moon's marker and name appear once it is 20 px
+  clear of its planet.
+- A new layer, **Enlarge bodies (not to scale)**, off by default: planets ×300, the Sun and moons
+  ×31, distances unchanged, and every name says by how much.
 
 ### Changed
 
 - The generated faint stars, the hand-entered bright stars and figures, and the painted Milky Way
   are gone.
+- The solar-system map no longer squeezes distance from the Sun or draws planets and moons at
+  made-up sizes beside each other. Its orbits were always computed correctly; the drawing
+  distorted them, which is what the review at HPU's Culp Planetarium noticed.
+- Going to a planet is one smooth move (pull back, travel, close in), and the wheel zooms by a
+  share of the distance to the surface.
+- A spacecraft's card says its 3D model is drawn far larger than life.
 
 ## [1.0.0] - 2026-12-05
 

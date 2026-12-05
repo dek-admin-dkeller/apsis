@@ -162,7 +162,10 @@ export function createScene(canvas: HTMLCanvasElement): SceneKit {
   composer.addPass(dissolve);
   // Keep a camera's near plane proportional to how far it is from what it looks at, so depth
   // precision stays good both for a whole world and when the camera sits 50 km from a satellite.
+  // (A camera marked `userData.depth` sets its own near and far planes each frame: the solar
+  // system's, whose range of distances needs a tighter rule. See SpaceView.tuneDepth.)
   const tuneNear = (eye: THREE.PerspectiveCamera, target: THREE.Vector3): void => {
+    if (eye.userData.depth) return;
     const near = THREE.MathUtils.clamp(eye.position.distanceTo(target) * 0.02, 0.000004, 0.5);
     if (Math.abs(near - eye.near) > near * 0.05) {
       eye.near = near;
