@@ -41,13 +41,19 @@ export interface Body {
   kind: 'star' | 'planet' | 'dwarf' | 'moon';
   /** Mean radius, km. */
   radiusKm: number;
+  /**
+   * Equatorial and polar radius, km, for a body that is visibly flattened by its spin (the four
+   * giant planets: Saturn's poles are a tenth closer to its centre than its equator). Bodies
+   * without it are drawn as spheres of `radiusKm`.
+   */
+  spheroid?: [number, number];
   /** Gravitational parameter GM, km³/s² (Kepler's third law for anything orbiting it). */
   gm: number;
   /** Sidereal rotation period, hours; negative = turns backwards (Venus, Pluto). */
   dayHours: number;
   /** Time to go once round its parent, days (0 for the Sun). */
   periodDays: number;
-  /** A place the visitor can go to (it has a map). The small moons are only drawn beside their planet. */
+  /** A place the visitor can go to (it has a map). The small moons are only seen from their planet's place and on the solar system. */
   visitable: boolean;
   /** A plain colour for dots, orbit lines and the moments before its map has loaded: 0…1 each. */
   color: [number, number, number];
