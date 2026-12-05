@@ -48,6 +48,7 @@ export interface Settings {
   // sky
   stars: boolean;
   constellations: boolean;
+  boundaries: boolean; // the IAU's constellation boundaries (render/sky.ts)
   planets: boolean;
   skyLabels: boolean;
   // units and interface
@@ -103,6 +104,7 @@ const DEFAULTS: Settings = {
   terminator: false,
   stars: true,
   constellations: true,
+  boundaries: false,
   planets: true,
   skyLabels: true,
   units: 'metric',

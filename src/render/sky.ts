@@ -1,41 +1,58 @@
 /**
- * Deep space: the Milky Way in its real orientation, the brightest real stars, the five
- * naked-eye planets, the Sun and the Moon — all in (approximately) their true directions for
- * the simulated date. Purely scenery — nothing here affects the simulation.
+ * Deep space as it really is: every star the eye can see (and a little fainter), in its
+ * measured place and colour; the 88 constellations as the IAU draws them, with their
+ * boundaries; ESA Gaia's map of the Milky Way; the five naked-eye planets, the Sun and the
+ * Moon where the solar system's ephemeris puts them. Nothing here is invented, and nothing
+ * here affects the simulation.
  *
- * Frame: the scene is the inertial (ECI) frame with ECI (x, y, z) → scene (x, z, −y), so a
- * star at right ascension α, declination δ sits at (cos δ cos α, sin δ, −cos δ sin α).
+ * Where it comes from (scripts/build-sky.py made the files and says how; docs/DATA.md and the
+ * About sheet carry the credits):
+ *   data/stars.bin, data/starnames.json   the HYG database v4.4 (Hipparcos, Yale, Gliese), CC BY-SA 4.0
+ *   data/constellations.json              Stellarium's "Modern (IAU)" sky culture, CC BY-SA 4.0
+ *   textures/milkyway*.webp               ESA/Gaia/DPAC, CC BY-SA 3.0 IGO
+ * The maths (reading the files, proper motion, precession, colour from B−V, where the planets
+ * are) is in space/stars.ts and space/skyBodies.ts, which Node can run: scripts/check-sky.mjs
+ * is the evidence. This file only draws.
  *
- * Cost: the galaxy is drawn ONCE into a texture at start-up. Per frame there are three tiny
- * point clouds (stars, planets, Sun) and one small sphere (Moon).
+ * Frames. The scene is the tracker's inertial frame with ECI (x, y, z) → scene (x, z, −y), and
+ * that frame is the equator OF DATE (SGP4's TEME). The catalogue is the equator of J2000. So:
+ *   - every star-fixed thing of the tracker (Milky Way, stars, figures, boundaries) hangs in
+ *     ONE group, `celestial`, whose rotation is the precession from J2000 to the date the
+ *     clock shows (0.37° by Dec 2026). One quaternion, renewed when the date has moved;
+ *   - the copies handed to the views beyond Earth orbit (`backdrop()`) share the same buffers
+ *     and materials without that rotation: those views work in J2000 (space/types.ts);
+ *   - proper motion is done on the GPU for every star at once (`uYears`), in both.
+ * No star is ever touched on the CPU after the file is read.
+ *
+ * Loading. The sky must never hold up the globe (CLAUDE.md, "Loading order"): the files are
+ * asked for only once the Earth's first maps are in, the star field and the figures fade in
+ * when they arrive, and the Milky Way comes as a 32 kB picture first and its full size in an
+ * idle moment. Until then the sky is black. If a file cannot be had, that part stays away
+ * and nothing else is affected.
+ *
+ * Cost per frame: one draw call for the stars (15,556 points), one for the figures, one textured
+ * sphere, three tiny point clouds (planets, Sun, lens ghosts) and one small sphere (Moon).
  */
 
 import * as THREE from 'three';
+import { SKY_PLANETS, planetMagnitude, skyPlace } from '../space/skyBodies.ts';
+import {
+  boundarySegments, brightnessFromMagnitude, figureCentre, figureSegments, parseFigures, parseStarNames, parseStars, precession, starColour,
+  starDirection, yearsSinceJ2000, type BoundaryEdge, type Constellation, type Mat3, type StarCatalogue, type StarName,
+} from '../space/stars.ts';
+import type { Vec } from '../space/types.ts';
 import { EARTH_RADIUS, type SceneKit } from './scene.ts';
 
-const DEG = Math.PI / 180;
 const SUN_DISTANCE = 2400; // scene units; only its direction matters
 const STAR_DISTANCE = 2600;
 const MOON_RADIUS = 1.737; // 1,737 km
-const OBLIQUITY = 23.4393 * DEG; // tilt of Earth's axis: ecliptic → equatorial
+const FADE_SECONDS = 1.6; // how long a part of the sky takes to come up once its file is in
 
-/** Right ascension / declination (degrees) → unit direction in scene coordinates. */
-function eqToScene(raDeg: number, decDeg: number, out = new THREE.Vector3()): THREE.Vector3 {
-  const a = raDeg * DEG;
-  const d = decDeg * DEG;
-  return out.set(Math.cos(d) * Math.cos(a), Math.sin(d), -Math.cos(d) * Math.sin(a));
-}
+/** An equatorial vector (z = north) → scene axes (y = north), scaled. */
+const toScene = (v: ArrayLike<number>, at: number, scale: number, out: THREE.Vector3): THREE.Vector3 =>
+  out.set(v[at] * scale, v[at + 2] * scale, -v[at + 1] * scale);
 
-/** Ecliptic rectangular coordinates → scene coordinates (same units). */
-function eclipticToScene(x: number, y: number, z: number, out: THREE.Vector3): THREE.Vector3 {
-  const ye = y * Math.cos(OBLIQUITY) - z * Math.sin(OBLIQUITY);
-  const ze = y * Math.sin(OBLIQUITY) + z * Math.cos(OBLIQUITY);
-  return out.set(x, ze, -ye);
-}
-
-const centuriesSinceJ2000 = (date: Date): number => (date.getTime() / 86400000 + 2440587.5 - 2451545.0) / 36525;
-
-/** Small deterministic random generator, so the star field is the same on every load. */
+/** Small deterministic random generator, so each star twinkles on the same phase on every load. */
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -47,494 +64,98 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-// ── The Moon ────────────────────────────────────────────────────────────────────────────
-
-/** Low-precision lunar position (Astronomical Almanac series, ~0.3°): scene units. */
-function moonPosition(date: Date, out: THREE.Vector3): THREE.Vector3 {
-  const T = centuriesSinceJ2000(date);
-  const s = (deg0: number, rate: number): number => Math.sin((deg0 + rate * T) * DEG);
-  const c = (deg0: number, rate: number): number => Math.cos((deg0 + rate * T) * DEG);
-  const lon =
-    (218.32 + 481267.881 * T + 6.29 * s(135.0, 477198.87) - 1.27 * s(259.3, -413335.36) + 0.66 * s(235.7, 890534.22) +
-      0.21 * s(269.9, 954397.74) - 0.19 * s(357.5, 35999.05) - 0.11 * s(186.5, 966404.03)) * DEG;
-  const lat = (5.13 * s(93.3, 483202.02) + 0.28 * s(228.2, 960400.89) - 0.28 * s(318.3, 6003.15) - 0.17 * s(217.6, -407332.21)) * DEG;
-  const parallax =
-    (0.9508 + 0.0518 * c(135.0, 477198.87) + 0.0095 * c(259.3, -413335.36) + 0.0078 * c(235.7, 890534.22) + 0.0028 * c(269.9, 954397.74)) * DEG;
-  const distKm = 6378.14 / Math.sin(parallax);
-  const r = distKm * 0.001;
-  return eclipticToScene(Math.cos(lat) * Math.cos(lon) * r, Math.cos(lat) * Math.sin(lon) * r, Math.sin(lat) * r, out);
-}
-
-// ── The planets ─────────────────────────────────────────────────────────────────────────
-
 /**
- * Keplerian elements at J2000 and their change per century (JPL "approximate positions",
- * valid 1800–2050): a (AU), e, inclination, mean longitude, longitude of perihelion,
- * longitude of ascending node (degrees), then the six rates in the same order.
+ * A rotation of equatorial axes as a quaternion in scene axes. With S the change of axes
+ * (x, y, z) → (x, z, −y), the scene's rotation is S·P·Sᵀ, written out below.
  */
-type Elements = readonly [number, number, number, number, number, number, number, number, number, number, number, number];
-const EARTH_ELEMENTS: Elements = [1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0, 0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0];
-
-interface Planet {
-  name: string;
-  elements: Elements;
-  /** Brightness at 1 AU from Sun and Earth, and how fast it dims with phase angle (mag / degree). */
-  absMag: number;
-  phaseCoeff: number;
-  color: [number, number, number];
-}
-const PLANETS: Planet[] = [
-  { name: 'Mercury', elements: [0.38709927, 0.20563593, 7.00497902, 252.2503235, 77.45779628, 48.33076593, 0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081], absMag: -0.42, phaseCoeff: 0.038, color: [0.88, 0.84, 0.78] },
-  { name: 'Venus', elements: [0.72333566, 0.00677672, 3.39467605, 181.9790995, 131.60246718, 76.67984255, 0.0000039, -0.00004107, -0.0007889, 58517.81538729, 0.00268329, -0.27769418], absMag: -4.4, phaseCoeff: 0.013, color: [1.0, 0.97, 0.86] },
-  { name: 'Mars', elements: [1.52371034, 0.0933941, 1.84969142, -4.55343205, -23.94362959, 49.55953891, 0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343], absMag: -1.52, phaseCoeff: 0.016, color: [1.0, 0.56, 0.36] },
-  { name: 'Jupiter', elements: [5.202887, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909, -0.00011607, -0.00013253, -0.00183714, 3034.74612775, 0.21252668, 0.20469106], absMag: -9.4, phaseCoeff: 0.005, color: [1.0, 0.9, 0.76] },
-  { name: 'Saturn', elements: [9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448, -0.0012506, -0.00050991, 0.00193609, 1222.49362201, -0.41897216, -0.28867794], absMag: -8.88, phaseCoeff: 0.044, color: [1.0, 0.88, 0.62] },
-];
-
-/** Heliocentric ecliptic position (AU) from Keplerian elements at T centuries past J2000. */
-function heliocentric(el: Elements, T: number): [number, number, number] {
-  const a = el[0] + el[6] * T;
-  const e = el[1] + el[7] * T;
-  const inc = (el[2] + el[8] * T) * DEG;
-  const meanLon = el[3] + el[9] * T;
-  const peri = el[4] + el[10] * T;
-  const node = el[5] + el[11] * T;
-  const w = (peri - node) * DEG; // argument of perihelion
-  const O = node * DEG;
-  const M = (((meanLon - peri) % 360) + 360) % 360 * DEG; // mean anomaly
-  let E = M; // solve Kepler's equation M = E − e sin E by Newton's method
-  for (let i = 0; i < 6; i++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
-  const xp = a * (Math.cos(E) - e);
-  const yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
-  const cw = Math.cos(w), sw = Math.sin(w), cO = Math.cos(O), sO = Math.sin(O), ci = Math.cos(inc), si = Math.sin(inc);
-  return [
-    (cw * cO - sw * sO * ci) * xp + (-sw * cO - cw * sO * ci) * yp,
-    (cw * sO + sw * cO * ci) * xp + (-sw * sO + cw * cO * ci) * yp,
-    sw * si * xp + cw * si * yp,
-  ];
+function sceneRotation(p: Mat3, out: THREE.Quaternion): THREE.Quaternion {
+  const m = new THREE.Matrix4().set(
+    p[0], p[2], -p[1], 0,
+    p[6], p[8], -p[7], 0,
+    -p[3], -p[5], p[4], 0,
+    0, 0, 0, 1,
+  );
+  return out.setFromRotationMatrix(m);
 }
 
-/** Display brightness 0…1.25 from an astronomical magnitude (smaller = brighter). */
-const brightnessFromMagnitude = (mag: number): number => Math.min(1.25, Math.max(0.04, (6.8 - mag) / 8.3));
+// ── The planets' colours ────────────────────────────────────────────────────────────────
+
+/** How each planet looks to the eye: Mercury and Venus pale, Mars rust, Jupiter and Saturn cream and gold. */
+const PLANET_COLOR: Record<(typeof SKY_PLANETS)[number], [number, number, number]> = {
+  mercury: [0.88, 0.84, 0.78],
+  venus: [1.0, 0.97, 0.86],
+  mars: [1.0, 0.56, 0.36],
+  jupiter: [1.0, 0.9, 0.76],
+  saturn: [1.0, 0.88, 0.62],
+};
+const PLANET_NAME: Record<(typeof SKY_PLANETS)[number], string> = { mercury: 'Mercury', venus: 'Venus', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturn' };
 
 // ── Stars ───────────────────────────────────────────────────────────────────────────────
 
-/** Star colours by spectral class, hot (blue) to cool (red). */
-const SPECTRAL: Record<string, [number, number, number]> = {
-  B: [0.64, 0.75, 1.0],
-  A: [0.8, 0.87, 1.0],
-  F: [1.0, 0.97, 0.9],
-  G: [1.0, 0.92, 0.76],
-  K: [1.0, 0.8, 0.56],
-  M: [1.0, 0.63, 0.42],
-};
-
-/** The brightest real stars: [RA°, Dec°, magnitude, spectral class] (J2000). */
-const BRIGHT_STARS: [number, number, number, string][] = [
-  [101.287, -16.716, -1.46, 'A'], // Sirius
-  [95.988, -52.696, -0.74, 'F'], // Canopus
-  [219.902, -60.834, -0.27, 'G'], // Alpha Centauri
-  [213.915, 19.182, -0.05, 'K'], // Arcturus
-  [279.235, 38.784, 0.03, 'A'], // Vega
-  [79.172, 45.998, 0.08, 'G'], // Capella
-  [78.634, -8.202, 0.13, 'B'], // Rigel
-  [114.825, 5.225, 0.34, 'F'], // Procyon
-  [24.429, -57.237, 0.46, 'B'], // Achernar
-  [88.793, 7.407, 0.5, 'M'], // Betelgeuse
-  [210.956, -60.373, 0.61, 'B'], // Hadar
-  [297.696, 8.868, 0.76, 'A'], // Altair
-  [68.98, 16.509, 0.86, 'K'], // Aldebaran
-  [247.352, -26.432, 0.96, 'M'], // Antares
-  [201.298, -11.161, 0.97, 'B'], // Spica
-  [116.329, 28.026, 1.14, 'K'], // Pollux
-  [344.413, -29.622, 1.16, 'A'], // Fomalhaut
-  [310.358, 45.28, 1.25, 'A'], // Deneb
-  [152.093, 11.967, 1.35, 'B'], // Regulus
-  [104.656, -28.972, 1.5, 'B'], // Adhara
-  [113.65, 31.888, 1.58, 'A'], // Castor
-  [263.402, -37.104, 1.62, 'B'], // Shaula
-  [81.283, 6.35, 1.64, 'B'], // Bellatrix
-  [81.573, 28.608, 1.65, 'B'], // Elnath
-  [138.3, -69.717, 1.68, 'A'], // Miaplacidus
-  [332.058, -46.961, 1.74, 'B'], // Alnair
-  [51.081, 49.861, 1.79, 'F'], // Mirfak
-  [107.098, -26.393, 1.84, 'F'], // Wezen
-  [276.043, -34.385, 1.85, 'B'], // Kaus Australis
-  [125.628, -59.51, 1.86, 'K'], // Avior
-  [264.33, -42.998, 1.87, 'F'], // Sargas
-  [89.882, 44.947, 1.9, 'A'], // Menkalinan
-  [252.166, -69.028, 1.92, 'K'], // Atria
-  [99.428, 16.399, 1.93, 'A'], // Alhena
-  [306.412, -56.735, 1.94, 'B'], // Peacock
-  [95.675, -17.956, 1.98, 'B'], // Mirzam
-  [141.897, -8.659, 1.98, 'K'], // Alphard
-  [37.954, 89.264, 1.98, 'F'], // Polaris
-  [31.793, 23.462, 2.0, 'K'], // Hamal
-  [283.816, -26.297, 2.02, 'B'], // Nunki
-  [17.433, 35.621, 2.05, 'M'], // Mirach
-  [2.097, 29.09, 2.06, 'B'], // Alpheratz
-  [263.734, 12.56, 2.07, 'A'], // Rasalhague
-  [222.676, 74.156, 2.08, 'K'], // Kochab
-  [47.042, 40.956, 2.1, 'B'], // Algol
-  [177.265, 14.572, 2.14, 'A'], // Denebola
-  [305.557, 40.257, 2.2, 'F'], // Sadr
-  [233.672, 26.715, 2.23, 'A'], // Alphecca
-  [30.975, 42.33, 2.26, 'K'], // Almach
-  [240.083, -22.622, 2.32, 'B'], // Dschubba
-  [326.046, 9.875, 2.39, 'K'], // Enif
-  [345.944, 28.083, 2.42, 'M'], // Scheat
-  [311.553, 33.97, 2.46, 'K'], // Gienah Cygni
-  [346.19, 15.205, 2.49, 'A'], // Markab
-  [3.309, 15.184, 2.83, 'B'], // Algenib
-  [292.68, 27.96, 3.08, 'K'], // Albireo
-  // Orion's belt and Saiph
-  [84.053, -1.202, 1.69, 'B'],
-  [85.19, -1.943, 1.77, 'B'],
-  [83.002, -0.299, 2.23, 'B'],
-  [86.939, -9.67, 2.09, 'B'],
-  // Southern Cross
-  [186.65, -63.099, 0.76, 'B'],
-  [191.93, -59.689, 1.25, 'B'],
-  [187.791, -57.113, 1.63, 'M'],
-  [183.786, -58.749, 2.8, 'B'],
-  // Big Dipper
-  [165.932, 61.751, 1.79, 'K'],
-  [165.46, 56.382, 2.37, 'A'],
-  [178.458, 53.695, 2.44, 'A'],
-  [183.857, 57.033, 3.31, 'A'],
-  [193.507, 55.96, 1.77, 'A'],
-  [200.981, 54.925, 2.27, 'A'],
-  [206.885, 49.313, 1.86, 'B'],
-  // Cassiopeia's W
-  [10.127, 56.537, 2.23, 'K'],
-  [2.295, 59.15, 2.27, 'F'],
-  [14.177, 60.717, 2.47, 'B'],
-  [21.454, 60.235, 2.68, 'A'],
-  [28.599, 63.67, 3.38, 'B'],
-  // The Pleiades
-  [56.871, 24.105, 2.87, 'B'],
-  [57.291, 24.053, 3.63, 'B'],
-  [56.219, 24.113, 3.7, 'B'],
-  [56.457, 24.368, 3.87, 'B'],
-  [56.582, 23.948, 4.18, 'B'],
-  [56.302, 24.467, 4.3, 'B'],
-];
-
-// ── Constellations ──────────────────────────────────────────────────────────────────────
-
 /**
- * Stick figures of the best-known constellations. Each lists its stars as
- * [RA°, Dec°, magnitude, spectral class] (J2000) and the lines as chains of indices into
- * that list. Stars already in BRIGHT_STARS use the same coordinates, so the lines end
- * exactly on the star points; the fainter ones are added to the star field as well.
+ * One shader for the stars and the planets. `aBright` is brightnessFromMagnitude(): a straight
+ * line in magnitude, 0 at the catalogue's limit (7.0), 1 at Sirius.
+ *
+ * How a magnitude becomes light on a screen (the law was set by eye on a monitor, a phone-sized
+ * view and the dome's fisheye, against what Stellarium shows by default):
+ *   - SIZE grows gently, then steeply for the few brightest (2.4 px at the limit, 4 px at
+ *     magnitude 4, 6.5 px at magnitude 2, 16 px for Sirius, of which the bright core is about
+ *     a third): on a screen a star cannot be thousands of times brighter than another, so the
+ *     brightest are told apart by size, as on a printed chart. (A first version was two thirds
+ *     of this and Orion's belt did not stand out from the field.)
+ *   - INTENSITY is a straight line in magnitude for the stars that make the constellations,
+ *     and falls to nothing towards the limit (the `1 − exp` term), so the thousands of faint
+ *     stars are a fine dust that thins out instead of a grey fog with a hard floor;
+ *   - the peak stays under 2, and only stars of about third magnitude and brighter (the 180
+ *     that draw the constellations) cross the bloom pass's threshold of 0.9: those glow, the
+ *     sky between them stays black.
+ * `aMotion` is the star's proper motion; `uYears` the years since J2000.0.
  */
-interface Figure {
-  name: string;
-  stars: [number, number, number, string][];
-  paths: number[][];
-}
-
-const FIGURES: Figure[] = [
-  {
-    name: 'Orion',
-    stars: [
-      [88.793, 7.407, 0.5, 'M'], [81.283, 6.35, 1.64, 'B'], [83.002, -0.299, 2.23, 'B'], [84.053, -1.202, 1.69, 'B'],
-      [85.19, -1.943, 1.77, 'B'], [86.939, -9.67, 2.09, 'B'], [78.634, -8.202, 0.13, 'B'], [83.784, 9.934, 3.39, 'B'],
-    ], // Betelgeuse, Bellatrix, Mintaka, Alnilam, Alnitak, Saiph, Rigel, Meissa
-    paths: [[0, 7, 1], [0, 4, 5, 6, 2, 1], [2, 3, 4]],
-  },
-  {
-    name: 'Ursa Major',
-    stars: [
-      [165.932, 61.751, 1.79, 'K'], [165.46, 56.382, 2.37, 'A'], [178.458, 53.695, 2.44, 'A'], [183.857, 57.033, 3.31, 'A'],
-      [193.507, 55.96, 1.77, 'A'], [200.981, 54.925, 2.27, 'A'], [206.885, 49.313, 1.86, 'B'],
-    ], // Dubhe, Merak, Phecda, Megrez, Alioth, Mizar, Alkaid
-    paths: [[0, 1, 2, 3, 0], [3, 4, 5, 6]],
-  },
-  {
-    name: 'Ursa Minor',
-    stars: [
-      [37.954, 89.264, 1.98, 'F'], [263.054, 86.586, 4.35, 'A'], [251.493, 82.037, 4.21, 'G'], [236.015, 77.795, 4.29, 'A'],
-      [222.676, 74.156, 2.08, 'K'], [230.182, 71.834, 3.0, 'A'], [244.376, 75.755, 4.95, 'F'],
-    ], // Polaris, Yildun, ε, ζ, Kochab, Pherkad, η
-    paths: [[0, 1, 2, 3, 4, 5, 6, 3]],
-  },
-  {
-    name: 'Cassiopeia',
-    stars: [[2.295, 59.15, 2.27, 'F'], [10.127, 56.537, 2.23, 'K'], [14.177, 60.717, 2.47, 'B'], [21.454, 60.235, 2.68, 'A'], [28.599, 63.67, 3.38, 'B']],
-    paths: [[0, 1, 2, 3, 4]],
-  },
-  {
-    name: 'Cygnus',
-    stars: [
-      [310.358, 45.28, 1.25, 'A'], [305.557, 40.257, 2.2, 'F'], [299.077, 35.083, 3.89, 'K'], [292.68, 27.96, 3.08, 'K'],
-      [296.244, 45.131, 2.87, 'B'], [311.553, 33.97, 2.46, 'K'],
-    ], // Deneb, Sadr, η, Albireo, δ, Gienah
-    paths: [[0, 1, 2, 3], [4, 1, 5]],
-  },
-  {
-    name: 'Lyra',
-    stars: [[279.235, 38.784, 0.03, 'A'], [281.193, 37.605, 4.34, 'A'], [282.52, 33.363, 3.52, 'B'], [284.736, 32.69, 3.25, 'B'], [283.626, 36.899, 4.3, 'M']],
-    // Vega, ζ, Sheliak, Sulafat, δ
-    paths: [[0, 1, 2, 3, 4, 1]],
-  },
-  {
-    name: 'Aquila',
-    stars: [
-      [297.696, 8.868, 0.76, 'A'], [296.565, 10.613, 2.72, 'K'], [298.828, 6.407, 3.71, 'G'], [291.375, 3.115, 3.36, 'F'],
-      [286.353, 13.863, 2.99, 'A'], [286.562, -4.883, 3.43, 'B'], [302.826, -0.821, 3.24, 'B'],
-    ], // Altair, Tarazed, Alshain, δ, ζ, λ, θ
-    paths: [[1, 0, 2], [0, 3], [4, 3, 5], [3, 6]],
-  },
-  {
-    name: 'Scorpius',
-    stars: [
-      [241.359, -19.805, 2.62, 'B'], [240.083, -22.622, 2.32, 'B'], [239.713, -26.114, 2.89, 'B'], [245.297, -25.593, 2.89, 'B'],
-      [247.352, -26.432, 0.96, 'M'], [248.971, -28.216, 2.82, 'B'], [252.541, -34.293, 2.29, 'K'], [252.968, -38.047, 3.0, 'B'],
-      [253.646, -42.361, 3.62, 'K'], [258.038, -43.239, 3.33, 'F'], [264.33, -42.998, 1.87, 'F'], [266.896, -40.127, 3.03, 'F'],
-      [265.622, -39.03, 2.41, 'B'], [263.402, -37.104, 1.62, 'B'], [262.691, -37.296, 2.7, 'B'],
-    ], // Acrab, Dschubba, π, σ, Antares, τ, ε, μ, ζ, η, Sargas, ι, κ, Shaula, Lesath
-    paths: [[0, 1, 2], [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]],
-  },
-  {
-    name: 'Sagittarius',
-    stars: [
-      [271.452, -30.424, 2.99, 'K'], [275.249, -29.828, 2.7, 'K'], [276.043, -34.385, 1.85, 'B'], [276.993, -25.422, 2.82, 'K'],
-      [281.414, -26.991, 3.17, 'B'], [283.816, -26.297, 2.02, 'B'], [286.735, -27.67, 3.32, 'K'], [285.653, -29.88, 2.6, 'A'],
-    ], // Alnasl, Kaus Media, Kaus Australis, Kaus Borealis, φ, Nunki, τ, Ascella — the Teapot
-    paths: [[0, 1, 2, 0], [1, 3, 4, 1], [2, 7, 4], [4, 5, 6, 7]],
-  },
-  {
-    name: 'Leo',
-    stars: [
-      [152.093, 11.967, 1.35, 'B'], [151.833, 16.763, 3.49, 'A'], [154.993, 19.842, 2.08, 'K'], [154.173, 23.417, 3.44, 'F'],
-      [148.191, 26.007, 3.88, 'K'], [146.463, 23.774, 2.98, 'G'], [168.527, 20.524, 2.56, 'A'], [177.265, 14.572, 2.14, 'A'],
-      [168.56, 15.43, 3.34, 'A'],
-    ], // Regulus, η, Algieba, Adhafera, μ, ε, Zosma, Denebola, Chertan
-    paths: [[0, 1, 2, 3, 4, 5], [2, 6, 7, 8, 0], [6, 8]],
-  },
-  {
-    name: 'Taurus',
-    stars: [
-      [68.98, 16.509, 0.86, 'K'], [64.948, 15.628, 3.65, 'K'], [65.734, 17.543, 3.76, 'K'], [67.154, 19.18, 3.53, 'K'],
-      [81.573, 28.608, 1.65, 'B'], [84.411, 21.143, 3.0, 'B'], [60.17, 12.49, 3.47, 'B'],
-    ], // Aldebaran, γ, δ, Ain, Elnath, ζ, λ
-    paths: [[0, 1, 2, 3], [3, 4], [0, 5], [1, 6]],
-  },
-  {
-    name: 'Gemini',
-    stars: [
-      [113.65, 31.888, 1.58, 'A'], [116.329, 28.026, 1.14, 'K'], [100.983, 25.131, 3.06, 'G'], [95.74, 22.514, 2.87, 'M'],
-      [93.719, 22.507, 3.3, 'M'], [110.031, 21.982, 3.53, 'F'], [106.027, 20.57, 3.8, 'G'], [99.428, 16.399, 1.93, 'A'],
-    ], // Castor, Pollux, Mebsuta, Tejat, Propus, Wasat, Mekbuda, Alhena
-    paths: [[0, 1], [0, 2, 3, 4], [1, 5, 6, 7]],
-  },
-  {
-    name: 'Canis Major',
-    stars: [
-      [101.287, -16.716, -1.46, 'A'], [95.675, -17.956, 1.98, 'B'], [105.756, -23.833, 3.02, 'B'], [107.098, -26.393, 1.84, 'F'],
-      [104.656, -28.972, 1.5, 'B'], [111.024, -29.303, 2.45, 'B'],
-    ], // Sirius, Mirzam, ο², Wezen, Adhara, Aludra
-    paths: [[1, 0, 2, 3, 4], [3, 5]],
-  },
-  {
-    name: 'Canis Minor',
-    stars: [[114.825, 5.225, 0.34, 'F'], [111.788, 8.289, 2.89, 'B']], // Procyon, Gomeisa
-    paths: [[0, 1]],
-  },
-  {
-    name: 'Auriga',
-    stars: [[79.172, 45.998, 0.08, 'G'], [89.882, 44.947, 1.9, 'A'], [89.93, 37.213, 2.62, 'A'], [81.573, 28.608, 1.65, 'B'], [74.248, 33.166, 2.69, 'K']],
-    // Capella, Menkalinan, θ, Elnath (shared with Taurus), Hassaleh
-    paths: [[0, 1, 2, 3, 4, 0]],
-  },
-  {
-    name: 'Perseus',
-    stars: [
-      [46.199, 53.506, 2.93, 'G'], [51.081, 49.861, 1.79, 'F'], [55.731, 47.788, 3.01, 'B'], [59.463, 40.01, 2.89, 'B'],
-      [58.533, 31.884, 2.85, 'B'], [47.042, 40.956, 2.1, 'B'],
-    ], // γ, Mirfak, δ, ε, ζ, Algol
-    paths: [[0, 1, 2, 3, 4], [1, 5]],
-  },
-  {
-    name: 'Andromeda',
-    stars: [[2.097, 29.09, 2.06, 'B'], [9.832, 30.861, 3.27, 'K'], [17.433, 35.621, 2.05, 'M'], [30.975, 42.33, 2.26, 'K']],
-    // Alpheratz, δ, Mirach, Almach
-    paths: [[0, 1, 2, 3]],
-  },
-  {
-    name: 'Pegasus',
-    stars: [
-      [346.19, 15.205, 2.49, 'A'], [345.944, 28.083, 2.42, 'M'], [2.097, 29.09, 2.06, 'B'], [3.309, 15.184, 2.83, 'B'],
-      [340.366, 10.831, 3.4, 'B'], [332.55, 6.198, 3.53, 'A'], [326.046, 9.875, 2.39, 'K'], [340.75, 30.221, 2.94, 'G'],
-    ], // Markab, Scheat, Alpheratz, Algenib, Homam, Biham, Enif, Matar — the Great Square
-    paths: [[0, 1, 2, 3, 0], [0, 4, 5, 6], [1, 7]],
-  },
-  {
-    name: 'Boötes',
-    stars: [
-      [213.915, 19.182, -0.05, 'K'], [221.247, 27.074, 2.37, 'K'], [228.876, 33.315, 3.47, 'G'], [225.486, 40.391, 3.5, 'G'],
-      [218.019, 38.308, 3.03, 'A'], [217.957, 30.371, 3.58, 'K'], [208.671, 18.398, 2.68, 'G'],
-    ], // Arcturus, Izar, δ, Nekkar, Seginus, ρ, Muphrid
-    paths: [[0, 1, 2, 3, 4, 5, 0], [0, 6]],
-  },
-  {
-    name: 'Virgo',
-    stars: [
-      [201.298, -11.161, 0.97, 'B'], [190.415, -1.449, 2.74, 'F'], [184.976, -0.667, 3.89, 'A'], [177.674, 1.765, 3.61, 'F'],
-      [193.901, 3.397, 3.38, 'M'], [195.544, 10.959, 2.83, 'G'], [203.673, -0.596, 3.37, 'A'],
-    ], // Spica, Porrima, Zaniah, Zavijava, δ, Vindemiatrix, Heze
-    paths: [[0, 1, 2, 3], [1, 4, 5], [4, 6, 0]],
-  },
-  {
-    name: 'Crux',
-    stars: [[186.65, -63.099, 0.76, 'B'], [187.791, -57.113, 1.63, 'M'], [191.93, -59.689, 1.25, 'B'], [183.786, -58.749, 2.8, 'B']],
-    // Acrux, Gacrux, Mimosa, δ — the Southern Cross
-    paths: [[0, 1], [2, 3]],
-  },
-  {
-    name: 'Centaurus',
-    stars: [
-      [219.902, -60.834, -0.27, 'G'], [210.956, -60.373, 0.61, 'B'], [204.972, -53.466, 2.3, 'B'], [208.885, -47.288, 2.55, 'B'],
-      [218.877, -42.158, 2.31, 'B'], [190.379, -48.96, 2.17, 'A'], [182.09, -50.722, 2.6, 'B'], [211.671, -36.37, 2.06, 'K'],
-    ], // Rigil Kentaurus, Hadar (the Pointers), ε, ζ, η, Muhlifain, δ, Menkent
-    paths: [[0, 1, 2, 3, 4], [2, 5, 6], [3, 7]],
-  },
-  {
-    name: 'Triangulum Australe',
-    stars: [[252.166, -69.028, 1.92, 'K'], [238.786, -63.431, 2.85, 'F'], [229.727, -68.679, 2.89, 'A']], // Atria, β, γ
-    paths: [[0, 1, 2, 0]],
-  },
-  {
-    name: 'Corona Borealis',
-    stars: [
-      [233.232, 31.359, 4.14, 'B'], [231.957, 29.106, 3.68, 'F'], [233.672, 26.715, 2.23, 'A'], [235.686, 26.296, 3.84, 'A'],
-      [237.399, 26.068, 4.63, 'G'], [239.397, 26.878, 4.15, 'K'], [240.361, 29.851, 4.99, 'A'],
-    ], // θ, Nusakan, Alphecca, γ, δ, ε, ι
-    paths: [[0, 1, 2, 3, 4, 5, 6]],
-  },
-  {
-    name: 'Hercules',
-    stars: [
-      [255.072, 30.926, 3.92, 'A'], [250.322, 31.603, 2.81, 'G'], [250.724, 38.922, 3.48, 'G'], [258.762, 36.809, 3.16, 'K'],
-      [247.555, 21.49, 2.78, 'G'], [258.758, 24.839, 3.12, 'A'],
-    ], // ε, ζ, η, π (the Keystone), Kornephoros, Sarin
-    paths: [[0, 1, 2, 3, 0], [1, 4], [0, 5]],
-  },
-  {
-    name: 'Aries',
-    stars: [[42.496, 27.26, 3.61, 'B'], [31.793, 23.462, 2.0, 'K'], [28.66, 20.808, 2.64, 'A'], [28.383, 19.294, 3.88, 'A']],
-    // 41 Arietis, Hamal, Sheratan, Mesarthim
-    paths: [[0, 1, 2, 3]],
-  },
-  {
-    name: 'Capricornus',
-    stars: [
-      [304.514, -12.545, 3.57, 'G'], [305.253, -14.781, 3.08, 'K'], [311.524, -25.271, 4.14, 'F'], [312.955, -26.919, 4.11, 'K'],
-      [321.667, -22.411, 3.74, 'G'], [326.76, -16.127, 2.87, 'A'], [325.023, -16.662, 3.68, 'A'], [316.487, -17.233, 4.07, 'A'],
-    ], // Algedi, Dabih, ψ, ω, ζ, Deneb Algedi, Nashira, θ
-    paths: [[0, 1, 2, 3, 4, 5, 6, 7, 0]],
-  },
-];
-
-/**
- * Figure stars that are not already among the brightest ones (each once, even when two
- * constellations share it) — createStars() adds them to the star field.
- */
-function extraFigureStars(): [number, number, number, string][] {
-  const known = BRIGHT_STARS.map(([ra, dec]) => eqToScene(ra, dec));
-  const extra: [number, number, number, string][] = [];
-  const SAME = Math.cos(0.08 * DEG); // within 0.08° = the same star
-  for (const figure of FIGURES) {
-    for (const star of figure.stars) {
-      const v = eqToScene(star[0], star[1]);
-      if (known.some((k) => k.dot(v) > SAME)) continue;
-      known.push(v);
-      extra.push(star);
-    }
-  }
-  return extra;
-}
-
-/** All the figures as one set of thin line segments on the star sphere. Built once. */
-function createConstellations(): { lines: THREE.LineSegments; centres: { name: string; direction: THREE.Vector3 }[] } {
-  const positions: number[] = [];
-  const centres: { name: string; direction: THREE.Vector3 }[] = [];
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3();
-  for (const figure of FIGURES) {
-    const centre = new THREE.Vector3();
-    for (const [ra, dec] of figure.stars) centre.add(eqToScene(ra, dec, a));
-    centres.push({ name: figure.name, direction: centre.lengthSq() > 1e-9 ? centre.normalize() : centre.set(0, 1, 0) });
-    for (const path of figure.paths) {
-      for (let k = 0; k + 1 < path.length; k++) {
-        const s0 = figure.stars[path[k]], s1 = figure.stars[path[k + 1]];
-        eqToScene(s0[0], s0[1], a);
-        eqToScene(s1[0], s1[1], b);
-        // Stop each line a little short of its stars, so the star stays a clean point.
-        const angle = a.angleTo(b);
-        const gap = angle > 1e-6 ? Math.min(0.011, angle * 0.22) / angle : 0;
-        p.lerpVectors(a, b, gap).normalize().multiplyScalar(STAR_DISTANCE);
-        q.lerpVectors(a, b, 1 - gap).normalize().multiplyScalar(STAR_DISTANCE);
-        positions.push(p.x, p.y, p.z, q.x, q.y, q.z);
-      }
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
-  const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
-    color: new THREE.Color(0.5, 0.66, 1.0), // cool blue-white, kept dim so the glow pass leaves it alone
-    transparent: true,
-    opacity: 0.3,
-    depthWrite: false,
-    depthTest: true, // the Earth must hide the figures behind it
-  }));
-  lines.frustumCulled = false;
-  lines.renderOrder = 1; // drawn after the Earth has written its depth, so the test above works
-  return { lines, centres };
-}
-
-/** Galactic frame in scene coordinates: towards the centre, towards longitude 90°, north pole. */
-function galacticFrame(): { centre: THREE.Vector3; side: THREE.Vector3; pole: THREE.Vector3 } {
-  const pole = eqToScene(192.859, 27.128);
-  const side = new THREE.Vector3().crossVectors(pole, eqToScene(266.405, -28.936)).normalize();
-  const centre = new THREE.Vector3().crossVectors(side, pole).normalize();
-  return { centre, side, pole };
-}
-
 const STAR_VERTEX = /* glsl */ `
   attribute float aBright;
   attribute vec3 aColor;
   attribute float aSeed;
+  attribute vec3 aMotion;
   uniform float uPixelRatio;
   uniform float uTime;
   uniform float uTwinkle;
+  uniform float uYears;
+  uniform float uFade;
   varying float vBright;
+  varying float vGlow;
   varying vec3 vColor;
   void main() {
     // gentle twinkle, each star on its own phase (planets shine steadily: uTwinkle = 0)
     vBright = aBright * (1.0 + uTwinkle * sin(uTime * (0.7 + aSeed * 1.9) + aSeed * 400.0));
+    vGlow = (0.25 + 1.6 * vBright) * (1.0 - exp(-vBright * 9.0)) * uFade;
     vColor = aColor;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = (1.3 + 2.4 * aBright + 6.5 * aBright * aBright * aBright) * uPixelRatio;
+    // Proper motion: a straight line on the sky, brought back to the star sphere. position is
+    // a point of that sphere and the motion is a hair beside it, so normalize() never sees 0.
+    vec3 onSphere = normalize(position + aMotion * uYears) * length(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(onSphere, 1.0);
+    gl_PointSize = (2.4 + 3.5 * aBright + 10.0 * aBright * aBright * aBright) * uPixelRatio;
   }`;
 
 const STAR_FRAGMENT = /* glsl */ `
   varying float vBright;
+  varying float vGlow;
   varying vec3 vColor;
   void main() {
     vec2 p = (gl_PointCoord - 0.5) * 2.0;
     float r2 = dot(p, p);
-    float core = exp(-r2 * 5.0);
+    float core = exp(-r2 * 4.0);
+    // a soft skirt round the stars of the first magnitudes, so they read as bright and not merely as large
+    float skirt = exp(-r2 * 1.3) * 0.22 * smoothstep(0.5, 1.0, vBright);
     // faint diffraction cross, only on the very brightest
     float spikes = (exp(-abs(p.x) * 18.0) + exp(-abs(p.y) * 18.0)) * exp(-r2 * 2.5) * smoothstep(0.62, 1.0, vBright) * 0.3;
     float fade = 1.0 - smoothstep(0.7, 1.0, sqrt(r2));
-    vec3 col = mix(vColor, vec3(1.0), core * 0.5) * (core * (0.2 + 1.25 * vBright) + spikes) * fade;
+    vec3 col = mix(vColor, vec3(1.0), core * 0.45) * ((core + skirt) * vGlow + spikes) * fade;
     gl_FragColor = vec4(clamp(col, 0.0, 4.0), 1.0);
   }`;
 
 function starMaterial(twinkle: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { uPixelRatio: { value: 1 }, uTime: { value: 0 }, uTwinkle: { value: twinkle } },
+    uniforms: { uPixelRatio: { value: 1 }, uTime: { value: 0 }, uTwinkle: { value: twinkle }, uYears: { value: 0 }, uFade: { value: 1 } },
     vertexShader: STAR_VERTEX,
     fragmentShader: STAR_FRAGMENT,
     blending: THREE.AdditiveBlending,
@@ -543,230 +164,157 @@ function starMaterial(twinkle: number): THREE.ShaderMaterial {
   });
 }
 
-function pointCloud(positions: Float32Array, bright: Float32Array, colors: Float32Array, twinkle: number, renderOrder: number): THREE.Points {
+/** Give a point-cloud geometry its points. */
+function setPoints(geometry: THREE.BufferGeometry, positions: Float32Array, motion: Float32Array, bright: Float32Array, colors: Float32Array): void {
   const count = bright.length;
   const seeds = new Float32Array(count);
   const random = mulberry32(99);
   for (let i = 0; i < count; i++) seeds[i] = random();
-  const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('aMotion', new THREE.BufferAttribute(motion, 3));
   geometry.setAttribute('aBright', new THREE.BufferAttribute(bright, 1));
   geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
   geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
-  const points = new THREE.Points(geometry, starMaterial(twinkle));
-  points.frustumCulled = false;
-  points.renderOrder = renderOrder;
-  return points;
 }
 
-/**
- * The star field: the real bright stars (so Orion, the Southern Cross, the Big Dipper…
- * are where they should be) plus thousands of generated faint ones. Like the real sky there
- * are about three times as many stars for every magnitude fainter, and they crowd towards
- * the plane of the Milky Way.
- */
-function createStars(): THREE.Points {
-  const generated = 8000;
-  const named = [...BRIGHT_STARS, ...extraFigureStars()]; // the brightest stars + the rest of the constellation figures
-  const count = generated + named.length;
-  const positions = new Float32Array(count * 3);
-  const bright = new Float32Array(count);
-  const colors = new Float32Array(count * 3);
-  const random = mulberry32(2710);
-  const { centre, side, pole } = galacticFrame();
-  const classes = ['B', 'A', 'A', 'F', 'F', 'G', 'G', 'K', 'K', 'M'];
+/** The catalogue as the star shader's buffers: place and motion in scene axes, brightness, colour from B−V. */
+function fillStars(geometry: THREE.BufferGeometry, cat: StarCatalogue): void {
+  const n = cat.count;
+  const positions = new Float32Array(n * 3), motion = new Float32Array(n * 3), bright = new Float32Array(n), colors = new Float32Array(n * 3);
   const v = new THREE.Vector3();
-  for (let i = 0; i < generated; i++) {
-    if (random() < 0.45) {
-      // near the galactic plane, denser towards the centre
-      let l = (random() - 0.5) * 2 * Math.PI;
-      if (random() < 0.5) l *= 0.5;
-      const b = (random() + random() + random() - 1.5) * 0.42;
-      v.set(0, 0, 0)
-        .addScaledVector(centre, Math.cos(b) * Math.cos(l))
-        .addScaledVector(side, Math.cos(b) * Math.sin(l))
-        .addScaledVector(pole, Math.sin(b));
-    } else {
-      // uniform over the sphere
-      const y = random() * 2 - 1;
-      const a = random() * 2 * Math.PI;
-      const s = Math.sqrt(1 - y * y);
-      v.set(s * Math.cos(a), y, s * Math.sin(a));
-    }
-    positions.set([v.x * STAR_DISTANCE, v.y * STAR_DISTANCE, v.z * STAR_DISTANCE], i * 3);
-    // magnitudes 2.6 … 6.6, with N(<m) ∝ 3^m
-    const mag = 2.6 + Math.log(1 + random() * (Math.pow(3, 4) - 1)) / Math.log(3);
-    bright[i] = brightnessFromMagnitude(mag);
-    colors.set(SPECTRAL[classes[Math.floor(random() * classes.length)]], i * 3);
+  for (let i = 0; i < n; i++) {
+    toScene(cat.position, i * 3, STAR_DISTANCE, v).toArray(positions, i * 3);
+    toScene(cat.motion, i * 3, STAR_DISTANCE, v).toArray(motion, i * 3);
+    bright[i] = brightnessFromMagnitude(cat.mag[i]);
+    colors.set(starColour(cat.bv[i]), i * 3);
   }
-  named.forEach(([ra, dec, mag, cls], k) => {
-    const i = generated + k;
-    eqToScene(ra, dec, v);
-    positions.set([v.x * STAR_DISTANCE, v.y * STAR_DISTANCE, v.z * STAR_DISTANCE], i * 3);
-    bright[i] = brightnessFromMagnitude(mag);
-    colors.set(SPECTRAL[cls], i * 3);
+  setPoints(geometry, positions, motion, bright, colors);
+}
+
+// ── Constellation figures and boundaries ────────────────────────────────────────────────
+
+/**
+ * Lines that move with their stars: the same proper-motion sum as the star shader, so a
+ * figure's line still ends on its star a thousand years from now. Dim on purpose: the lines
+ * are a guide laid over the sky, and the bloom pass must leave them alone.
+ */
+function figureMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uYears: { value: 0 }, uColor: { value: new THREE.Color(0.5, 0.66, 1.0) }, uOpacity: { value: 0 } },
+    vertexShader: /* glsl */ `
+      attribute vec3 aMotion;
+      uniform float uYears;
+      void main() {
+        vec3 onSphere = normalize(position + aMotion * uYears) * length(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(onSphere, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      void main() { gl_FragColor = vec4(uColor, clamp(uOpacity, 0.0, 1.0)); }`,
+    transparent: true,
+    depthWrite: false,
+    depthTest: true, // the Earth must hide the figures behind it
   });
-  return pointCloud(positions, bright, colors, 0.07, -10);
+}
+const FIGURE_OPACITY = 0.3;
+const BOUNDARY_OPACITY = 0.34;
+
+/** Every figure's lines as one set of segments on the star sphere, each stopping a little short of its stars. */
+function fillFigures(geometry: THREE.BufferGeometry, constellations: Constellation[], cat: StarCatalogue): void {
+  const positions: number[] = [], motion: number[] = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), va = new THREE.Vector3(), vb = new THREE.Vector3(), p = new THREE.Vector3();
+  for (const con of constellations) {
+    for (const [i, j] of figureSegments(con, cat)) {
+      toScene(cat.position, i * 3, 1, a);
+      toScene(cat.position, j * 3, 1, b);
+      toScene(cat.motion, i * 3, STAR_DISTANCE, va);
+      toScene(cat.motion, j * 3, STAR_DISTANCE, vb);
+      // Stop each line short of its stars, so a star stays a clean point; further for a bright one.
+      const angle = a.angleTo(b);
+      if (angle < 1e-6) continue;
+      const gapA = Math.min(0.006 + 0.012 * brightnessFromMagnitude(cat.mag[i]), angle * 0.22) / angle;
+      const gapB = Math.min(0.006 + 0.012 * brightnessFromMagnitude(cat.mag[j]), angle * 0.22) / angle;
+      for (const t of [gapA, 1 - gapB]) {
+        p.lerpVectors(a, b, t).normalize().multiplyScalar(STAR_DISTANCE);
+        positions.push(p.x, p.y, p.z);
+        p.lerpVectors(va, vb, t);
+        motion.push(p.x, p.y, p.z);
+      }
+    }
+  }
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute('aMotion', new THREE.BufferAttribute(new Float32Array(motion), 3));
+}
+
+/** The IAU boundaries on the star sphere (J2000; they are fixed to the grid of 1875, not to any star). */
+function fillBoundaries(geometry: THREE.BufferGeometry, edges: BoundaryEdge[]): void {
+  const segments = boundarySegments(edges);
+  const positions = new Float32Array(segments.length);
+  const v = new THREE.Vector3();
+  for (let k = 0; k < segments.length; k += 3) toScene(segments, k, STAR_DISTANCE, v).toArray(positions, k);
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+}
+
+/** A geometry with nothing in it yet: drawn as nothing until its file arrives. */
+function emptyGeometry(...extra: string[]): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));
+  for (const name of extra) geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(0), 3));
+  return geometry;
 }
 
 // ── The Milky Way ───────────────────────────────────────────────────────────────────────
 
 /**
- * Generate the galaxy backdrop procedurally, in its real orientation: the band follows the
- * true galactic plane, the bright bulge sits towards Sagittarius, the Great Rift splits it
- * with dust, and the Magellanic Clouds, Andromeda, the Orion and Carina nebulae and the
- * Pleiades are where they are in the real sky. Drawn ONCE into a 4096 × 2048 texture at
- * start-up, so it costs nothing per frame afterwards.
- *
- * Texture coordinates match THREE.SphereGeometry: u = longitude / 2π, v = 0 at the south pole.
+ * How the Milky Way's picture is drawn: its light (the texture, in linear light) raised to
+ * MILKY_WAY_CURVE and multiplied by MILKY_WAY_GAIN. ESA's map is the summed light of 1.8
+ * billion stars and shows far more than an eye does, and the file keeps its faint outer band
+ * lifted so that eight bits can hold it. Drawn as stored, the winter Milky Way through
+ * Monoceros and Auriga was a pale fog over Orion (the first screenshots); with this curve it
+ * is a faint band there, as on a dark night, while the star clouds of Sagittarius and Scutum,
+ * the Great Rift and Carina stay plain, and the stars drawn over it are never fogged.
+ * Measured on the texture: Sagittarius comes out near half of full white, Cygnus a third,
+ * Cassiopeia a fifth, Monoceros a seventh.
  */
-function bakeMilkyWay(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
-  const target = new THREE.WebGLRenderTarget(4096, 2048, { depthBuffer: false, generateMipmaps: false });
-  target.texture.colorSpace = THREE.SRGBColorSpace;
-  target.texture.wrapS = THREE.RepeatWrapping;
-  const { centre, side, pole } = galacticFrame();
+const MILKY_WAY_GAIN = 0.34;
+const MILKY_WAY_CURVE = 1.35;
 
-  // Andromeda is a tilted disc: its long axis points 35° east of north on the sky.
-  const m31Ra = 10.685 * DEG, m31Dec = 41.269 * DEG, m31Angle = 35 * DEG;
-  const north = [-Math.sin(m31Dec) * Math.cos(m31Ra), -Math.sin(m31Dec) * Math.sin(m31Ra), Math.cos(m31Dec)];
-  const east = [-Math.sin(m31Ra), Math.cos(m31Ra), 0];
-  const ax = north.map((n, i) => n * Math.cos(m31Angle) + east[i] * Math.sin(m31Angle));
-  const m31Axis = new THREE.Vector3(ax[0], ax[2], -ax[1]).normalize();
-
-  const material = new THREE.ShaderMaterial({
-    uniforms: {
-      uCentre: { value: centre },
-      uSide: { value: side },
-      uPole: { value: pole },
-      uLmc: { value: eqToScene(80.89, -69.76) },
-      uSmc: { value: eqToScene(13.19, -72.83) },
-      uM31: { value: eqToScene(10.685, 41.269) },
-      uM31Axis: { value: m31Axis },
-      uOrion: { value: eqToScene(83.82, -5.39) },
-      uCarina: { value: eqToScene(161.26, -59.87) },
-      uPleiades: { value: eqToScene(56.75, 24.12) },
-    },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-    fragmentShader: /* glsl */ `
-      varying vec2 vUv;
-      uniform vec3 uCentre, uSide, uPole;
-      uniform vec3 uLmc, uSmc, uM31, uM31Axis, uOrion, uCarina, uPleiades;
-
-      float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-      float noise(vec3 p) {
-        vec3 i = floor(p), f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-                   mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
-      }
-      float fbm(vec3 p) {
-        float v = 0.0, a = 0.5;
-        for (int i = 0; i < 6; i++) { v += a * noise(p); p *= 2.02; a *= 0.5; }
-        return v;
-      }
-      // Soft round patch of angular radius r (radians) around direction c.
-      float blob(vec3 dir, vec3 c, float r) { return exp(-2.0 * max(1.0 - dot(dir, c), 0.0) / (r * r)); }
-      // One layer of tiny baked stars; a higher threshold means fewer of them.
-      float starLayer(vec3 dir, float scale, float threshold) {
-        vec3 q = dir * scale;
-        vec3 c = floor(q);
-        vec3 p = fract(q) - 0.5 - (vec3(hash(c + 1.3), hash(c + 2.7), hash(c + 4.1)) - 0.5) * 0.5;
-        float size = hash(c + 9.0);
-        return step(threshold, hash(c)) * (1.0 - smoothstep(0.0, 0.3, length(p))) * (0.12 + 0.88 * size * size * size);
-      }
-
-      void main() {
-        // Same mapping as THREE.SphereGeometry, so the texture lands where the maths says.
-        float lon = vUv.x * 6.2831853, lat = (vUv.y - 0.5) * 3.14159265;
-        vec3 dir = vec3(-cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon));
-
-        // Galactic coordinates of this direction.
-        float gx = dot(dir, uCentre);   // +1 towards the galactic centre
-        float gy = dot(dir, uSide);
-        float gz = dot(dir, uPole);     // height above the plane (sine of galactic latitude)
-        float toward = clamp(0.5 + 0.5 * gx, 0.0, 1.0);
-
-        // The disc: a band that is thicker and much brighter towards the centre.
-        float h = gz + (fbm(dir * 3.0) - 0.5) * 0.10;
-        float sigma = mix(0.085, 0.16, toward * toward);
-        float band = exp(-(h * h) / (sigma * sigma));
-        float along = 0.26 + 0.74 * pow(toward, 1.6);
-        float halo = exp(-(gz * gz) / (0.34 * 0.34)) * 0.07 * along;
-        // The central bulge in Sagittarius: wider than the disc, flattened along the plane.
-        float bulge = exp(-((gy * gy) / (0.30 * 0.30) + (gz * gz) / (0.19 * 0.19))) * smoothstep(-0.2, 0.3, gx);
-
-        // Star clouds: clumpy brightness at two scales.
-        float clump = fbm(dir * 9.0 + 3.0);
-        float fine = fbm(dir * 26.0 + 11.0);
-        float cloudiness = (0.45 + 1.1 * clump) * (0.75 + 0.5 * fine);
-
-        // Dust: the Great Rift down the middle, blotchy clouds, and thin dark filaments.
-        float riftH = gz + (fbm(dir * 5.0 + 31.0) - 0.5) * 0.09;
-        float rift = exp(-(riftH * riftH) / (0.028 * 0.028)) * smoothstep(-0.55, 0.25, gx) * (0.5 + 0.5 * fbm(dir * 14.0 + 7.0));
-        float blotch = smoothstep(0.46, 0.66, fbm(dir * 12.0 + 17.0)) * band;
-        float ridge = 1.0 - abs(2.0 * fbm(dir * 20.0 + 23.0) - 1.0);
-        float filament = ridge * ridge * ridge * ridge * ridge * ridge * band;
-        float clear = clamp(1.0 - 0.85 * rift - 0.6 * blotch - 0.35 * filament, 0.08, 1.0);
-
-        float glow = (band * along + bulge * 0.7) * cloudiness * clear + halo;
-        vec3 tint = mix(vec3(0.50, 0.62, 1.0), vec3(1.0, 0.80, 0.56), clamp(bulge * 1.2 + toward * toward * 0.35, 0.0, 1.0));
-        tint = mix(tint, vec3(1.0, 0.62, 0.40), (1.0 - clear) * 0.5);   // dust reddens what shines through
-        vec3 col = glow * tint * 0.24;
-
-        // Glowing hydrogen clouds scattered along the plane, and a whisper of far-off haze.
-        col += vec3(1.0, 0.30, 0.45) * smoothstep(0.66, 0.80, fbm(dir * 30.0 + 50.0)) * band * clear * 0.09;
-        float haze = fbm(dir * 2.1 + 80.0);
-        col += vec3(0.10, 0.22, 0.45) * haze * haze * haze * haze * haze * 0.45;
-
-        // Real deep-sky objects, roughly where they are.
-        float lmc = blob(dir, uLmc, 0.060) * (0.55 + 0.9 * fine) + blob(dir, uLmc, 0.022) * 0.6;
-        col += vec3(0.80, 0.86, 1.0) * lmc * 0.17;
-        col += vec3(0.82, 0.87, 1.0) * blob(dir, uSmc, 0.034) * (0.6 + 0.8 * fine) * 0.13;
-        vec3 dm = dir - uM31;
-        float am = dot(dm, uM31Axis);
-        float pm2 = max(dot(dm, dm) - am * am, 0.0);
-        float m31 = exp(-((am * am) / (0.034 * 0.034) + pm2 / (0.010 * 0.010)));
-        col += vec3(0.92, 0.88, 0.80) * (m31 * 0.14 + blob(dir, uM31, 0.006) * 0.22);
-        col += vec3(1.0, 0.42, 0.62) * blob(dir, uOrion, 0.011) * 0.34 + vec3(0.45, 0.55, 1.0) * blob(dir, uOrion, 0.028) * 0.05;
-        col += vec3(1.0, 0.36, 0.42) * blob(dir, uCarina, 0.022) * (0.5 + clump) * 0.22;
-        col += vec3(0.50, 0.66, 1.0) * blob(dir, uPleiades, 0.017) * 0.10;
-
-        // Very faint distant galaxies: tiny elongated smudges, hidden behind the Milky Way's dust.
-        vec3 gq = dir * 46.0;
-        vec3 gc = floor(gq);
-        vec3 gp = fract(gq) - 0.5 - (vec3(hash(gc + 1.1), hash(gc + 2.2), hash(gc + 5.5)) - 0.5) * 0.5;
-        vec3 gaRaw = vec3(hash(gc + 7.0), hash(gc + 8.0), hash(gc + 9.0)) - 0.5;
-        vec3 ga = gaRaw / max(length(gaRaw), 1e-4);
-        float gal = dot(gp, ga);
-        float gper2 = max(dot(gp, gp) - gal * gal, 0.0);
-        float smudge = step(0.955, hash(gc + 3.7)) * exp(-((gal * gal) / 0.020 + gper2 / 0.004));
-        col += vec3(1.0, 0.90, 0.78) * smudge * (1.0 - band) * (0.04 + 0.08 * hash(gc + 6.1));
-
-        // Star dust: sparse everywhere, crowded in the band, with an unresolved grain on top.
-        float density = clamp(band * along + bulge * 0.6, 0.0, 1.0) * clear;
-        float dust = starLayer(dir, 300.0, mix(0.975, 0.84, density));
-        vec3 dustTint = mix(vec3(0.75, 0.84, 1.0), vec3(1.0, 0.86, 0.68), hash(floor(dir * 300.0) + 5.0));
-        col += dustTint * dust * 0.5;
-        col += vec3(0.9, 0.92, 1.0) * starLayer(dir, 520.0, mix(1.0, 0.72, density)) * 0.16;
-
-        gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0); // linear; the sRGB target encodes it on write
-      }`,
-  });
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
-  quad.frustumCulled = false;
-  const scene = new THREE.Scene();
-  scene.add(quad);
-  renderer.setRenderTarget(target);
-  renderer.render(scene, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1));
-  renderer.setRenderTarget(null);
-  quad.geometry.dispose();
-  material.dispose();
-  return target;
+/**
+ * Fetch a picture and decode it off the main thread where the browser can (as the maps of
+ * other worlds are, render/space/spaceView.ts); null if it cannot be had.
+ */
+async function loadPicture(url: string): Promise<THREE.Texture | null> {
+  try {
+    let texture: THREE.Texture;
+    if (typeof createImageBitmap === 'function') {
+      const response = await fetch(url);
+      if (!response.ok) return null;
+      // A decoded bitmap ignores a texture's flipY, so the flip is asked for here: north must be at v = 1, as the sphere expects.
+      texture = new THREE.Texture((await createImageBitmap(await response.blob(), { imageOrientation: 'flipY' })) as unknown as HTMLImageElement);
+    } else {
+      texture = await new THREE.TextureLoader().loadAsync(url);
+    }
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping; // the seam is at right ascension 12 h
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.generateMipmaps = true;
+    texture.needsUpdate = true;
+    return texture;
+  } catch {
+    return null;
+  }
 }
 
 // ── Putting it together ─────────────────────────────────────────────────────────────────
+
+/** A named thing among the stars: a constellation's middle, or a star. */
+export interface SkyMark {
+  name: string;
+  /** Unit direction in SCENE coordinates, in the tracker's frame (the equator of date). */
+  direction: THREE.Vector3;
+}
 
 export interface Sky {
   update(date: Date, sunDirection: THREE.Vector3, realSeconds: number): void;
@@ -778,68 +326,199 @@ export interface Sky {
   readonly bodies: { name: string; direction: THREE.Vector3 }[];
   /** Constellation stick figures (on by default; also hidden whenever the stars are). */
   setConstellations(on: boolean): void;
-  /** Name + unit direction (scene coordinates) of each figure's centre, for DOM labels. Fixed. */
-  readonly constellations: { name: string; direction: THREE.Vector3 }[];
+  /** The IAU's constellation boundaries (off by default; also hidden whenever the stars are). */
+  setBoundaries(on: boolean): void;
   /**
-   * The same Milky Way and stars for ANOTHER scene (the views beyond Earth orbit): new objects
-   * that share these buffers, the baked texture and the materials, so they cost nothing extra.
-   * Keep the group at the camera's position — the stars are drawn at a fixed radius.
+   * Name + unit direction (scene coordinates) of each of the 88 figures' centres, for labels.
+   * EMPTY until the star and figure files have arrived (a second or two after the globe);
+   * the directions then follow precession. Read it afresh each time rather than keeping a copy.
+   */
+  readonly constellations: (SkyMark & { abbr: string })[];
+  /**
+   * The stars that have a proper name and are at least as bright as `maxMag`, where they are
+   * now (for the sky view's taps). `what` says which star of which constellation it is.
+   */
+  namedStars(maxMag: number): (SkyMark & { what: string })[];
+  /**
+   * The same Milky Way, stars, figures and boundaries for ANOTHER scene (the views beyond
+   * Earth orbit): new objects that share these buffers, textures and materials, so they cost
+   * nothing extra, WITHOUT the tracker's precession (those views are in the J2000 frame).
+   * Children 0, 1, 2 are the Milky Way, the stars and the figures (the views switch those
+   * themselves); 3 is the boundaries, which this module switches. Keep the group at the
+   * camera's position: the stars are drawn at a fixed radius.
    */
   backdrop(): THREE.Group;
   /**
-   * Make the sky drawable by a second WebGL renderer (the dome's, render/dome.ts). The Milky Way
-   * is baked on the GPU into a render target, which exists only in the renderer that drew it:
-   * its pixels are read back once into an ordinary texture that any renderer can upload.
+   * Make the sky drawable by a second WebGL renderer (the dome's, render/dome.ts). Nothing to
+   * do any more: the Milky Way was once baked into a render target, which only the renderer
+   * that drew it can read; it is now an ordinary picture that any renderer uploads for itself.
+   * Kept so that the dome's "before the first frame" call has somewhere to go if that changes.
    */
   shareable(): void;
 }
 
-export function createSky(kit: SceneKit): Sky {
+/**
+ * @param after  the sky's files are asked for once this settles (the globe's first maps), so
+ *               they never share the connection with what the first picture needs.
+ */
+export function createSky(kit: SceneKit, after: Promise<unknown> = Promise.resolve()): Sky {
   const { scene } = kit;
 
-  // The Milky Way, painted on the inside of a huge sphere.
-  let milkyTarget: THREE.WebGLRenderTarget | null = bakeMilkyWay(kit.renderer);
-  const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(3200, 96, 48),
-    new THREE.MeshBasicMaterial({ map: milkyTarget.texture, side: THREE.BackSide, depthWrite: false, depthTest: false }),
-  );
+  // Everything fixed among the stars, turned as one by precession (see the header).
+  const celestial = new THREE.Group();
+  scene.add(celestial);
+
+  // The Milky Way, on the inside of a huge sphere. Black (a 1 × 1 picture) until the real one
+  // arrives: swapping `map` for another picture does not recompile the shader.
+  const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  blank.needsUpdate = true;
+  const milkyMaterial = new THREE.MeshBasicMaterial({ map: blank, color: 0x000000, side: THREE.BackSide, depthWrite: false, depthTest: false });
+  // The curve (see MILKY_WAY_CURVE) goes on the picture's own light, before the gain and the fade.
+  // max() because a power of a negative number is a NaN, and one NaN is black squares after the bloom.
+  milkyMaterial.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', /* glsl */ `
+      vec4 sampledDiffuseColor = texture2D(map, vMapUv);
+      sampledDiffuseColor.rgb = pow(max(sampledDiffuseColor.rgb, vec3(0.0)), vec3(${MILKY_WAY_CURVE.toFixed(2)}));
+      diffuseColor *= sampledDiffuseColor;`);
+  };
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(3200, 96, 48), milkyMaterial);
   dome.renderOrder = -20;
   dome.frustumCulled = false;
-  scene.add(dome);
+  celestial.add(dome);
+  let milkyFade = 0, milkyIn = false;
 
-  const stars = createStars();
-  scene.add(stars);
+  const stars = new THREE.Points(emptyGeometry('aMotion', 'aColor'), starMaterial(0.07));
+  stars.frustumCulled = false;
+  stars.renderOrder = -10;
+  (stars.material as THREE.ShaderMaterial).uniforms.uFade.value = 0;
+  celestial.add(stars);
 
-  // Constellation figures: thin lines joining the real stars.
-  const { lines: figures, centres: constellations } = createConstellations();
-  scene.add(figures);
-  let starsOn = true, figuresOn = true;
+  // Constellation figures: thin lines joining the real stars; and the boundaries between them.
+  const figures = new THREE.LineSegments(emptyGeometry('aMotion'), figureMaterial());
+  figures.frustumCulled = false;
+  figures.renderOrder = 1; // drawn after the Earth has written its depth, so the depth test works
+  celestial.add(figures);
+  const boundaryMaterial = new THREE.LineBasicMaterial({ color: new THREE.Color(0.62, 0.34, 0.3), transparent: true, opacity: 0, depthWrite: false, depthTest: true });
+  const boundaries = new THREE.LineSegments(emptyGeometry(), boundaryMaterial);
+  boundaries.frustumCulled = false;
+  boundaries.renderOrder = 1;
+  celestial.add(boundaries);
+  const boundaryCopies: THREE.Object3D[] = []; // the backdrops' own (they follow the same switch)
+  let starsOn = true, figuresOn = true, boundariesOn = false;
+  let starsIn = false; // the catalogue has arrived
+  let starFade = 0;
+  const show = (): void => {
+    figures.visible = starsOn && figuresOn;
+    boundaries.visible = starsOn && boundariesOn;
+    for (const copy of boundaryCopies) copy.visible = boundaries.visible;
+  };
+  show();
+
+  // What the files hold, once they are in.
+  let catalogue: StarCatalogue | null = null;
+  let starNames: StarName[] = [];
+  let figureList: Constellation[] = [];
+  const constellations: (SkyMark & { abbr: string })[] = [];
+  const centres: THREE.Vector3[] = []; // each figure's middle in scene axes, J2000
+  const turn = new THREE.Quaternion(); // precession, J2000 → date, in scene axes
+  let turnYears = NaN;
+
+  const json = async (url: string): Promise<unknown> => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${url}: ${response.status}`);
+    return response.json();
+  };
+  const idle = (run: () => void): void => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 6000 });
+    else setTimeout(run, 800);
+  };
+
+  async function loadStars(): Promise<void> {
+    const response = await fetch('data/stars.bin');
+    if (!response.ok) throw new Error(`stars.bin: ${response.status}`);
+    const cat = parseStars(await response.arrayBuffer());
+    fillStars(stars.geometry, cat);
+    catalogue = cat;
+    starsIn = true;
+    // The figures and the names hang on the catalogue; each may fail without taking the stars with it.
+    try {
+      const sky = parseFigures(await json('data/constellations.json'));
+      fillFigures(figures.geometry, sky.constellations, cat);
+      fillBoundaries(boundaries.geometry, sky.edges);
+      figureList = sky.constellations;
+      for (const con of sky.constellations) {
+        const centre = figureCentre(con, cat);
+        if (!centre) continue;
+        centres.push(toScene(centre, 0, 1, new THREE.Vector3()));
+        constellations.push({ name: con.name, abbr: con.abbr, direction: new THREE.Vector3(0, 1, 0) });
+      }
+      turnYears = NaN; // place the names at the next update
+    } catch (error) {
+      console.warn('The constellation figures could not be loaded.', error);
+    }
+    try {
+      starNames = parseStarNames(await json('data/starnames.json'));
+    } catch (error) {
+      console.warn('The star names could not be loaded.', error);
+    }
+  }
+
+  async function loadMilkyWay(): Promise<void> {
+    const first = await loadPicture('textures/milkyway_s.webp');
+    if (first) {
+      milkyMaterial.map = first;
+      milkyIn = true;
+    }
+    // The full picture in an idle moment: 2048 wide on a phone (a 4096 map is 45 MB on its
+    // graphics card with mipmaps, for detail its screen cannot show), 4096 on a computer.
+    const phone = window.matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+    idle(() => {
+      void loadPicture(phone ? 'textures/milkyway_m.webp' : 'textures/milkyway.webp').then((full) => {
+        if (!full) return;
+        // Handed to the graphics card in an idle moment, before anything draws with it.
+        idle(() => {
+          kit.renderer.initTexture(full);
+          const old = milkyMaterial.map;
+          milkyMaterial.map = full;
+          milkyIn = true;
+          if (old && old !== blank) old.dispose();
+        });
+      });
+    });
+  }
+
+  const begin = (): void => {
+    loadStars().catch((error) => console.warn('The star catalogue could not be loaded.', error));
+    loadMilkyWay().catch(() => undefined);
+  };
+  void after.then(begin, begin);
 
   // The planets: five steady points, repositioned as the simulated date changes.
-  const planetPositions = new Float32Array(PLANETS.length * 3);
-  const planetBright = new Float32Array(PLANETS.length);
-  const planetColors = new Float32Array(PLANETS.length * 3);
-  PLANETS.forEach((p, i) => planetColors.set(p.color, i * 3));
-  const planets = pointCloud(planetPositions, planetBright, planetColors, 0, -9);
+  const planetCount = SKY_PLANETS.length;
+  const planetPositions = new Float32Array(planetCount * 3);
+  const planetBright = new Float32Array(planetCount);
+  const planetColors = new Float32Array(planetCount * 3);
+  SKY_PLANETS.forEach((id, i) => planetColors.set(PLANET_COLOR[id], i * 3));
+  const planetGeometry = new THREE.BufferGeometry();
+  setPoints(planetGeometry, planetPositions, new Float32Array(planetCount * 3), planetBright, planetColors);
+  const planets = new THREE.Points(planetGeometry, starMaterial(0));
+  planets.frustumCulled = false;
+  planets.renderOrder = -9;
   scene.add(planets);
-  const bodies = [{ name: 'Moon', direction: new THREE.Vector3(1, 0, 0) }, ...PLANETS.map((p) => ({ name: p.name, direction: new THREE.Vector3(1, 0, 0) }))];
+  const bodies = [{ name: 'Moon', direction: new THREE.Vector3(1, 0, 0) }, ...SKY_PLANETS.map((id) => ({ name: PLANET_NAME[id], direction: new THREE.Vector3(1, 0, 0) }))];
   let planetsTime = NaN;
 
-  function updatePlanets(date: Date): void {
-    const T = centuriesSinceJ2000(date);
-    const earth = heliocentric(EARTH_ELEMENTS, T);
-    const earthSun = Math.hypot(earth[0], earth[1], earth[2]);
-    PLANETS.forEach((planet, i) => {
-      const p = heliocentric(planet.elements, T);
-      const gx = p[0] - earth[0], gy = p[1] - earth[1], gz = p[2] - earth[2];
-      const sunDist = Math.hypot(p[0], p[1], p[2]);
-      const earthDist = Math.max(Math.hypot(gx, gy, gz), 1e-6);
-      const direction = eclipticToScene(gx / earthDist, gy / earthDist, gz / earthDist, bodies[i + 1].direction);
+  /**
+   * The planets from the solar system's ephemeris (space/skyBodies.ts: geocentric, where their
+   * light left them, precessed to the date), in place of the approximate elements this file
+   * used to carry.
+   */
+  function updatePlanets(tMs: number): void {
+    SKY_PLANETS.forEach((id, i) => {
+      const place = skyPlace(id, tMs);
+      const direction = toScene(place.ofDate, 0, 1 / place.distanceKm, bodies[i + 1].direction);
       planetPositions.set([direction.x * STAR_DISTANCE, direction.y * STAR_DISTANCE, direction.z * STAR_DISTANCE], i * 3);
-      // apparent magnitude: distance from Sun and Earth, dimmed by how much of the lit side we see
-      const cosPhase = Math.min(1, Math.max(-1, (sunDist * sunDist + earthDist * earthDist - earthSun * earthSun) / (2 * sunDist * earthDist)));
-      const mag = planet.absMag + 5 * Math.log10(sunDist * earthDist) + planet.phaseCoeff * (Math.acos(cosPhase) / DEG);
-      planetBright[i] = brightnessFromMagnitude(mag);
+      planetBright[i] = brightnessFromMagnitude(planetMagnitude(id, place, tMs));
     });
     planets.geometry.attributes.position.needsUpdate = true;
     planets.geometry.attributes.aBright.needsUpdate = true;
@@ -989,12 +668,51 @@ export function createSky(kit: SceneKit): Sky {
   scene.add(moon);
 
   const cameraToSun = new THREE.Vector3();
+  const preciseSun = new THREE.Vector3(1, 0, 0);
+  let sunTime = NaN, moonTime = NaN, lastSeconds = NaN;
 
   return {
     bodies,
     update(date, sunDirection, realSeconds) {
-      sun.position.copy(sunDirection).multiplyScalar(SUN_DISTANCE);
+      const t = date.getTime();
+      const dt = Number.isFinite(lastSeconds) ? Math.min(0.25, Math.max(0, realSeconds - lastSeconds)) : 0;
+      lastSeconds = realSeconds;
+
+      // The Sun where the ephemeris puts it (space/skyBodies.ts; the same Sun the eclipse shadow
+      // uses). The globe's own Sun (`sunDirection`, from satellite.js) lights the Earth and is
+      // within 0.01° of this one; it is the fallback if the ephemeris ever fails.
+      if (!(Math.abs(t - sunTime) < 1000)) {
+        sunTime = t;
+        const place = skyPlace('sun', t);
+        toScene(place.ofDate, 0, 1 / place.distanceKm, preciseSun);
+        if (!(preciseSun.lengthSq() > 0.5)) preciseSun.copy(sunDirection);
+      }
+      sun.position.copy(preciseSun).multiplyScalar(SUN_DISTANCE);
       sunMaterial.uniforms.uPixelRatio.value = kit.pixelRatio;
+
+      // Years since J2000: proper motion on the GPU, and precession as one turn of the group.
+      const years = yearsSinceJ2000(t);
+      const starUniforms = (stars.material as THREE.ShaderMaterial).uniforms;
+      const figureUniforms = (figures.material as THREE.ShaderMaterial).uniforms;
+      starUniforms.uYears.value = years;
+      figureUniforms.uYears.value = years;
+      // Precession is 0.014° a year: renewed when the date has moved 0.01 of a year (half an
+      // arcsecond), which at any clock speed is far from every frame.
+      if (!(Math.abs(years - turnYears) < 0.01)) {
+        turnYears = years;
+        sceneRotation(precession(years), turn);
+        celestial.quaternion.copy(turn);
+        for (let i = 0; i < constellations.length; i++) constellations[i].direction.copy(centres[i]).applyQuaternion(turn);
+      }
+
+      // Each part of the sky comes up gently once its file is in.
+      if (starsIn && starFade < 1) starFade = Math.min(1, starFade + dt / FADE_SECONDS);
+      if (milkyIn && milkyFade < 1) milkyFade = Math.min(1, milkyFade + dt / FADE_SECONDS);
+      starUniforms.uFade.value = starFade;
+      figureUniforms.uOpacity.value = FIGURE_OPACITY * starFade;
+      boundaryMaterial.opacity = BOUNDARY_OPACITY * starFade;
+      milkyMaterial.color.setScalar(MILKY_WAY_GAIN * milkyFade);
+
       for (const points of [stars, planets]) {
         const material = points.material as THREE.ShaderMaterial;
         material.uniforms.uPixelRatio.value = kit.pixelRatio;
@@ -1003,44 +721,36 @@ export function createSky(kit: SceneKit): Sky {
 
       // How clearly the camera sees the Sun: 1 in the open, 0 once the Earth is in the way.
       const cam = kit.camera.position;
-      const along = -cam.dot(sunDirection); // distance along the sight line to its closest point to Earth's centre
-      const miss = along > 0 ? cameraToSun.copy(cam).addScaledVector(sunDirection, along).length() : cam.length();
+      const along = -cam.dot(preciseSun); // distance along the sight line to its closest point to Earth's centre
+      const miss = along > 0 ? cameraToSun.copy(cam).addScaledVector(preciseSun, along).length() : cam.length();
       const clear = THREE.MathUtils.smoothstep(miss, EARTH_RADIUS * 0.99, EARTH_RADIUS * 1.04);
       sunMaterial.uniforms.uClear.value = clear;
       ghostMaterial.uniforms.uSunPos.value.copy(sun.position);
       ghostMaterial.uniforms.uPixelRatio.value = kit.pixelRatio;
       ghostMaterial.uniforms.uStrength.value = clear;
 
-      moonPosition(date, moon.position);
-      moon.lookAt(0, 0, 0); // tidally locked: the same face always towards Earth
-      bodies[0].direction.copy(moon.position).normalize();
-      moonUniforms.uSunDir.value.copy(sunDirection);
+      // The Moon at its true place and distance (space/skyBodies.ts: the 70-term series
+      // precessed to the date). It is the very calculation the eclipse shadow uses
+      // (render/eclipseShadow.ts), so the shadow falls from the Moon that is drawn.
+      if (t !== moonTime) {
+        moonTime = t;
+        const place = skyPlace('moon', t);
+        toScene(place.ofDate, 0, 0.001, moon.position); // km → scene units
+        moon.lookAt(0, 0, 0); // tidally locked: the same face always towards Earth
+        bodies[0].direction.copy(moon.position).normalize();
+      }
+      moonUniforms.uSunDir.value.copy(preciseSun);
       // Earthshine is strongest near new Moon, when the Moon sees a fully lit Earth.
-      moonUniforms.uEarthshine.value = 0.008 + 0.03 * 0.5 * (1 + bodies[0].direction.dot(sunDirection));
+      moonUniforms.uEarthshine.value = 0.008 + 0.03 * 0.5 * (1 + bodies[0].direction.dot(preciseSun));
 
       // The planets crawl; recompute only when the simulated clock has moved a minute.
-      const t = date.getTime();
       if (!(Math.abs(t - planetsTime) < 60000)) {
         planetsTime = t;
-        updatePlanets(date);
+        updatePlanets(t);
       }
     },
     shareable() {
-      if (!milkyTarget) return;
-      const { width, height } = milkyTarget;
-      const pixels = new Uint8Array(width * height * 4);
-      kit.renderer.readRenderTargetPixels(milkyTarget, 0, 0, width, height, pixels);
-      const texture = new THREE.DataTexture(pixels, width, height);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.wrapS = THREE.RepeatWrapping;
-      texture.magFilter = THREE.LinearFilter;
-      texture.minFilter = THREE.LinearFilter;
-      texture.needsUpdate = true;
-      const material = dome.material as THREE.MeshBasicMaterial; // shared by every backdrop() copy
-      material.map = texture;
-      material.needsUpdate = true;
-      milkyTarget.dispose();
-      milkyTarget = null;
+      // Nothing to hand over: see the interface.
     },
 
     backdrop() {
@@ -1051,23 +761,51 @@ export function createSky(kit: SceneKit): Sky {
       const points = new THREE.Points(stars.geometry, stars.material);
       points.renderOrder = stars.renderOrder;
       points.frustumCulled = false;
-      // The constellation figures too; children 0 and 1 are the Milky Way and the stars, 2 the figures.
+      // Children 0 and 1 are the Milky Way and the stars, 2 the figures (the views count on that order), 3 the boundaries.
       const lines = new THREE.LineSegments(figures.geometry, figures.material);
       lines.renderOrder = figures.renderOrder;
       lines.frustumCulled = false;
-      group.add(far, points, lines);
+      const edges = new THREE.LineSegments(boundaries.geometry, boundaries.material);
+      edges.renderOrder = boundaries.renderOrder;
+      edges.frustumCulled = false;
+      edges.visible = boundaries.visible;
+      boundaryCopies.push(edges);
+      group.add(far, points, lines, edges);
       return group;
     },
     setStars(on) {
       starsOn = on;
       stars.visible = on;
       dome.visible = on;
-      figures.visible = starsOn && figuresOn;
+      show();
     },
     constellations,
     setConstellations(on) {
       figuresOn = on;
-      figures.visible = starsOn && figuresOn;
+      show();
+    },
+    setBoundaries(on) {
+      boundariesOn = on;
+      show();
+    },
+    namedStars(maxMag) {
+      const cat = catalogue;
+      if (!cat) return [];
+      const years = Number.isFinite(turnYears) ? turnYears : 0;
+      const out: (SkyMark & { what: string })[] = [];
+      const v: Vec = [0, 0, 0];
+      for (const star of starNames) {
+        if (!star.proper || !(cat.mag[star.index] <= maxMag)) continue;
+        starDirection(cat, star.index, years, v);
+        // "α Ori" → "α of Orion": the constellation's own name, from the figures file.
+        const [letter, abbr] = star.letters.split(' ');
+        const home = figureList.find((con) => con.abbr === abbr);
+        const mag = cat.mag[star.index];
+        const which = letter && home ? `${letter} of ${home.name}` : star.letters;
+        const what = [which, `magnitude ${mag < 0 ? '−' : ''}${Math.abs(mag).toFixed(1)}`].filter(Boolean).join(' · ');
+        out.push({ name: star.proper, what: `Star · ${what}`, direction: toScene(v, 0, 1, new THREE.Vector3()).applyQuaternion(turn) });
+      }
+      return out;
     },
     setPlanets(on) {
       planets.visible = on;
