@@ -132,6 +132,25 @@ from npm so no network request is needed).
   tumbles unpredictably, and the spin of the smallest is not known well enough; they are
   drawn keeping one face to their planet. Outside 1800–2050 even the fallback planet table is
   not valid, and outside 1996–2056 the moons' orbits are extrapolated.
+- **The solar system is drawn at true scale.** One unit of the picture is 1,000 km for
+  distances and for sizes alike: nothing is squeezed and nothing enlarged, and the orbit lines
+  are sampled from the same calculation that places the bodies. `npm run check`
+  (`scripts/check-scale.mjs`) proves it without a browser and prints the worst errors: what is
+  drawn is the computed position exactly; the radii of the 29 round bodies agree with JPL's
+  mean radii; between two points an orbit line passes no further inside the true curve than
+  1/50,000 of the body's distance for a planet (94,000 km for Pluto) and 1/2,500 for a moon
+  (3,200 km at the far end of Nereid's long orbit), and it always passes through the body
+  itself; the depth buffer tells apart 1/100,000 of a radius at the body the camera is beside.
+  What is NOT to scale, and says so: a selected spacecraft's 3D model (far larger than life;
+  its card says so); every marker, which is a sign of a fixed size and not a picture of the
+  body; the Sun's glow and corona, which are light and not surface; the thickness of an orbit
+  line (one pixel); and the whole picture when **Enlarge bodies (not to scale)** is switched
+  on (planets ×300, the Sun and moons ×31, each name saying so). Smaller departures: only
+  the four giant planets are drawn flattened (the Earth is flatter at the poles by 0.3 % and
+  Mars by 0.6 %, Mimas by 8 %: all drawn as spheres); sixteen small irregular moons (Phobos,
+  Hyperion …) are balls of their mean radius; an orbit that does not close on itself (the
+  Moon's misses by 2 % of its distance after one trip) is drawn open, fading out half a trip
+  away from the body; and Saturn's rings are one flat sheet from 69,700 to 141,000 km.
 - **Spacecraft beyond Earth orbit** (`public/data/deep.json`) are placed from
   [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) when the site is built (every 6 hours):
   an orbit about the body each one circles, a run of positions for the craft round the L1 and

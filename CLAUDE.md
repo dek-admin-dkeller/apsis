@@ -65,8 +65,9 @@ npm run smoke        # the built site in headless Chrome must start and open its
 npm run shots        # retake the home page's product pictures (needs Chrome and the dev server running)
 npm run build-borders  # regenerate public/data/borders.bin from the world-atlas package
 npm run build-countries  # regenerate public/data/countries.json (country name points) from the same package
-npm run check        # the feature checks (orbit changes, visible passes, report, decay, search, groups, and the
-                     # solar system against JPL Horizons: check-deep prints the worst errors); exits 1 on a failure
+npm run check        # the feature checks (orbit changes, visible passes, report, decay, search, groups, the
+                     # solar system against JPL Horizons: check-deep prints the worst errors, and the solar system's
+                     # true scale: check-scale); exits 1 on a failure
 ```
 
 Node ≥ 22.18 (the bench imports `.ts` files directly; `erasableSyntaxOnly` keeps that legal).
@@ -209,7 +210,7 @@ scripts/                    fetch-data.mjs, fetch-radio.mjs, fetch-deep.mjs (+ d
                             bench.mjs, shots.mjs, make-deep-fixture.mjs, build-space-maps.py and build-earth-maps.py (all three
                             run by hand), and the
                             checks behind `npm run check`: check-changes, check-visibility, check-report, decay-check,
-                            test-command (the search: grammar, matching, keyword index), check-groups, check-deep (fixtures/ holds its two reference files)
+                            test-command (the search: grammar, matching, keyword index), check-groups, check-deep (fixtures/ holds its two reference files), check-scale (the solar system is drawn at true scale)
 public/                     data/ (satellites.json, satcat.json, radio.json, deep.json, borders.bin; changes.json exists only
                             in the published site), shots/, textures/ (space/ = the maps of other bodies), icons/,
                             manifest.webmanifest
@@ -424,8 +425,8 @@ owns the two views and every move between the three.
   in while that world's surroundings appear. `Places.travel()` chains these for a search hit
   or a button; `Places.jump()` (share links only) is the one place a scene simply appears.
 - **No menu of planets.** The picture is the menu on the solar system (no rail there at all;
-  a list of planets down the side was built and rejected). Moons that can be visited are drawn
-  beside their planet. At another world the ORDINARY tool rail is shown with what applies
+  a list of planets down the side was built and rejected). Every moon is on the solar system
+  at its true place, a marker until the camera is close. At another world the ORDINARY tool rail is shown with what applies
   there: Objects (the list of what is at that world, `#panel-here`), Layers (only the sky
   tiles, marked `data-everywhere`), Settings, and the way out. `space.css` hides the rest with
   `body.away` / `body.on-map`.
@@ -434,9 +435,9 @@ How the pieces fit:
 - A place puts its body at the origin, always 6.371 scene units in radius (the Earth's size
   in the tracker), so camera limits and close-up ground behave the same everywhere and GPU
   precision is never asked to hold a Mars orbiter's position measured from the Sun. The
-  solar system squeezes distance from the Sun with a logarithm (`mapRadius`) and draws bodies
-  large; directions, lighting and turn are true. A dot the camera is near but not looking at
-  is shrunk (`place()`), or a neighbour would loom like a second world next door.
+  solar system is drawn at TRUE SCALE, 1 scene unit = 1,000 km for distances and sizes alike
+  (`space/mapScale.ts`; see "The solar system at true scale" below, which replaced the
+  logarithmic squeeze `mapRadius`, `MAP_SIZE`, the enlarged bodies and the shrinking of dots).
 - `bodyMesh.ts` is one shader for every body: a few numbers per body (`LOOKS`) for haze, limb
   and rim; shadows worked out per pixel from geometry (a moon's shadow on its planet, a planet's
   on its moon, rings on Saturn and Saturn on its rings) rather than from a shadow map, so they
@@ -484,7 +485,7 @@ How the pieces fit:
 - **A close-approach monitor at every world AND on the solar system** (`ui/placeWatch.ts`,
   `#panel-watch`, the rail's Monitor button, G for the cells): the craft in flight there (on the
   solar system: the craft round the Sun, with cells 10,000 times wider, 1–100 million km, each
-  cell's corners put through `mapPoint` so it bends with the map's squeeze) go through the SAME
+  a true cube, the solar system being at true scale) go through the SAME
   `hashedPairs`, once a second,
   with a cell as wide as the alert distance; a 24-hour look-ahead hashes every 30 s with
   cells widened by what two craft can close in one step and narrows each candidate by thirds;
@@ -504,9 +505,56 @@ How the pieces fit:
   ground of any body it enters): turning the view round something that stands on the ground
   used to swing it down through the surface. Things on the ground are placed 0.14 % above
   the radius, because the close-up ground is drawn as patches lifted up to 0.11 %.
-- **On the solar system, a moon is placed from its planet's FULL size** and a planet whose
-  moon is being looked at stays at least half size (`place()`): placed from the size the
-  planet was currently drawn at, a chosen moon slid into its shrinking planet and ballooned.
+- **The solar system at true scale** (6 Dec 2026; `space/mapScale.ts` is the geometry, pure and
+  checked by `scripts/check-scale.mjs`; `spaceView.ts` draws it). An astronomy professor
+  reviewing Apsis for HPU's Culp Planetarium said the proportions and orbits on screen were not
+  accurate. He was right about the drawing (the maths was already JPL's): distance was squeezed
+  by a logarithm, bodies were drawn at invented sizes, moons stood "beside" their planets and
+  dots shrank and grew with the camera. All of that is gone, and these rules replace the
+  earlier ones ("a moon is placed from its planet's FULL size", "a planet whose moon is being
+  looked at stays at least half size", the shrinking of a nearby dot, `MAP_SIZE`, `mapRadius`,
+  `mapPoint`):
+  - **Nothing is ever drawn larger than it is.** True radius, true distance, every moon of
+    `BODY_LIST` at its true place, orbit lines sampled from the ephemeris (`orbitLine`, evenly
+    in angle, with the body's own position threaded into the line every frame so the line
+    passes through it). Do not "help" a small body by scaling it; that is what the markers are for.
+  - **Markers stand in for what is too small to see** (`buildMarks`, one `THREE.Points`): a
+    fixed size on screen, a ring in the planet's colour, a white dot for a moon or dwarf planet,
+    the amber dot for a craft; faded out by the shader as the true disc grows from 6 to 10 px,
+    per camera (the dome has its own). A moon's marker, name and orbit wait until it is 20 px
+    clear of its planet. Names: Sun > planets > craft and dwarf planets > moons > small bodies,
+    ties to the nearer; a name that cannot go under its marker tries above it.
+  - **Picking is done on the canvas, not on the name tags** (`pick`; the tags have
+    `pointer-events: none`): marker and name are one chip at least 24 px tall (44 for a finger);
+    then a body's disc; then the nearest marker within 25 px (32 for a finger), a few pixels
+    being added for rank. A tap is at most 5 px and 0.5 s, timed by the events' own time stamps
+    (on a slow machine the two handlers run a frame apart). Hover lights what a click would
+    choose; nothing changes size under the pointer (considered and turned down: it cannot work
+    on a touch screen or a dome, and it brings false sizes back).
+  - **The numbers are too big for the graphics card**: positions are kept in 64 bits from the
+    Sun (`Item.at`) and handed over from a floating origin kept on the point the camera looks
+    at (`origin`, `rebase`; `controls.target` is always the scene's origin on the solar system).
+    Orbit lines are measured from a point within 64 radii of their body (`rebaseOrbit`). Never
+    put a Sun-centred coordinate into a buffer or a shader uniform.
+  - **Depth is set every frame** (`tuneDepth`): near plane at `NEAR_SHARE` (a tenth) of the way
+    to the nearest surface, far plane beyond the farthest thing; the camera is flagged
+    `userData.depth` so `SceneKit.tuneNear` leaves it alone (the dome's cameras set their own
+    near plane from it, `render/dome.ts`). Half the way gave finer
+    depth but cut off orbit lines that ran towards the camera. Saturn's rings work out in their
+    own shader which part the planet hides, because from beside Phoebe one step of depth is
+    wider than Saturn.
+  - **Select, then go**: a click selects; the camera then flies along van Wijk and Nuij's
+    zoom-and-pan path (`zoomPath`), longer for longer ways, to 5 radii (or 1.3 times what fits
+    the body and its rings) on the sunlit side. The wheel zooms by a share of the height above
+    the focus body's surface. The dome's calm camera still decides what the dome sees.
+  - **"Enlarge bodies (not to scale)"** (`enlargeBodies`, a Layers tile, off by default) is
+    the one sanctioned untruth, WorldWide Telescope's scheme: planets ×300, the Sun and moons
+    ×31, each moon pushed outward by what the two bodies grew so it can never be inside its
+    planet; every name says "×N"; distances from the Sun stay true. `Item.base` is the true
+    radius in scene units, `Item.radius` the drawn one (`base × grow`).
+  - **What is still not to scale is said in the interface or in docs/DATA.md**: a selected
+    craft's 3D model (its card says so), the markers, the Sun's glow. If you add something that
+    is not at its true size, label it.
 - **Layers away from the tracker** (`SpaceOptions`, set from `applySettings`): the sky tiles
   and the selected craft's switches (`data-everywhere`), the ground (`data-place`: not on the
   solar system), and a group that exists only out here (`data-away`): Planet orbits, Craft orbits, Names,
@@ -820,9 +868,10 @@ like the rest of the product, with no scores or game screens.
   fragments, follows the cloud's middle, and switches screening on without opening the monitor
   (`setConjunction(on, showPanel)`), so the hash grid screens the cloud and
   `Designer.noteScreening` counts its passes (with other objects / inside the cloud).
-- **On the solar system the cells are true cubes** (`setCells`, map branch): the cell's middle goes
-  through `mapPoint`, the cube is drawn at the map's scale there (mapRadius(r)/r). Each corner put
-  through the squeeze separately bent them into skewed slabs ("it looks bugged").
+- **On the solar system the cells are true cubes** (`setCells`): the solar system is at true
+  scale, so a cell is drawn as it is, measured from the first cell's corner to keep the numbers
+  small. (While the map squeezed distance, cells whose corners went through the squeeze one by
+  one came out as skewed slabs: "it looks bugged".)
 - **The top bar's "yours" chip** (`#yours`, `updateYoursChip` in main.ts): only while the designer's
   spacecraft or a collision's fragments exist; its name and state, a click to go to it, × to remove
   everything. On a phone it sits under the search pill.
@@ -888,7 +937,7 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
 - **Distances in AU**: `farText` (places.ts) adds "(1.61 AU)" from half an AU on (light years
   would be no help: Voyager 1 is 0.003 of one); the status bar shows **From the Sun** away from the
   Earth (`#sb-sun`; `SpaceView.readout(t).sunKm`): a world's own distance at a place or beside
-  its dot, the camera's (the map's squeeze undone) on the whole solar system.
+  its dot, the camera's own on the whole solar system.
 - **Growth by year** is one compact instrument (the chart is the scrubber; a hidden range input
   keeps the keyboard), not a column of sentences.
 - **The benchmark tool is gone from the interface** (its tile, walkthrough section and overlay);
@@ -985,8 +1034,10 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
   stops it where it is. The tracker's own autopilot (`cinema.ts`) is unchanged.
 - **Coming back into the tracker** its name tags wait (`body.arriving`, set in `Places.chrome`,
   removed when the dissolve ends): they used to appear at once over the solar system's dive.
-- **Distances to a focus use `item.base`** (full size), never `item.radius`: on the solar
-  system a nearby dot is drawn shrunk, and the camera stopped five times too close to it.
+- **`item.base` is a body's true radius in scene units, `item.radius` the radius it is drawn
+  with**: the same, unless "Enlarge bodies" is on (`applyGrow`). Camera distances use
+  `item.radius`, what is actually on screen. (Before true scale, a nearby dot was drawn shrunk
+  and distances had to use `base`.)
 - **Things on the ground stand on the ground actually drawn** (`groundRadius` in
   `spaceView.ts`: one ray down onto the body's sphere and the shown tile patches, twice a
   second) and get two soft shadow quads (`groundShadow`): a contact patch, and one stretched
@@ -1626,8 +1677,8 @@ dome, and a view from the Sun.
   that layer out. A new guide line that should stay off the dome goes on that layer.
 - **From the Sun** (`DomeMotion.outward`, only while `App.atSun()`: the whole solar system,
   nothing chosen, no flight): the dome stands AT the target (the Sun, the origin of the map)
-  and looks the way the operator looks. The Sun's sphere is culled from inside; the map
-  squeezes distance radially from the Sun, so directions from there are true.
+  and looks the way the operator looks. The Sun's sphere is culled from inside; the solar
+  system is at true scale, so directions and distances from there are true.
 - **Picture quality and pace:** multisampled faces (4× up to 1024², 2× up to 1536² at full
   detail), an FXAA pass after the output pass, and `detail` (face resolution × 0.5–1) under
   "Keep it smooth": it steps down under 40 fps, then CHECKS that the step helped, and if not
