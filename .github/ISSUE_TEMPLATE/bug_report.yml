@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in Apsis does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report this. The more precisely we can reproduce it, the faster we can fix it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: A share link (the link button in the top bar) that opens the same view is very helpful.
+      placeholder: |
+        1. Open the tracker
+        2. Search for "hubble"
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - The live site
+        - A local copy (npm run dev or a build)
+        - On a planetarium dome
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: e.g. Windows 11 laptop, Chrome 131 · iPhone 15, Safari
+    validations:
+      required: true
+  - type: textarea
+    id: this-device
+    attributes:
+      label: "About → This device"
+      description: In the app, open About and copy what "This device" says (graphics card, quality level, frame rate, last recorded problem).
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or anything else
+      description: Screenshots, a screen recording, or messages from the browser console.

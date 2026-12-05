@@ -1,10 +1,18 @@
 # Apsis — guide for an AI agent or a new developer
 
-Read this first. `README.md` is the user-facing description (features, the hashing
-explanation, limits); this file is how the project is put together and how to work on it.
-`docs/` holds the plans: `docs/ROADMAP.md` (what is next, known problems, ideas saved for
-later) and `docs/PLANETARIUM.md` (the planetarium dome work). Long sections below named
-"… pass (Nov 2026)" are dated records of what was built then and the rules the owner set
+Read this first. This file is how the project is put together and how to work on it.
+`README.md` is the project's front page (what Apsis is, highlights, getting started); the rest
+of the documentation is in `docs/`:
+- `docs/USER_GUIDE.md`: every user-visible feature and where to find it (the usage table);
+- `docs/SPATIAL_HASHING.md`: the hashing explanation, complexity, benchmarks, the look-ahead;
+- `docs/DATA.md`: data sources, accuracy and limits;
+- `docs/ARCHITECTURE.md`: the overview of the code, the checks, the build and deployment;
+- `docs/VISION.md`: why Apsis exists, who it is for, the three horizons, open decisions;
+- `docs/ROADMAP.md`: what is next, known problems, ideas saved for later;
+- `docs/PLANETARIUM.md`: the planetarium dome work.
+Contributor-facing files are at the root (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`,
+`SECURITY.md`) and in `.github/` (issue forms, the pull request template). Long sections below
+named "… pass (Nov 2026)" are dated records of what was built then and the rules the owner set
 while it was built: the rules still hold.
 
 ## What this is
@@ -13,8 +21,12 @@ A static, no-backend web app that shows every tracked object in Earth orbit (~19
 3D globe, screens them for close approaches in real time, and zooms out into the solar
 system. The core algorithm is a 3D spatial hash grid (`src/hashing/SpatialHash.ts`). It began
 in autumn 2026 as a university algorithms project on hashing; that project is finished
-(presented and well received) and Apsis is now developed as a product of its own, with a
-planetarium dome as the first new direction (`docs/PLANETARIUM.md`). "OrbitHash" was the
+(presented and well received) and Apsis is now developed as a product of its own by a student
+team at High Point University, with a planetarium dome as the first new direction
+(`docs/PLANETARIUM.md`: piloted on HPU's Culp Planetarium dome in Dec 2026). The plan
+(`docs/VISION.md`): an excellent free, open tool first; proven in classrooms and theatres next;
+possibly a teaching edition for schools built on top of it later. The license is not chosen yet:
+do not add a LICENSE file or license headers until the owner says which. "OrbitHash" was the
 first name and survives in a few identifiers (`orbithash.settings.v2`, the launch
 configuration's name); the repository and the site are `apsis`. Live site: GitHub Pages,
 deployed by `.github/workflows/deploy.yml`.
@@ -145,7 +157,7 @@ worker/lookahead.worker.ts: started on demand for the "Coming hours" scan (hashi
   owner reported as a bug. `scripts/check-groups.mjs` tests it.
 - `render/gridViz.ts` has a pair mode (`PairCells`): with a close approach open it draws the
   two objects' cells, A's 27-cell block, and turns both red while range < d.
-- Other hash tables are listed in the README ("Other places hashing is used").
+- Other hash tables are listed in `docs/SPATIAL_HASHING.md` ("Hashing elsewhere in the app").
 
 ## Source map
 
@@ -287,7 +299,7 @@ monitor panel and the About sheet.
 **Keeping the feature list current (a standing rule from the owner):** every user-visible
 feature has an entry in `src/ui/featureList.ts`, and the home page's "What it does" section
 is drawn from that file. Whenever a feature is added, changed or removed, update its entry in
-the same change (and the README's usage table).
+the same change (and its row in `docs/USER_GUIDE.md`).
 
 Top bar (logo = home/reset, search, readouts, tools; picture and video sit in the
 `#capture` menu so they cannot be hit by accident) · left tool rail opening ONE panel at a

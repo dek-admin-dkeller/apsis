@@ -5,6 +5,12 @@ University's **Culp Planetarium**. This document is the research, what has been 
 think is worth doing on a dome, and the plan. Research done 30 Nov 2026; anything marked
 *unconfirmed* should be checked with the planetarium before it is relied on.
 
+> **Status, 4 Dec 2026:** Apsis has run on the Culp dome, first in a trial by the planetarium's
+> director and then in a working session with the planetarium's staff and physics faculty. Their
+> feedback is being worked through, and the next review at the dome is in the week of 7 Dec 2026.
+> Where this fits in the project as a whole is in the [vision](VISION.md); the current work list
+> is in the [roadmap](ROADMAP.md).
+
 ## In short
 
 - The planetarium has a **Spitz SciDome** with **two 4K laser projectors**. "Spitz SkyDome" is
@@ -30,9 +36,9 @@ think is worth doing on a dome, and the plan. Research done 30 Nov 2026; anythin
   - Together these cover route 1 today (record, then convert), and route 2 the moment we learn
     what input they have.
 - **What to do next:**
-  - Answer the questions below with the director.
-  - Bring them a 2–3 minute test film and a laptop demo.
-  - Build the frame-exact film renderer, so the films are smooth.
+  - Work through the feedback from the 4 Dec working session and review the changes at the dome.
+  - Answer the open questions below with the planetarium.
+  - Build the frame-exact film renderer, so the films are smooth, then a 2–3 minute test film.
 
 ## The first trial on the dome (4 Dec 2026)
 
@@ -52,6 +58,22 @@ changed the same day:
 Still to learn at the dome: whether 6° a second and 25 % feel right there (both are sliders),
 how big names should be from the seats, and what frame rate the dome computer holds.
 
+## The first working session (4 Dec 2026)
+
+Apsis was run on the dome with the planetarium's staff and physics faculty. Before the session,
+everything had been worked through a remote-desktop window on the dome's render computer; the
+linked display (below, "Two computers") was built for this session. What we took away:
+
+- **Browser-based is a real advantage.** The staff compared Apsis with OpenSpace, the reference
+  they pointed us to for live dome shows. OpenSpace is an installed application. Apsis opens in a
+  browser on both computers of the usual two-computer setup (the operator's and the one wired to
+  the projectors) and links them with a code. They saw that as a clear plus.
+- **The theatre's own software is old.** The dome's sky shows run on a 2017 version of Starry
+  Night. A tool with data refreshed every few hours, which updates itself, fills a gap there.
+- **Reference tools to study:** OpenSpace and Starry Night (a feature study is on the
+  [roadmap](ROADMAP.md#next-research)).
+- **A detailed list of improvements**, now being turned into issues and roadmap items.
+
 ## The Culp Planetarium
 
 Confirmed, from HPU's own pages unless noted:
@@ -64,7 +86,7 @@ Confirmed, from HPU's own pages unless noted:
 | Software | Starry Night, The Layered Earth, Zygote Body |
 | Seats | 112 reclining seats with writing tablets (current page; older pages say 125). A 23° tilt with reclining seats means **seats facing one way**, toward a "front" (*inference*) |
 | Programmes | 28 fulldome films; classes and K–12 groups; theatre and music (an opera premiered there in 2022); **"Fulldome Fridays"**, a live tour of tonight's sky in Starry Night followed by a film, for HPU students and staff; a 20 ft inflatable mobile dome (Digitalis Nightshade) for schools |
-| People | **Erin Brady, Director of the Culp Planetarium** (HPU physics; she makes shows and ran the "Cosmic Classroom" series). Staff page also lists Alex Sobotka, Assistant Professor of Physics. Physics department interim chair: Jacob Brooks |
+| People | The planetarium's director (part of HPU's physics department) makes its shows and runs its programmes; HPU's physics faculty teach with it. See HPU's staff page below |
 | Observing | No campus observatory found; HPU is a member of the SMARTS telescope consortium (Cerro Tololo, Chile) |
 
 Sources:
@@ -73,11 +95,13 @@ Sources:
 - <https://www.highpoint.edu/planetarium/fulldome-fridays/>
 - <https://www.highpoint.edu/planetarium/mobile-planetarium/>
 - <https://www.highpoint.edu/planetarium/staff/>
-- <https://www.highpoint.edu/faculty-staff/physics-and-astronomy/erin-brady>
 - <https://www.highpoint.edu/blog/2019/09/hpu-honors-the-culp-family-during-planetarium-ceremony/>
 
 Why this is a good fit:
 - They already run live sky shows, and the director builds her own shows.
+- Apsis runs in a browser: nothing to install on the theatre's computers, and the two computers
+  most domes are run from link with a short code. The staff named this as the main advantage over
+  installed dome software.
 - They do outreach to schools, where a free browser tool that pupils can open again afterwards
   is worth something.
 - Starry Night shows the sky. Apsis shows what is *in orbit*: every one of ~19,500 tracked
@@ -233,19 +257,17 @@ Roughly in order of value for HPU, and of effort.
 
 ## The plan
 
-### Step 0: before the meeting (now)
+### Step 0: first contact (done, Dec 2026)
 - [x] Research the dome and the system (this document).
 - [x] A live domemaster output with calibration, a real-sky mode and recording.
-- [ ] Record a **2–3 minute test film** at 2K, with slow moves:
-  - the whole Earth;
-  - the sky over High Point with the grid off;
-  - the move to the solar system and back.
-  Convert it to MP4 (below) and bring it on a USB stick.
-- [ ] Bring a **laptop with Apsis** to show the dome window on any spare projector or
-  display, and the calibration grid.
-- [ ] Ask the questions below.
+- [x] The first trial on the dome, run by the planetarium's director (4 Dec 2026).
+- [x] The first working session at the dome, and a linked display for its two computers (4 Dec 2026).
+- [ ] Answers to the open questions below (some were covered in the session; to be written in).
 
 ### Step 1: films that look right on a dome (about 1–2 weeks of work)
+- **A 2–3 minute test film** at 2K, with slow moves (the whole Earth; the sky over High Point
+  with the grid off; the move to the solar system and back), converted to the format the
+  planetarium names (below).
 - **A frame-exact film renderer.** A fixed time step per frame (1/30 or 1/60 s of simulated
   and camera time), each frame waits for the positions it needs, and frames are written as a
   numbered PNG sequence through the browser's folder access (Chrome) or a zip. It is perfectly
@@ -271,6 +293,7 @@ Roughly in order of value for HPU, and of effort.
   - a "safe" switch that freezes the dome on a calm view if something goes wrong.
 
 ### Step 3: beyond HPU (product direction)
+This is the planetarium side of the [vision](VISION.md#the-plan); the classroom side is there too.
 - **A desktop build** (Electron or Tauri) that runs offline, holds its data, can send NDI or
   Spout, and can go full screen on a chosen display without a browser's limits.
 - **Packaged show films** at 4K/60 for planetariums without live input, refreshed with new
@@ -282,7 +305,7 @@ Roughly in order of value for HPU, and of effort.
   - Multi-projector output through MPCDI warp files is the professional route.
 - **A licence for planetariums and schools:** live data, the hashing lesson, shows.
 
-## Questions for the planetarium director
+## Open questions for the planetarium
 
 1. Which system exactly?
    - Which SciDome model and version (XL Laser? IQ?), or has it moved to Digistar?
