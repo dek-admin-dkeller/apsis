@@ -10,13 +10,14 @@ The day-to-day changes visitors see are also listed in the app, under About → 
 ## [Unreleased]
 
 Work towards **1.1.0**, planned for the next review at the Culp Planetarium. The scope is in the
-[roadmap](docs/ROADMAP.md#next-release-110). Each finished piece is numbered as a step on the way
-(1.0.1, then the next) and collects on the `dev` branch; the live site stays at 1.0.0 until 1.1.0
-goes out in one update.
+[roadmap](docs/ROADMAP.md#next-release-110). The work collects on the `dev` branch, in steps
+numbered on the way (1.0.1 is the first); the live site stays at 1.0.0 until 1.1.0 goes out in one
+update.
 
 ## 1.0.1 - not yet released
 
-The first step towards 1.1.0: the real sky.
+The accuracy update, the first step towards 1.1.0: the sky, the constellations and the solar
+system drawn where, and as large as, they really are.
 
 ### Added
 
