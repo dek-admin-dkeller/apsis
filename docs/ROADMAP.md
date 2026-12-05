@@ -26,36 +26,59 @@ To try at the next session:
    our own (a free Cloudflare Worker) or an encrypted fallback through a public one.
 3. The Cupola and flight-deck views from tilted seats: whether looking "down" overhead reads
    well, and how dark the window frames should be under real projectors.
+4. The questions the [feature study](FEATURE_STUDY.md#questions-for-the-planetarium) raised: how
+   the presenter moves through a show today (and whether a phone or tablet remote would be
+   used), and whether "Tonight over High Point" should draw its own stars or only the satellites
+   over the sky the audience has just seen in Starry Night.
 
 ## Next: the dome
 
-1. **A frame-exact film renderer:** a fixed time step and numbered PNG frames, at 4K and 30 or
-   60 fps, for theatres that play films rather than live input.
-2. **Saved camera paths ("show scripts")** with motion slowed for a dome. The autopilot and the
-   guided overview become such scripts.
-3. **Captions for the dome** (a selected object's card in a line), and a small preview of the
-   dome's picture in the operator's window.
-4. **Live input**, once we know what the planetarium's system accepts.
-5. **The linked display, further:** draw only the dome on the display (its hidden main view still
-   costs a full frame); close approaches and the designer across the link; travel to a chosen
-   craft instead of appearing there.
-6. **Aboard a spacecraft, further:** other craft's real windows (a Dragon's, Tiangong's), a ship
-   flying between worlds, and steering it.
-7. **More dome-only switches** (constellations, satellites, guides), each needing a render layer
-   of its own; the dome controls reachable away from the Earth before a dome is on.
-8. **Left over from the dome review of 4 Dec:** the space views' star backdrop is centred on the
-   operator's camera (5–7° off in From the Sun); the sixth cube face is drawn for any field over
-   180° though only needed past 270°; names are cached by text (two objects of one name share a
-   mesh); layout follows only `resize` events; F5 in the dome window blanks it.
+In the order the [feature study](FEATURE_STUDY.md#ranking-the-gaps) suggests; *(study)* marks
+what it added.
+
+1. **Saved views and a cue list** (grown from "saved camera paths"): save any view (place,
+   object, time, camera, layers, dome settings) under a name; put views in order as cues, each
+   with a note for the presenter and how to get there (a calm flight slowed for a dome, a
+   dissolve, a cut); step through them with the space bar, a clicker or the remote (4); save the
+   list as a file and as a link. The autopilot and the guided overview become such lists.
+2. **A frame-exact film renderer:** a fixed time step and numbered PNG frames, at 4K and 30 or
+   60 fps, for theatres that play films rather than live input. It can render a recorded
+   session (5).
+3. **A real naked-eye sky** *(study)*: in the sky view, real stars to magnitude 6.5 (the Yale
+   Bright Star Catalogue, once its terms are confirmed) in place of the generated faint ones, all
+   88 constellations with names and boundaries (our own stick figures), the horizon, meridian,
+   equator and ecliptic as guides, and satellites dimmed in the Earth's shadow and sized by their
+   estimated brightness.
+4. **A presenter remote** *(study)*: a phone or tablet page (`#remote`), linked with a code like
+   the dome display, that sends the next and previous cue, Freeze, Cut and the clock back to the
+   operator's page, so the presenter can walk among the audience.
+5. **Record a live session and play it back** *(study)*: the link's messages (place, selection,
+   settings, camera, clock) saved with their times to a file, and played back through the code
+   the dome display already uses to follow.
+6. **Run without the internet on the show computer** *(study; was an idea saved for later)*: a
+   service worker that keeps the site and its last data files, with the data's age shown. The
+   manifest already exists.
+7. **Captions for the dome** (a selected object's card in a line), the same captions on audience
+   phones through the QR code *(study)*, and a small preview of the dome's picture in the
+   operator's window.
+8. **Pictures and video on the dome** *(study)*: an image or a short video placed on the dome as
+   a cue, faded in and out.
+9. **Live input**, once we know what the planetarium's system accepts.
+10. **The linked display, further:** draw only the dome on the display (its hidden main view still
+    costs a full frame); close approaches and the designer across the link; travel to a chosen
+    craft instead of appearing there; several displays following one operator (a second dome, a
+    classroom's laptops) *(study)*, which across the internet needs the relay above.
+11. **Aboard a spacecraft, further:** other craft's real windows (a Dragon's, Tiangong's), a ship
+    flying between worlds, and steering it.
+12. **More dome-only switches** (constellations, satellites, guides), each needing a render layer
+    of its own; the dome controls reachable away from the Earth before a dome is on.
+13. **Left over from the dome review of 4 Dec:** the space views' star backdrop is centred on the
+    operator's camera (5–7° off in From the Sun); the sixth cube face is drawn for any field over
+    180° though only needed past 270°; names are cached by text (two objects of one name share a
+    mesh); layout follows only `resize` events; F5 in the dome window blanks it.
 
 ## Next: research
 
-- **A feature study of established dome software:** OpenSpace (which the planetarium pointed us
-  to), Starry Night (on Culp's dome, a 2017 version) and Stellarium. Which of their features do
-  planetarium staff and audiences actually use, and which would work better in a browser? Likely
-  candidates: recorded and replayed shows, saved views and profiles, an operator panel on a
-  second machine, high-resolution planet surfaces, and data layers beyond the solar system. The
-  result becomes roadmap items here.
 - **Classroom pilots:** with faculty, try the hashing lesson in a computer-science class and the
   orbital-mechanics tools in a physics class, and write down what a teacher needs that the tool
   lacks. This feeds the teaching edition described in the [vision](VISION.md#horizon-3-a-teaching-edition-exploratory).
@@ -93,8 +116,9 @@ To try at the next session:
 
 ## Ideas saved for later
 
-- **Offline use and installing as an app:** a service worker that caches the shell and the data
-  files. The manifest already exists.
+- **More from the feature study:** dated daily imagery of the Earth from NASA GIBS, a horizon
+  panorama for the sky view, sky cultures, raised terrain at the Moon and Mars, exoplanets (see
+  its [further list](FEATURE_STUDY.md#further-down)).
 - **A calendar export (.ics)** of upcoming launches and eclipses from the bell.
 - **Beyond Earth orbit:** a camera-lock switch on a craft's card. Today, closing the card lets go
   of the craft.
