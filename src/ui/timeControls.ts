@@ -169,8 +169,6 @@ export class TimeControls {
     this.reverse.setAttribute('aria-pressed', String(clock.speed < 0));
     this.play.closest<HTMLElement>('.timebar')!.dataset.direction = clock.speed < 0 ? 'back' : 'forward';
     for (const button of this.speeds) button.classList.toggle('is-on', Number(button.dataset.speed) === Math.abs(clock.speed));
-    const rate = speedText(Math.abs(clock.speed));
-    $('sb-rate').textContent = clock.paused ? 'paused' : (clock.speed < 0 ? '−' : '') + rate;
     this.shownSecond = -1;
   }
 
@@ -183,7 +181,9 @@ export class TimeControls {
     this.shownZone = getClockZone();
     if (this.zoneText?.nodeType === Node.TEXT_NODE) this.zoneText.nodeValue = `${zoneLabel(second * 1000)} `;
     const iso = wallIso(second * 1000); // 2026-11-16T21:03:11.000Z
-    $('clock-date').textContent = iso.slice(0, 10);
+    // "Sat 5 Dec 2026": the day in words, so a date can never be read as the wrong month.
+    const day = new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))));
+    $('clock-date').textContent = `${DAYS[day.getUTCDay()]} ${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]} ${day.getUTCFullYear()}`;
     $('clock-time').textContent = iso.slice(11, 19);
     // How far the simulation is from the real present.
     const offset = this.clock.time - Date.now();
@@ -219,6 +219,9 @@ export class TimeControls {
   }
 }
 
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 /** A speed in words: "1000×", and for the solar system's speeds "1 day a second", "1 year a second". */
 export function speedText(speed: number): string {
   const named: [number, string][] = [[31557600, '1 year'], [2629800, '1 month'], [604800, '1 week'], [86400, '1 day']];
@@ -227,13 +230,13 @@ export function speedText(speed: number): string {
   return speed >= 1 ? `${Math.round(speed)}×` : `${speed.toFixed(2)}× slow motion`;
 }
 
-/** "paused · 2 h 53 min behind", "3 d ahead", "100× · 4 min ahead": what the clock is doing, when it is not the present. */
+/** "paused, 2 h 53 min behind", "3 d ahead", "100× · 4 min ahead": what the clock is doing, when it is not the present. */
 export function clockBehind(offset: number, paused: boolean, speed: number): string {
   const parts: string[] = [];
   if (paused) parts.push('paused');
   else if (speed !== 1) parts.push(speed < 0 ? 'running backwards' : speedText(Math.abs(speed)).replace(' a second', '/s'));
   if (Math.abs(offset) >= 5000) parts.push(`${spanWords(offset)} ${offset < 0 ? 'behind' : 'ahead'}`);
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 
 /** A time span in at most about six characters, for the clock's offset from the present. */

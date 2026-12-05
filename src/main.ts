@@ -11,7 +11,9 @@
 import '@fontsource-variable/inter/index.css';
 import '@fontsource-variable/space-grotesk/index.css';
 import '@fontsource-variable/jetbrains-mono/index.css';
+import '@fontsource-variable/manrope/index.css';
 import './style.css';
+import './ui/menu.css';
 import './mobile.css';
 
 import * as THREE from 'three';
@@ -81,7 +83,9 @@ import { ImpactHud } from './ui/impactHud.ts';
 import { CountryLabels } from './render/countryLabels.ts';
 import { thumbnail } from './ui/thumb.ts';
 import { clockBehind, speedText, TimeControls, type SimClock } from './ui/timeControls.ts';
-import { ObjectTabs } from './ui/objectTabs.ts';
+import { Sidebar } from './ui/sidebar.ts';
+import type { PanelName } from './ui/app.ts';
+import { kindGroups } from './data/spacecraft.ts';
 import { Tour } from './ui/tour.ts';
 import { Watchlist } from './ui/watchlist.ts';
 import type { ScreenStats } from './worker/protocol.ts';
@@ -123,6 +127,7 @@ let encModelSize = 0; // scene units
 let encViewDistance = 0; // camera distance that frames both objects
 let encPairDistance = 0; // … before allowing for the screening cells
 let encTogether = false; // the open pair flies together (docked, in formation) rather than crossing
+let openPanelName: PanelName | null = null; // the menu whose panel is open in the sidebar
 let sideCardOpen = false; // a feature's card in the right dock (App.sideCard): the launch card
 let encPairNorads: [number, number] = [0, 0]; // the two objects the close-approach view shows
 let encAutoFrame = false; // the camera keeps both objects in view by itself (until the user zooms)
@@ -270,7 +275,17 @@ const worldStrip = new WorldStrip({
   whole: () => void places.visitSystem(),
   up: () => (places.elsewhere ? places.back() : places.openSystem()),
 });
-places.onWhere = () => worldStrip.update();
+places.onWhere = () => {
+  worldStrip.update();
+  showPanels(); // Explore and Monitor follow the place
+};
+worldStrip.fillGrid($('system-worlds'));
+$('system-worlds-open').addEventListener('click', () => {
+  const grid = $('system-worlds');
+  const open = grid.classList.toggle('is-hidden') === false;
+  $('system-worlds-open').setAttribute('aria-expanded', String(open));
+});
+$('system-find').addEventListener('click', () => search.focus());
 worldStrip.update();
 const model = new SatelliteModel(kit);
 const encModels = [new SatelliteModel(kit, false), new SatelliteModel(kit, false)]; // the two objects of a close approach
@@ -585,25 +600,43 @@ $('locate-top').addEventListener('click', () => locate());
 
 // ---- tool panels (the rail on the left opens one at a time) -------------------------------
 
-type PanelName = 'objects' | 'layers' | 'conj' | 'settings';
-let openPanelName: PanelName | null = null;
+// The menu is the same at every place: Explore, Live, Monitor, Tools, Layers, Settings, Help.
+// Only what Explore and Monitor hold follows the place (showPanels).
 function openPanel(name: PanelName | null): void {
+  if (name !== null && name !== openPanelName) sidebar.arrive(name);
   openPanelName = name;
   if (name !== null) sheets.reset(); // phones: a sheet always opens at its normal height
   document.body.classList.toggle('panel-open', name !== null); // bars stay solid while a tool panel is in use
-  for (const button of document.querySelectorAll<HTMLElement>('.rail-btn')) {
-    const on = button.dataset.panel === name;
-    button.classList.toggle('is-on', on);
-    // At another world "Objects" is the list of what is there, not the Earth's catalogue.
-    // At another world "Objects" is the list of what is there, and "Monitor" screens the craft there.
-    if (button.dataset.panel === 'objects' && places.atPlace) places.toggleHere(on);
-    else if (button.dataset.panel === 'conj' && places.elsewhere) places.toggleWatch(on);
-    else $(`panel-${button.dataset.panel}`).classList.toggle('is-hidden', !on);
-  }
+  showPanels();
+  viewKey = '';
 }
+/**
+ * Show the open menu's panel and hide the others. Explore is the Earth's catalogue in the tracker,
+ * the list of what is there at another world, and the craft round the Sun on the solar system;
+ * Monitor is the tracker's or that place's. Called again whenever the place changes.
+ */
+function showPanels(): void {
+  const away = places.whereNow().spot !== 'tracker';
+  for (const button of document.querySelectorAll<HTMLElement>('.rail-btn[data-panel]')) {
+    const panel = button.dataset.panel as PanelName;
+    const on = panel === openPanelName;
+    button.classList.toggle('is-on', on);
+    button.setAttribute('aria-expanded', String(on));
+    if (panel === 'objects') places.toggleHere(on && away);
+    else if (panel === 'conj') places.toggleWatch(on && away);
+    $(`panel-${panel}`).classList.toggle('is-hidden', !on || (away && (panel === 'objects' || panel === 'conj')));
+  }
+  // Away from the tracker the views move their own picture clear of the sidebar (and ease it themselves).
+  places.setSide(Sheets.isPhone || openPanelName === null ? 0 : -238 / window.innerWidth);
+}
+window.addEventListener('resize', () => showPanels());
 const togglePanel = (name: PanelName) => openPanel(openPanelName === name ? null : name);
-const objectTabs = new ObjectTabs(); // the Objects panel's Browse / Activity / Tools tabs
-for (const button of document.querySelectorAll<HTMLElement>('.rail-btn')) {
+const sidebar = new Sidebar({
+  away: () => places.elsewhere,
+  toEarth: () => places.visit('earth'),
+  openPanel: (name) => openPanel(name),
+});
+for (const button of document.querySelectorAll<HTMLElement>('.rail-btn[data-panel]')) {
   button.addEventListener('click', () => togglePanel(button.dataset.panel as PanelName));
 }
 for (const button of document.querySelectorAll<HTMLElement>('[data-close-panel]')) {
@@ -615,6 +648,7 @@ for (const button of document.querySelectorAll<HTMLElement>('[data-close-panel]'
 const isPhone = () => Sheets.isPhone;
 let viewKey = ''; // the view offset last given to the camera (cleared to force it to be set again)
 let heroShift = 0; // 0 … 1: how far the globe is moved aside to sit beside the home page's headline
+let sideShift = 0; // pixels the picture is moved right, to stay in the middle of what the open sidebar leaves free
 const sheets = new Sheets(() => (viewKey = '')); // sheets can be dragged to any height
 window.addEventListener('resize', () => (viewKey = ''));
 /**
@@ -635,7 +669,12 @@ function updateViewShift(dt: number): void {
   heroShift = Math.abs(target - heroShift) < 0.002 ? target : heroShift + (target - heroShift) * Math.min(1, dt * 2.6);
   const width = window.innerWidth, height = window.innerHeight;
   const narrow = width <= 860; // the home page stacks its picture over its words below this width
-  const dx = Math.round(heroShift * (narrow ? 0 : -0.21 * width)); // a negative offset moves the picture right
+  // A computer's sidebar covers the left of the picture (the menu column and the panel, 476 px);
+  // a card on the right covers 376. The picture's centre goes to the middle of what is left.
+  const cardOpen = inspector.isOpen || encPanel.isOpen || sideCardOpen;
+  const side = isPhone() || landing.showing || openPanelName === null || document.body.classList.contains('ui-hidden') ? 0 : (476 - (cardOpen ? 376 : 0)) / 2;
+  sideShift = Math.abs(side - sideShift) < 0.5 ? side : sideShift + (side - sideShift) * Math.min(1, dt * 6);
+  const dx = Math.round(heroShift * (narrow ? 0 : -0.21 * width) - sideShift); // a negative offset moves the picture right
   const dy = Math.round(heroShift * (narrow ? 0.17 * height : 0) + sheet / 2); // a positive one moves it up
   const key = `${width},${height},${dx},${dy}`;
   if (key === viewKey) return;
@@ -973,7 +1012,6 @@ function setConjunction(on: boolean, showPanel = true): void {
   conjunctionOn = on;
   monitor.setEnabled(on);
   markers.setVisible(on && !encPanel.isOpen);
-  $('readout-pairs').classList.toggle('is-on', on);
   $('sb-screen-wrap').classList.toggle('is-hidden', !on);
   if (on) {
     screenDirty = true;
@@ -1664,7 +1702,8 @@ function showDataAge(): void {
   const minutes = Math.floor(age / 60000), hours = Math.floor(minutes / 60), days = Math.floor(hours / 24);
   const old = minutes < 2 ? 'new' : minutes < 60 ? `${minutes} min old` : hours < 48 ? `${hours} h ${minutes % 60} min old` : `${days} days old`;
   $('data-age').textContent = catalog.live ? 'just downloaded' : old;
-  $('readout-data').title = `Orbital elements downloaded from CelesTrak at ${clockStamp(at)}${catalog.live ? ' (by you)' : '; the site refreshes them every 3 hours'}`;
+  $('data-age-set').textContent = $('data-age').textContent;
+  $('readout-data-set').title = $('readout-data').title = `Orbital elements downloaded from CelesTrak at ${clockStamp(at)}${catalog.live ? ' (by you)' : '; the site refreshes them every 3 hours'}`;
 }
 window.setInterval(() => {
   if (!document.hidden) showDataAge();
@@ -1895,18 +1934,8 @@ function updateHover(): void {
 let wantShot = false;
 $('shot').addEventListener('click', () => (wantShot = true));
 
-// Picture and video live in a small menu behind one button: two deliberate clicks, so a
-// stray click on the toolbar can no longer start a recording or drop a file in Downloads.
-const captureMenu = $('capture-menu');
-const setCaptureMenu = (open: boolean) => {
-  captureMenu.classList.toggle('is-hidden', !open);
-  $('capture-open').setAttribute('aria-expanded', String(open));
-};
-$('capture-open').addEventListener('click', () => setCaptureMenu(captureMenu.classList.contains('is-hidden')));
-captureMenu.addEventListener('click', () => setCaptureMenu(false)); // a choice was made
-document.addEventListener('pointerdown', (event) => {
-  if (!$('capture').contains(event.target as Node)) setCaptureMenu(false);
-});
+// (Picture and video are rows of the Tools menu, and pins in the time bar for whoever wants them
+// one click away: they used to sit in a small menu of the top bar.)
 function saveShot(): void {
   // Called right after a frame was drawn, while the picture is still in the canvas.
   canvas.toBlob((blob) => {
@@ -1950,6 +1979,7 @@ const setKeys = (open: boolean) => {
   if (open) renderCrewSummary($('crew-summary'));
 };
 $('keys-open').addEventListener('click', () => setKeys(true));
+$('help-how').addEventListener('click', () => howto.open());
 $('keys-close').addEventListener('click', () => setKeys(false));
 keysOverlay.addEventListener('pointerdown', (event) => {
   if (event.target === keysOverlay) setKeys(false);
@@ -2106,7 +2136,8 @@ const gallery = new Gallery({
     select(list[asked % list.length]);
   },
 });
-$('gallery-open').addEventListener('click', () => setAbout(false)); // the button is in the About sheet
+// The Tools menu's row says how many models there are (the real number).
+$('gallery-count').textContent = `${kindGroups().reduce((sum, [, kinds]) => sum + kinds.length, 0)} models`;
 
 const tour = new Tour({
   selectByName: (name) => {
@@ -2137,7 +2168,10 @@ tour.onStop = () => {
 };
 $('tour-start').addEventListener('click', () => {
   setKeys(false);
-  tour.start();
+  openPanel(null);
+  // The tour is of the Earth's tracker: from anywhere else it starts on arrival there.
+  if (places.elsewhere) void places.visit('earth').then(() => { if (!places.elsewhere) tour.start(); });
+  else tour.start();
 });
 
 // ---- autopilot + video recording -------------------------------------------------------------
@@ -2249,10 +2283,20 @@ function leaveTracker(): void {
   if (fp.mode !== 'off') fp.exit();
   closeEncounter(true);
   if (selected) select(null);
-  openPanel(null);
+  closePlacePanel();
   setViewsMenu(false);
   sheets.reset();
   setResting(false);
+}
+/**
+ * The place is changing between the Earth and somewhere else. Live, Tools, Layers, Settings and
+ * Help are the same everywhere and stay open; Explore and Monitor belong to the place being left,
+ * and so does an Earth-only section. A phone's sheet is always put away.
+ */
+function closePlacePanel(): void {
+  sidebar.leaveEarth();
+  if (isPhone() || openPanelName === 'objects' || openPanelName === 'conj') openPanel(null);
+  else showPanels();
 }
 
 /**
@@ -2273,7 +2317,7 @@ function setAway(away: boolean): void {
       toast('Time slowed to 1000× for the satellites', 3500);
     }
   }
-  openPanel(null);
+  closePlacePanel();
   setResting(false);
 }
 
@@ -2295,6 +2339,7 @@ function goHome(): void {
     setAbout(false);
     shareDialog.close();
     openPanel(null);
+    sidebar.reset();
     places.resetView();
     return;
   }
@@ -2303,6 +2348,7 @@ function goHome(): void {
   closeEncounter(true);
   if (selected) select(null);
   openPanel(null);
+  sidebar.reset();
   setViewsMenu(false);
   setKeys(false);
   setAbout(false);
@@ -2351,7 +2397,8 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (places.elsewhere && event.key.toLowerCase() === 'g') return setGrid(!gridOn); // the screening cells of any world, and of the solar system
-  if (places.elsewhere && !['0', 'r', '[', ']', 'n', 'p', 'a', 'm', 'f', 'h', '/', ' ', 'escape', '?'].includes(event.key.toLowerCase())) return;
+  if (places.elsewhere && event.key.toLowerCase() === 'c') return togglePanel('conj'); // the monitor of this place
+  if (places.elsewhere && !['0', 'r', '[', ']', 'n', 'p', 'a', 'm', 'f', 'h', '/', ' ', 'escape', '?', 'o', 'l', ','].includes(event.key.toLowerCase())) return;
   switch (event.key.toLowerCase()) {
     case '0': goHome(); break;
     case '1': preset(1); break;
@@ -2412,7 +2459,7 @@ window.addEventListener('keydown', (event) => {
       // Escape does at every other world (the owner asked for the Earth to behave the same).
       else if (!rig.flying) places.openSystem();
       break;
-    case '?': setKeys(keysOverlay.classList.contains('is-hidden')); break;
+    case '?': togglePanel('help'); break;
   }
 });
 
@@ -2717,7 +2764,7 @@ function updateCalm(now: number): void {
   if (places.elsewhere) {
     const calm = places.drifting && now - lastTouchMs > 4000 && !landing.showing && openPanelName === null && !timeBar.classList.contains('is-open') &&
       viewsMenu.classList.contains('is-hidden') && document.activeElement?.id !== 'search' &&
-      !document.querySelector('.overlay:not(.is-hidden), .tool-menu:not(.is-hidden), .bell-menu:not(.is-hidden)');
+      !document.querySelector('.overlay:not(.is-hidden)');
     if (calm !== resting) setResting(calm);
     return;
   }
@@ -2726,7 +2773,7 @@ function updateCalm(now: number): void {
     openPanelName === null && !inspector.isOpen && !encPanel.isOpen && // something is being read
     viewsMenu.classList.contains('is-hidden') && !timeBar.classList.contains('is-open') &&
     document.activeElement?.id !== 'search' &&
-    !document.querySelector('.overlay:not(.is-hidden), .tool-menu:not(.is-hidden), .bell-menu:not(.is-hidden), .cmd:not(.is-hidden)'); // a page, a menu (the bell's too) or the command bar is open
+    !document.querySelector('.overlay:not(.is-hidden), .cmd:not(.is-hidden)'); // a page, a menu (the bell's too) or the command bar is open
   if (rest !== resting) setResting(rest);
 }
 
@@ -2970,8 +3017,7 @@ const app: App = {
       return;
     }
     if (isPhone() && inspector.isOpen) select(null); // one sheet at a time on a phone
-    openPanel('objects');
-    objectTabs.open(name);
+    sidebar.open(name);
   },
   toast: (text) => toast(text),
   ready: () => !landing.showing && !$('hud').classList.contains('hud-hidden'),

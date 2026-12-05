@@ -227,6 +227,9 @@ export class Places {
   private readonly map: SpaceView;
   private readonly card = $('place-card');
   private readonly here = $('panel-here');
+  private readonly system = $('panel-system'); // Explore on the solar system: the craft round the Sun, the worlds on request
+  private cardShift: [number, number] = [0, 0]; // how far the picture is moved aside for the card or caption
+  private side = 0; // and for a computer's open sidebar (a share of the width; negative = to the right)
   private readonly hud = $('place-hud');
   private readonly watcher: PlaceWatch;
   private readonly pathEl = $('path');
@@ -311,6 +314,7 @@ export class Places {
     this.place.setCraft(this.crafts, this.host.time());
     this.map.setCraft(this.crafts, this.host.time());
     if (this.spot === 'place') this.fillHere();
+    this.fillSystem();
   }
 
   /**
@@ -440,7 +444,7 @@ export class Places {
 
   /** The rail's "Monitor" button at a place: the close-approach monitor for the craft there. */
   toggleWatch(open: boolean): void {
-    this.watcher.toggle(open && this.spot !== 'tracker');
+    this.watcher.toggle(open && this.shownSpot !== 'tracker');
   }
 
   /** The Layers switches that apply away from the tracker (see SpaceOptions). */
@@ -532,7 +536,6 @@ export class Places {
     // One button, two tours: the Earth's autopilot in the tracker, the solar system's autoplay everywhere else.
     $('autopilot').title = away ? 'Autoplay: a tour of the solar system, world by world (A)' : 'Autopilot: a hands-free tour of the view (A)';
     document.body.classList.toggle('no-moons', spot === 'place' && !BODY_LIST.some((other) => other.parent === body || (BODIES[body].kind === 'moon' && other.id === BODIES[body].parent)));
-    this.here.classList.add('is-hidden');
     if (!away) this.show(null);
     this.drawPath();
   }
@@ -1064,10 +1067,31 @@ export class Places {
   // ---- the list of what is here (the rail's "Objects" button, at a place) ------------------------
 
   /** Open or close the list; true if it is now open. */
-  toggleHere(open?: boolean): boolean {
-    const show = open ?? this.here.classList.contains('is-hidden');
-    this.here.classList.toggle('is-hidden', !show || this.spot !== 'place');
-    return show && this.spot === 'place';
+  toggleHere(open: boolean): void {
+    this.here.classList.toggle('is-hidden', !open || this.shownSpot !== 'place');
+    this.system.classList.toggle('is-hidden', !open || this.shownSpot !== 'map');
+  }
+
+  /**
+   * Explore on the solar system: the spacecraft in flight round the Sun. Not the planets: the
+   * picture is the menu there (a list of planets down the side was built and rejected).
+   */
+  private fillSystem(): void {
+    const crafts = this.crafts.filter((craft) => craft.centre === 'sun' && !craft.site && !craft.passing);
+    const into = $('system-body');
+    into.replaceChildren();
+    if (crafts.length > 0) into.append(el('h3', 'pc-label', 'Spacecraft round the Sun'), this.craftList(crafts));
+  }
+
+  /** A computer's sidebar is open over the left of the picture: keep what is looked at in the middle of the rest. */
+  setSide(x: number): void {
+    if (x === this.side) return;
+    this.side = x;
+    this.applyShift();
+  }
+  private applyShift(): void {
+    this.place.setShift(this.cardShift[0] + this.side, this.cardShift[1]);
+    this.map.setShift(this.cardShift[0] + this.side, this.cardShift[1]);
   }
 
   private fillHere(): void {
@@ -1133,9 +1157,8 @@ export class Places {
     }
     document.body.classList.toggle('place-card-open', !!target && !caption); // (a phone's world strip steps aside for the card)
     // Keep what is being looked at clear of the words: above a caption or a phone's card, beside a computer's card.
-    const shift: [number, number] = !target ? [0, 0] : caption ? [0, 0.09] : this.host.isPhone() ? [0, 0.17] : [0.07, 0];
-    this.place.setShift(...shift);
-    this.map.setShift(...shift);
+    this.cardShift = !target ? [0, 0] : caption ? [0, 0.09] : this.host.isPhone() ? [0, 0.17] : [0.07, 0];
+    this.applyShift();
     if (!target) return;
     if (target.kind === 'body' && caption) this.captionFor(target.body);
     else this.cardFor(target);

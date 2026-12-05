@@ -99,13 +99,16 @@ export function installCommands(app: App): void {
     view('moon', 'earth and moon,moon', 'View the Earth with the Moon beyond it');
 
     const panel = (name: PanelName, phrases: string, text: string): void => add('Panel', phrases, false, () => ({ text, run: () => app.openPanel(name) }));
-    panel('objects', 'objects,objects panel,filters', 'Open the Objects panel');
-    panel('layers', 'layers,layers panel,map layers', 'Open the Layers panel');
-    panel('conj', 'close approaches,close approach panel,conjunctions', 'Open the Close-approach monitor panel');
-    panel('settings', 'settings,settings panel,preferences,options', 'Open the Settings panel');
+    panel('objects', 'explore,objects,objects panel,filters', 'Open Explore: what is here');
+    panel('live', 'live,live and coming up,what is happening', 'Open Live: what is happening now and coming up');
+    panel('tools', 'tools,tools menu', 'Open Tools');
+    panel('layers', 'layers,layers panel,map layers', 'Open Layers');
+    panel('conj', 'close approaches,close approach panel,conjunctions', 'Open the close-approach monitor');
+    panel('settings', 'settings,settings panel,preferences,options', 'Open Settings');
+    panel('help', 'help,help menu', 'Open Help');
     add('Panel', 'close panel,close panels,close the panel', false, () => ({ text: 'Close the open panel', run: () => app.openPanel(null) }));
 
-    // Every section of the Objects panel by name, so that no feature is more than a few keys away.
+    // Every section of the menus by name, so that no feature is more than a few keys away.
     const section = (name: SectionName, phrases: string, text: string): void => add('Panel', phrases, false, () => ({ text, run: () => app.openSection(name) }));
     section('tonight', 'visible tonight,tonight,bright passes,passes tonight,what can i see', 'Show the bright passes visible tonight');
     section('launches', 'launches,upcoming launches,next launch,rocket launches,launch schedule', 'Show the upcoming launches');

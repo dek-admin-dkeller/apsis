@@ -271,6 +271,21 @@ export class WorldStrip {
     document.body.classList.remove('world-sheet-open');
   }
 
+  /**
+   * The same globes as a grid for a computer's sidebar (Explore on the solar system, opened only
+   * when asked: the picture is the menu there). Choosing one goes up to its dot, as a click on it
+   * in the picture does.
+   */
+  fillGrid(into: HTMLElement): void {
+    into.replaceChildren(...ORDER.map((id) => {
+      const button = el('button', 'ws-tile');
+      button.type = 'button';
+      button.append(orb(id, 'large'), el('span', 'ws-name', BODIES[id].name));
+      button.addEventListener('click', () => this.host.go(id));
+      return button;
+    }));
+  }
+
   private drawSheet(): void {
     const where = this.host.whereNow();
     const here: WorldId = where.spot === 'map' ? where.beside ?? 'system' : where.body;

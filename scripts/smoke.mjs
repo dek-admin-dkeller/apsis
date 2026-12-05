@@ -132,9 +132,9 @@ try {
 
   const started = Date.now();
   check(await open('#smoke'), 'the tracker starts', `${Math.round((Date.now() - started) / 1000)} s`);
-  check(await run(`return !!document.getElementById('bell') && document.querySelectorAll('.bell-dot').length > 0;`), 'the bell is there');
+  check(await run(`return !!document.querySelector('.rail-btn[data-panel=live]') && !!document.getElementById('bell-dot') && !!document.getElementById('bell-list');`), 'the Live menu is there');
   check(await run(`return document.querySelectorAll('.layer-tile').length > 20;`), 'the Layers panel is filled');
-  check(await run(`document.getElementById('bell').click(); await new Promise((r) => setTimeout(r, 800)); const ok = !document.getElementById('bell-menu').classList.contains('is-hidden'); document.getElementById('bell').click(); return ok;`), 'the bell opens');
+  check(await run(`const live = document.querySelector('.rail-btn[data-panel=live]'); live.click(); await new Promise((r) => setTimeout(r, 800)); const ok = !document.getElementById('panel-live').classList.contains('is-hidden'); live.click(); return ok;`), 'the Live menu opens');
 
   for (const [hash, expect] of [['#place=system', 'Solar system'], ['#place=mars', 'Mars'], ['#craft=roadster', 'Solar system']]) {
     const came = await open(hash);

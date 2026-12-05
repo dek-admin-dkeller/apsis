@@ -3,8 +3,8 @@
  *
  * The solar system is the tool; the Earth is the place in it with the most going on. So
  * nothing here is a separate "mode" with its own look: every world has the same top bar, the
- * same rail (with what applies there), the same kind of card as a satellite's inspector, and
- * the same Layers and Settings. <body> carries `away` while the picture is not the Earth's
+ * same menu (Explore, Live, Monitor, Tools, Layers, Settings, Help: only what Explore, Monitor
+ * and Layers hold follows the place), the same kind of card as a satellite's inspector. <body> carries `away` while the picture is not the Earth's
  * tracker and `on-map` on the solar system itself; this file only hides what does not apply.
  *
  *   #path        where the visitor is, as a path that is also the way between places
@@ -15,14 +15,14 @@
 
 /* ---------- what does not apply away from the Earth ---------- */
 
-body.away :is(.readouts, .dock-right, #labels, #reticle, #range-tag, #locate-top, #m-sky, #panel-objects) { display: none !important; }
+body.away :is(.dock-right, #labels, #reticle, #range-tag, #locate-top, #m-sky, #panel-objects) { display: none !important; }
 body.away .rail :is([data-view], #view-sky) { display: none; }
 /* Each place has views of its own in the rail's View group: the Earth's, another world's, the solar system's. */
 body:not(.away) :is([data-place-view], .m-views-place), body.on-map :is([data-place-view], .m-views-place) { display: none; }
 body:not(.on-map) :is([data-map-view], .m-views-map) { display: none; }
 body.no-moons [data-place-view='moons'] { display: none; }
-/* On the solar system the picture is the list of what is there. */
-body.on-map .rail [data-panel='objects'] { display: none; } /* the Monitor stays: the solar system is screened too */
+/* On the solar system the picture is the list of what is there: Explore lists only the craft round
+   the Sun, and the worlds as a grid of globes opened on request (never a list of planets). */
 body.away #panel-conj { display: none !important; } /* at another world the monitor is #panel-watch */
 #panel-watch .pc-list { margin-top: 2px; }
 #panel-watch .pc-list:empty { display: none; }
@@ -61,7 +61,7 @@ body.away #m-views :is(.m-views-row:not(.m-views-place):not(.m-views-map), [data
   border-radius: 999px;
   background: transparent;
   color: var(--muted);
-  font: 500 12.5px var(--font-display);
+  font: 500 13px var(--font-display);
   transition: color var(--fast), background var(--fast);
 }
 .path-seg svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
@@ -69,7 +69,7 @@ body.away #m-views :is(.m-views-row:not(.m-views-place):not(.m-views-map), [data
 .path-seg:hover { color: var(--text); background: var(--hover); }
 .path-seg.is-here { color: #fff; }
 .path-seg.is-next { color: var(--amber); }
-.path-seg.is-next:hover { background: rgba(255, 180, 84, 0.12); }
+.path-seg.is-next:hover { background: rgba(90, 162, 255, 0.12); }
 .path-sep { color: var(--line-strong); font-size: 12px; user-select: none; }
 
 /* ---------- names over the picture ---------- */
@@ -87,7 +87,7 @@ body:not(.away) #space-tags, body.ui-hidden #space-tags { display: none; }
   border: 0;
   background: none;
   color: var(--text);
-  font: 500 11px var(--font-display);
+  font: 500 12px var(--font-display);
   white-space: nowrap;
   text-shadow: 0 1px 4px #000, 0 0 2px #000;
   /* No pointer: a name and the marker above it are ONE target, worked out on the canvas
@@ -137,8 +137,8 @@ body:not(.away) #space-tags, body.ui-hidden #space-tags { display: none; }
 @keyframes ph-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 #place-hud > * { pointer-events: auto; }
 #ph-name { margin: 0; font: 500 34px/1.1 var(--font-display); color: #fff; letter-spacing: -0.01em; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7); }
-#ph-meta { margin: 8px 0 0; font-size: 12.5px; color: rgba(220, 232, 246, 0.78); text-shadow: 0 1px 6px #000; }
-#ph-meta b { font: 500 12.5px var(--font-mono); color: var(--text); }
+#ph-meta { margin: 8px 0 0; font-size: 13px; color: rgba(245, 246, 247, 0.78); text-shadow: 0 1px 6px #000; }
+#ph-meta b { font: 500 13px var(--font-mono); color: var(--text); }
 .ph-enter {
   display: inline-flex;
   align-items: center;
@@ -150,7 +150,7 @@ body:not(.away) #space-tags, body.ui-hidden #space-tags { display: none; }
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.07);
   color: #fff;
-  font: 500 13.5px var(--font-display);
+  font: 500 15px var(--font-display);
   backdrop-filter: blur(10px);
   transition: background var(--fast), border-color var(--fast), transform 90ms ease;
 }
@@ -159,7 +159,7 @@ body:not(.away) #space-tags, body.ui-hidden #space-tags { display: none; }
 .ph-enter kbd { border-color: rgba(255, 255, 255, 0.3); background: transparent; color: rgba(255, 255, 255, 0.75); }
 .ph-moons { margin: 14px 0 0; font-size: 12px; color: var(--muted); line-height: 1.9; }
 .ph-moons:empty { display: none; }
-.ph-moons button { margin: 0 2px; padding: 2px 7px; border: 0; border-radius: 999px; background: none; color: rgba(220, 232, 246, 0.86); font-size: 12px; }
+.ph-moons button { margin: 0 2px; padding: 2px 7px; border: 0; border-radius: 999px; background: none; color: rgba(245, 246, 247, 0.86); font-size: 12px; }
 .ph-moons button:hover { color: #fff; background: var(--hover); }
 body.ui-hidden #place-hud { display: none; }
 
@@ -187,19 +187,19 @@ body.ui-hidden #place-hud { display: none; }
 .pc-contact:empty { display: none; }
 .pc-contact.is-live { display: flex; align-items: center; gap: 7px; color: var(--ok); }
 .pc-contact.is-live::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); animation: sp-live 2.6s ease-in-out infinite; }
-.pc-label { margin: 16px 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.pc-label { margin: 16px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .pc-label:first-child, #here-body > .pc-label:first-child { margin-top: 2px; }
 .pc-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line-soft); }
 .pc-list button { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; border: 0; border-bottom: 1px solid var(--line-soft); background: none; color: var(--text); font-size: 12px; text-align: left; }
 .pc-list b { flex: none; font-weight: 500; }
-.pc-list span { min-width: 0; color: var(--muted); font-size: 11.5px; text-align: right; }
+.pc-list span { min-width: 0; color: var(--muted); font-size: 12px; text-align: right; }
 .pc-list button:hover b { color: var(--cyan); }
-.pc-list button.is-silent b { color: #9fb0c8; }
+.pc-list button.is-silent b { color: #aeb1b7; }
 .pc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .pc-chip { height: 26px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 999px; background: none; color: var(--text); font-size: 12px; }
 .pc-chip:hover { border-color: var(--cyan); color: var(--cyan); }
 .pc-under { display: block; margin-top: 10px; }
-.pc-blurb { margin: 0 0 10px; font-size: 12.5px; line-height: 1.5; color: rgba(220, 232, 246, 0.92); }
+.pc-blurb { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: rgba(245, 246, 247, 0.92); }
 .pc-extract { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .pc-kv { margin-bottom: 12px; }
 
@@ -217,7 +217,7 @@ body.ui-hidden #place-hud { display: none; }
     background: var(--m-glass, var(--glass));
     backdrop-filter: var(--m-blur, var(--blur));
   }
-  .path-seg { height: 24px; padding: 0 8px; font-size: 12.5px; }
+  .path-seg { height: 24px; padding: 0 8px; font-size: 13px; }
   body.ui-rest .path { opacity: 0.28; transition: opacity 2.2s ease; }
   body.first-person .path, body.sky-immersive .path { display: none; }
   /* The card of a world or craft is a sheet like a satellite's (mobile.css section 7): dragged
@@ -289,9 +289,6 @@ body.ui-hidden #place-hud { display: none; }
   .ph-enter kbd { display: none; } /* no Enter key on a phone */
   .sp-tag { font-size: 11.5px; }
 }
-@media (max-width: 1180px) and (min-width: 761px) {
-  .path-seg:first-child span { display: none; } /* the glyph alone stands for "Solar system" where the bar is tight */
-}
 
 @media (prefers-reduced-motion: reduce) {
   #place-hud { animation: none; }
@@ -319,39 +316,22 @@ body.away .search.has-filter input { padding-right: 10px !important; }
 #pc-acts.is-ground .act-ground { display: flex; }
 #pc-acts.is-ground .act:has([data-setting=orbitPath]), #pc-acts.is-ground .act:has([data-setting=groundTrack]), #pc-acts.is-ground .act:has([data-setting=footprint]) { display: none; }
 
-/* The time bar away from the Earth (the solar system's speeds): wider, and the clock and the
-   transport keep their own width so six speed buttons never ride over the play controls. */
-@media (min-width: 761px) {
-  body.away .timebar { width: min(880px, calc(100vw - var(--rail) - 2 * var(--gap))); }
-  body.away .timebar .tb-row { grid-template-columns: auto auto minmax(0, 1fr); }
-}
-@media (max-width: 760px) {
-  /* A phone: the six speeds of the solar system take a full row of their own, under the transport. */
-  body.away .timebar.is-open .tb-row, body.away:not(.quiet-ui) .timebar .tb-row { grid-template-areas: 'clock now' 'transport transport' 'speeds speeds'; }
-  body.away .timebar.is-open #speeds, body.away:not(.quiet-ui) .timebar #speeds { justify-self: stretch; display: flex; }
-  body.away .timebar.is-open #speeds button:not(.here-only), body.away:not(.quiet-ui) .timebar #speeds button:not(.here-only) { flex: 1 1 0; min-width: 0; padding: 0 2px; }
-  body.away .timebar.is-open .transport, body.away:not(.quiet-ui) .timebar .transport { justify-self: center; }
-}
-
 /* A world part of which no camera has photographed: one quiet line under its facts (ui/places.ts). */
-.pc-unseen { margin: 10px 2px 0; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+.pc-unseen { margin: 10px 2px 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
 
 /* The hint beside the path: Esc steps out one level (ui/places.ts hides it where there is nothing further out). */
-.path-esc { flex: none; display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; font-size: 11.5px; color: var(--muted); white-space: nowrap; opacity: 0.8; }
-.path-esc kbd { padding: 1px 6px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; font: 600 10.5px var(--font-ui); color: var(--text); background: rgba(255, 255, 255, 0.04); }
+.path-esc { flex: none; display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; font-size: 12px; color: var(--muted); white-space: nowrap; opacity: 0.8; }
+.path-esc kbd { padding: 1px 6px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; font: 600 12px var(--font-ui); color: var(--text); background: rgba(255, 255, 255, 0.04); }
 .path-esc.is-hidden { display: none; }
 @media (max-width: 760px), (pointer: coarse) { .path-esc { display: none !important; } }
 
 /* The status bar's "From the Sun" (main.ts, updatePlaceStatus): away from the Earth only. */
 body:not(.away) #sb-sun-wrap { display: none; }
 
-/* Away from the Earth the readouts are hidden, and they were what pushed the tools to the right:
-   keep the bell, capture, full screen and About in the top-right corner at every world. */
-body.away .topbar .top-actions { margin-left: auto; }
 
 /* The Earth's screening does not run away from the tracker: its count on the Monitor button and
    its timing in the status line were left showing the last Earth figures at Mars. */
-body.away #rail-badge, body.away #sb-screen-wrap { display: none; }
+body.away #rail-badge, body.away #stat-pairs, body.away #sb-screen-wrap { display: none; }
 
 /* Constellation names behind the solar system: half as strong as on the Earth's sky, as the
    figures' lines are (sky.ts FAR_GUIDES), so they stay behind the orbits and the planets' names. */

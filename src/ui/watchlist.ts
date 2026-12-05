@@ -92,7 +92,9 @@ export class Watchlist {
     }
     this.list.replaceChildren(...rows);
     $('watch-empty').classList.toggle('is-hidden', rows.length > 0);
-    $('contacts-open').classList.toggle('is-hidden', rows.length === 0); // the timeline is about starred objects: nothing to show without one
+    // The contact timeline's row in Tools says how many starred objects it would show.
+    const figure = $('contacts-open').querySelector('.row-v');
+    if (figure) figure.textContent = rows.length === 0 ? 'star an object first' : `${rows.length} starred`;
     this.lastTick = -Infinity;
   }
 

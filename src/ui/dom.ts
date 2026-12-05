@@ -59,7 +59,7 @@ export const fmtSlow = (kmS: number): string =>
 /**
  * A short figure beside a section's title ("528", "148 km"): what the section would say at a
  * glance. `inside` is any element in the section. The Objects panel copies it onto that
- * section's tile (objectTabs.ts). An empty text takes it away.
+ * section's row in its menu (sidebar.ts). An empty text takes it away.
  */
 export function sectionNote(inside: HTMLElement, text: string): void {
   const summary = inside.closest('details')?.querySelector('summary');

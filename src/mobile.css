@@ -106,9 +106,6 @@
   #suggestions { position: fixed; top: calc(var(--top) + 4px); left: 8px; right: 8px; width: auto; max-height: 50vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   .top-actions { gap: 2px; }
   .top-actions .tool { width: 34px; height: 34px; }
-  /* "How it works" keeps its name for screen readers but shows as a compact "?" */
-  #landing-open { width: 34px; height: 34px; min-height: 0; margin-left: 2px; padding: 0; font-size: 0; }
-  #landing-open::before { content: '?'; font: 600 14px var(--font-display); }
 
   /* ---------- tool rail → bottom tab bar ---------- */
 
@@ -280,10 +277,7 @@
 
 /* Top-bar buttons: Share stays longer than Locate when the bar gets tight. */
 @media (max-width: 760px) {
-  #locate-top, #share { width: 34px; height: 34px; }
-}
-@media (max-width: 430px) {
-  #locate-top { display: none; }
+  #share { width: 34px; height: 34px; }
 }
 @media (max-width: 360px) {
   #share { display: none; }
@@ -408,17 +402,6 @@
   .search-icon { left: 16px; width: 16px; height: 16px; z-index: 1; color: var(--muted); }
   .top-actions { gap: 0; margin: 0; padding: 0; border: 0; }
   .top-actions .tool { display: none; } /* location and share live in the round buttons on the right */
-  #landing-open {
-    width: 46px;
-    height: 46px;
-    margin: 0;
-    border-radius: 50%;
-    background: var(--m-glass);
-    border: 1px solid var(--m-edge);
-    backdrop-filter: var(--m-blur);
-    box-shadow: var(--m-shadow);
-  }
-  #landing-open::before { content: 'i'; font: 600 16px var(--font-display); }
   #suggestions {
     top: calc(60px + var(--safe-top));
     left: 10px;
@@ -520,7 +503,7 @@
   .rail-btn { gap: 4px; border-radius: 26px; font-size: 10.5px; font-weight: 500; }
   .rail-btn svg { width: 24px; height: 24px; }
   .rail-btn::before { display: none; }
-  .rail-btn.is-on { background: rgba(127, 227, 255, 0.16); color: var(--cyan); }
+  .rail-btn.is-on { background: rgba(90, 162, 255, 0.16); color: var(--cyan); }
   .rail-badge { top: 6px; left: calc(50% + 6px); }
 
   /* ---------- sheets: rounded, floating, draggable ---------- */
@@ -641,7 +624,7 @@
   #home { border-radius: 50%; }
   #m-stack { top: calc(66px + var(--safe-top)); gap: 8px; }
   #m-stack button { width: 44px; height: 44px; }
-  #m-stack button[aria-expanded='true'] { color: var(--cyan); border-color: rgba(127, 227, 255, 0.5); }
+  #m-stack button[aria-expanded='true'] { color: var(--cyan); border-color: rgba(90, 162, 255, 0.5); }
 
   #m-views {
     position: absolute;
@@ -703,13 +686,12 @@
 
   /* ---- top row ---- */
   .topbar { padding: calc(7px + var(--safe-top)) 10px 0; gap: 6px; }
-  .brand, #landing-open { width: 40px; height: 40px; box-shadow: none; }
+  .brand { width: 40px; height: 40px; box-shadow: none; }
   .brand .logo { width: 21px; height: 21px; }
   .search, #search { height: 40px; }
   #search { padding: 0 14px 0 38px; border-radius: 20px; box-shadow: none; }
   .search-icon { left: 14px; width: 15px; height: 15px; }
   #suggestions { top: calc(53px + var(--safe-top)); }
-  #capture { display: none; } /* picture and video are desktop tools */
 
   /* ---- round buttons on the right edge ---- */
   #m-stack { top: calc(56px + var(--safe-top)); gap: 6px; }
@@ -865,7 +847,7 @@
  * the second button.
  */
 @media (max-width: 760px) {
-  #m-sky { color: var(--cyan); border-color: rgba(127, 227, 255, 0.32); }
+  #m-sky { color: var(--cyan); border-color: rgba(90, 162, 255, 0.32); }
   #m-views button { min-height: 40px; }
 }
 
@@ -885,7 +867,7 @@
     border-radius: 12px;
     font: 500 10.5px var(--font-mono);
     color: var(--amber);
-    border-color: rgba(255, 180, 84, 0.35);
+    border-color: rgba(90, 162, 255, 0.35);
     align-self: flex-end;
     white-space: nowrap;
   }
@@ -927,14 +909,10 @@
  * touch targets now. Settings keeps one setting per line, at a height a thumb can hit.
  */
 @media (max-width: 760px) {
-  .obj-tile { min-height: 72px; padding: 12px 12px 11px; }
-  .obj-tile-name { font-size: 14px; }
-  .obj-tile-value { font-size: 12px; }
   .layer-tiles { gap: 7px; }
   .layer-tile { min-height: 46px; padding: 0 12px; gap: 10px; }
   .layer-tile span { font-size: 14px; }
   .layer-tile svg { width: 19px; height: 19px; }
-  .obj-tile svg { width: 20px; height: 20px; }
   .group-label { margin: 18px 0 8px; font-size: 13px; }
   .set-row { min-height: 46px; font-size: 14.5px; }
   .set-row .segmented button { padding: 8px 12px; font-size: 13.5px; }

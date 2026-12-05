@@ -3,7 +3,7 @@
 /* ---- the list ---- */
 .changes-summary { color: var(--text); }
 .changes .field-label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 12px 0 3px; }
-.changes .field-label .count { flex: none; font: 10.5px var(--font-mono); font-variant-numeric: tabular-nums; }
+.changes .field-label .count { flex: none; font: 12px var(--font-mono); font-variant-numeric: tabular-nums; }
 /* An object that is gone cannot be opened: its row is information only. */
 .changes .watch-pick:disabled { cursor: default; }
 .changes .watch-pick:disabled .name, .changes .watch-pick:disabled .dot { color: var(--muted); }
