@@ -14,6 +14,13 @@
  * The rings shade the planet the same way (a ray to the ring plane), and the planet shades the
  * rings.
  *
+ * The four giant planets are flattened by their spin (Saturn's poles are a tenth nearer its
+ * centre than its equator) and are drawn so: `spheroid` squashes the sphere along its pole and
+ * corrects its normals. What still treats such a planet as a ball: its shadow on a moon (a
+ * sphere of the EQUATORIAL radius, which is what counts for moons that keep to the equator's
+ * plane) and the tests in spaceView.ts for clicks and for names hidden behind it. Its shadow on
+ * its own rings is exact (RING_FRAGMENT), and so is the rings' shadow on it.
+ *
  * Shader hygiene (see CLAUDE.md): no pow() of a possibly negative base, every smoothstep with
  * its edges in order, no division without a guard, the output clamped.
  */
@@ -202,23 +209,41 @@ const RING_FRAGMENT = /* glsl */ `
   uniform vec3 uSunDir;
   uniform vec3 uCentre;
   uniform vec3 uPole;
-  uniform float uPlanetRadius;
+  uniform float uPlanetRadius; // the planet's equatorial radius
+  uniform float uSquash;       // its equatorial radius over its polar one (1 = a sphere)
   varying float vAcross;
   varying vec3 vPosW;
   void main() {
     vec4 ring = texture2D(uRingMap, vec2(vAcross, 0.5));
-    // The planet's shadow lying across the rings.
+    // The planet's shadow lying across the rings. The planet is flattened: stretch space along
+    // its pole until it is a ball of its equatorial radius. A point of the rings has no height
+    // above the ring plane, so it stays where it is and only the Sun's direction is stretched.
     vec3 rel = vPosW - uCentre;
-    float along = dot(rel, uSunDir);
-    float miss = length(rel - uSunDir * along);
+    vec3 sunS = uSunDir + uPole * ((uSquash - 1.0) * dot(uSunDir, uPole));
+    sunS = sunS / max(length(sunS), 1.0e-6);
+    float along = dot(rel, sunS);
+    float miss = length(rel - sunS * along);
     float sun = along < 0.0 ? smoothstep(uPlanetRadius * 0.985, uPlanetRadius * 1.02, miss) : 1.0;
+    // The part of the rings behind the planet, worked out the same way with the eye in place of
+    // the Sun, as well as being left to the depth buffer: on the solar system, from beside a
+    // small far moon (Phoebe), one step of depth at Saturn is wider than the planet, and the
+    // buffer cannot tell it from its rings. So the rings are drawn a few steps of depth nearer
+    // than they are (the material's polygonOffset), which always puts them in front of their
+    // planet, and the part that is really behind it is taken away here.
+    vec3 eye = cameraPosition - uCentre;
+    vec3 eyeS = eye + uPole * ((uSquash - 1.0) * dot(eye, uPole));
+    vec3 toEye = eyeS - rel;
+    float reach = max(length(toEye), 1.0e-6);
+    vec3 ray = toEye / reach;
+    float nearest = clamp(dot(-rel, ray), 0.0, reach); // where the way to the eye passes closest to the planet's centre
+    float seen = smoothstep(uPlanetRadius * 0.998, uPlanetRadius * 1.002, length(rel + ray * nearest));
     // Seen from the sunlit face the rings are bright; from the other face only the light that
     // filters through the thin parts reaches the eye.
     float sunSide = dot(uSunDir, uPole);
     float eyeSide = dot(normalize(cameraPosition - vPosW), uPole);
     float sameFace = sunSide * eyeSide >= 0.0 ? 1.0 : 0.3 * (1.0 - ring.a * 0.6);
     vec3 col = ring.rgb * sun * sameFace * (0.5 + 0.6 * abs(sunSide));
-    gl_FragColor = vec4(clamp(col, 0.0, 2.0), ring.a);
+    gl_FragColor = vec4(clamp(col, 0.0, 2.0), ring.a * seen);
   }`;
 
 const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
@@ -237,10 +262,11 @@ export interface BodyMesh {
 }
 
 /**
- * @param radius    scene units
- * @param segments  around the equator: more on the High setting, fewer for a dot beside its planet
+ * @param radius    scene units (the mean radius)
+ * @param segments  around the equator: more on the High setting, fewer for a small moon
+ * @param spheroid  for a flattened planet: its equatorial and its polar radius as shares of `radius`
  */
-export function createBody(id: BodyId, color: [number, number, number], radius: number, segments: number): BodyMesh {
+export function createBody(id: BodyId, color: [number, number, number], radius: number, segments: number, spheroid: [number, number] | null = null): BodyMesh {
   const star = id === 'sun';
   const look = LOOKS[id] ?? AIRLESS;
   const uniforms: Record<string, THREE.IUniform> = {
@@ -266,6 +292,20 @@ export function createBody(id: BodyId, color: [number, number, number], radius: 
     uUseClouds: { value: 0 },
   };
   const geometry = new THREE.SphereGeometry(radius, segments, Math.max(8, segments >> 1));
+  if (spheroid) {
+    // Squash the sphere along its pole (+Y). A normal of the squashed shape is the sphere's own
+    // divided by each axis's stretch: done here, in the shape itself, so the body's matrix stays
+    // a plain turn and the shader's `mat3(modelMatrix) * normal` stays right.
+    const [equator, polar] = spheroid;
+    geometry.scale(equator, polar, equator);
+    const normal = geometry.getAttribute('normal') as THREE.BufferAttribute;
+    const n = new THREE.Vector3();
+    for (let i = 0; i < normal.count; i++) {
+      n.fromBufferAttribute(normal, i);
+      n.set(n.x / equator, n.y / polar, n.z / equator).normalize();
+      normal.setXYZ(i, n.x, n.y, n.z);
+    }
+  }
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: star ? SUN_FRAGMENT : BODY_FRAGMENT });
   const mesh = new THREE.Mesh(geometry, material);
 
@@ -312,9 +352,10 @@ export function createBody(id: BodyId, color: [number, number, number], radius: 
 /**
  * Rings for `body`: a flat annulus in its equatorial plane (a child of the body's mesh, so it
  * tilts with the planet), and the uniforms on the planet that let the rings shade it.
- * `inner` / `outer` are scene units.
+ * `inner` / `outer` are scene units; `planetRadius` is the planet's EQUATORIAL radius and
+ * `squash` that radius over its polar one, for the planet's shadow on the rings.
  */
-export function addRing(body: BodyMesh, strip: THREE.Texture, inner: number, outer: number, planetRadius: number): void {
+export function addRing(body: BodyMesh, strip: THREE.Texture, inner: number, outer: number, planetRadius: number, squash = 1): void {
   const around = 160;
   const position = new Float32Array((around + 1) * 2 * 3);
   const across = new Float32Array((around + 1) * 2);
@@ -335,6 +376,7 @@ export function addRing(body: BodyMesh, strip: THREE.Texture, inner: number, out
     uCentre: body.uniforms.uCentre,
     uPole: body.uniforms.uPole,
     uPlanetRadius: { value: planetRadius },
+    uSquash: { value: squash },
   };
   const ring = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms: ringUniforms,
@@ -343,6 +385,9 @@ export function addRing(body: BodyMesh, strip: THREE.Texture, inner: number, out
     transparent: true,
     side: THREE.DoubleSide,
     depthWrite: false,
+    polygonOffset: true, // (see the fragment shader: a few steps nearer, and the hidden part worked out)
+    polygonOffsetFactor: 0,
+    polygonOffsetUnits: -4,
   }));
   ring.renderOrder = 2;
   body.mesh.add(ring);

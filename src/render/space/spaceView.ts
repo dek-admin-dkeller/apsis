@@ -1,22 +1,44 @@
 /**
- * The views beyond Earth orbit: one body at a time ("a place"), and the solar system as a map.
+ * The views beyond Earth orbit: one body at a time ("a place"), and the whole solar system.
  *
  * The tracker's own scene is built around the Earth and 19,000 satellites, and none of it
  * (the globe shader, the point cloud, the hash grid) means anything at Mars. So these are
  * separate, much simpler scenes drawn through the same renderer and bloom (SceneKit.show):
  *
- *   a place   The body sits at the origin, always 6.371 scene units in radius — the size the
- *             Earth has in the tracker — so the camera, its limits and the close-up ground
- *             behave the same at every world. Inside a place everything is at TRUE scale:
- *             moons at their real distances and sizes, spacecraft on their real orbits, the
- *             parent planet hanging in a moon's sky. Keeping the body at the origin is also
- *             what keeps the picture steady: 32-bit GPU numbers cannot hold a Mars orbiter's
- *             position measured from the Sun.
- *   the map   The whole solar system cannot be drawn at true scale (the planets would be
- *             invisible specks), so distances from the Sun are squeezed with a logarithm and
- *             the bodies drawn large. DIRECTIONS are true: every planet and probe is on the
- *             right side of the Sun for the date on the clock, lit from the right side, and
- *             turned the right way.
+ *   a place            The body sits at the origin, always 6.371 scene units in radius — the
+ *                      size the Earth has in the tracker — so the camera, its limits and the
+ *                      close-up ground behave the same at every world. Everything round it is at
+ *                      TRUE scale: moons at their real distances and sizes, spacecraft on their
+ *                      real orbits, the parent planet hanging in a moon's sky.
+ *   the solar system   TRUE scale too (space/mapScale.ts holds the geometry and says why): one
+ *                      scene unit is 1,000 km, distance from the Sun is not squeezed, every body
+ *                      has its true radius and place, every orbit line is the ephemeris itself.
+ *                      It used to be a schematic (distance squeezed by a logarithm, bodies at
+ *                      made-up sizes, moons "beside" their planets); an astronomy professor's
+ *                      review (6 Dec 2026) asked for the real proportions.
+ *
+ * Two things follow from true scale, and most of what is particular to the solar system here
+ * is one or the other:
+ *
+ *   NOTHING IS BIG ENOUGH TO SEE. From any view that holds two planets, both are far smaller
+ *   than a pixel. So every body and craft whose disc is under ten pixels gets a MARKER of a
+ *   fixed size on screen (a ring in the planet's colour, a white dot for a moon or dwarf
+ *   planet, the craft's dot), which fades into the real disc as that grows. The marker and the
+ *   name under it are what is seen and clicked; no body is ever drawn larger than it is (unless
+ *   the visitor asks: Layers → "Enlarge bodies", every name then saying "×300"). Names give
+ *   way to each other by rank (Sun, planets, craft and dwarf planets, moons, small bodies), a
+ *   moon appears only once it is 20 px clear of its planet, and a click that misses everything
+ *   goes to the nearest marker within reach (pick).
+ *
+ *   THE NUMBERS ARE TOO BIG FOR THE GRAPHICS CARD. Neptune is 4.5 million scene units from the
+ *   Sun and one of its moons a fifth of a unit across; 32-bit numbers hold seven digits. So
+ *   every position is worked out in JavaScript's 64 bits from the Sun (`Item.at`) and handed to
+ *   the graphics card measured from a FLOATING ORIGIN (`origin`), which is kept on the point
+ *   the camera looks at: what the camera is near always has small coordinates (`Item.pos`).
+ *   Orbit lines are stored from a point of their own beside their body. Depth is the ordinary
+ *   24-bit buffer with both planes set each frame from what is in the picture (`tuneDepth`):
+ *   the near plane a tenth of the way to the nearest surface, the far plane just beyond the
+ *   farthest thing.
  *
  * Both are lists of "items" (a body or a craft with a position this frame), so name tags,
  * picking, following and the 3D model of a selected craft are written once. ui/places.ts keeps
@@ -43,6 +65,7 @@ import { BODIES, BODY_LIST } from '../../space/bodies.ts';
 import { craftPeriodMs, craftPosition } from '../../space/deep.ts';
 import { bodyAxes, bodyPosition, bodyRelative } from '../../space/ephem.ts';
 import { IMAGERY, UNSEEN } from '../../space/imagery.ts';
+import { drawnOffsetKm, drawnPositionKm, MAP_UNITS_PER_KM, NEAR_SHARE, orbitGoodMs, orbitJoin, orbitLine, orbitStretch, sizeFactor, THREAD_STEPS, threadReach, zoomPath, type OrbitLine } from '../../space/mapScale.ts';
 import { loadRovers, onRoversRefresh, roverPath } from '../../space/rovers.ts';
 import type { Body, BodyId, Craft, Vec } from '../../space/types.ts';
 import { easeIn, easeOut } from '../cameraRig.ts';
@@ -85,6 +108,8 @@ export interface SpaceOptions {
   roverPaths: boolean;
   /** Names of the constellations. */
   skyNames: boolean;
+  /** On the solar system: bodies drawn many times their size ("not to scale"; space/mapScale.ts). */
+  enlarged: boolean;
   /** For the craft being looked at: its orbit, its path over the ground, the ground that can see it, its 3D model. */
   selOrbit: boolean;
   selTrack: boolean;
@@ -123,21 +148,37 @@ const ROVER_PATH = 0xffc56e;
 const ROVER_PATH_CHOSEN = 0xffe2b0;
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-// ---- the map's scale -------------------------------------------------------------------------
+// ---- the solar system's scale ----------------------------------------------------------------
 //
-// Distance from the Sun, squeezed: equal steps on the map are equal RATIOS of distance, so
-// Mercury to Mars and Jupiter to Neptune each get a fair share of the picture and Voyager 1,
-// 170 times further out than the Earth, is still on it.
-const MAP_SCALE = 30;
-const mapRadius = (km: number): number => MAP_SCALE * Math.log(1 + km / AU / 0.3);
-/** How large each body is drawn on the map, scene units (nothing like true scale; just "big, middling, small"). */
-const MAP_SIZE: Partial<Record<BodyId, number>> = {
-  sun: 5, mercury: 1.3, venus: 2, earth: 2.1, mars: 1.6,
-  jupiter: 4.2, saturn: 3.5, uranus: 2.6, neptune: 2.5, pluto: 1.1,
-};
-/** How big a body's dot is when the camera has come to rest beside it on the map: its radius over the distance. */
-export const MAP_REST = 1 / 8;
-/** …and in a place, the ordinary whole-body view (further back on a phone, whose screen is narrow). */
+// True scale: 1 scene unit = 1,000 km (space/mapScale.ts). These are the few numbers the view
+// itself adds: how far out the camera may go, and the sizes ON SCREEN (pixels) at which a
+// marker stands in for a body, a moon is let into the picture, and a click still counts.
+const MAP_AU = AU * MAP_UNITS_PER_KM;
+/** As far out as the camera goes on the solar system: Voyager 1 is 170 AU away and still leaving. */
+const MAP_EXTENT = 500 * MAP_AU;
+/** What the standing views take in: out to Neptune (Pluto's long orbit runs over the edge), and out to Mars. */
+const MAP_WHOLE = 32 * MAP_AU, MAP_INNER = 1.75 * MAP_AU;
+/** A craft the map does not name is named once the camera is this near it. */
+const QUIET_NEAR = 1 * MAP_AU;
+/** Below this radius on screen a body's own disc is too small to see or hit: its marker shows instead (fading in from 6 px). */
+const STAND_IN_PX = 10;
+/** A moon's marker and name appear once it is this far from its planet on screen; its orbit line once the orbit is this wide. */
+const MOON_CLEAR_PX = 20;
+/** A tap: the pointer moved no further than this, and was down no longer. */
+const TAP_PX = 5, TAP_MS = 500;
+/** A click that misses every name and marker goes to the nearest one within this many pixels (a mouse, a finger). */
+const REACH_PX = 25, REACH_TOUCH_PX = 32;
+/**
+ * …"nearest" counted in pixels plus this, by rank (0 the Sun, 1 planets, 2 craft and dwarf
+ * planets, 3 moons, 4 small bodies): between a planet and its moon a few pixels apart, the
+ * planet is the easier to get. Stellarium's scheme.
+ */
+const RANK_PX = [0, 0, 3, 8, 12];
+/** How many more points an orbit line has than samples: the body's own, and THREAD_STEPS either side of it (threadOrbit). */
+const THREADED = 2 * THREAD_STEPS + 1;
+/** One wheel step changes the camera's height above what it looks at by this power of two (smoothed in moveCamera). */
+const ZOOM_STEP = 0.05;
+/** In a place, the ordinary whole-body view (further back on a phone, whose screen is narrow). */
 export const PLACE_REST = 1 / 4.4;
 export const PLACE_REST_PHONE = 1 / 8.5;
 /**
@@ -199,33 +240,83 @@ const idle = (run: () => void): void => {
 interface Item {
   target: Target;
   key: string;
-  pos: THREE.Vector3; // where it is this frame, world
-  radius: number; // drawn radius (0 for a craft)
+  /**
+   * Where it is this frame in this view's axes, from the view's fixed centre (the Sun on the
+   * solar system, the body of a place). On the solar system these are numbers up to tens of
+   * millions with detail under one: fine in JavaScript's 64 bits, too much for the graphics card.
+   */
+  at: THREE.Vector3;
+  /** …and from the view's floating origin (see `origin`): what is drawn. In a place the two are the same. */
+  pos: THREE.Vector3;
+  radius: number; // drawn radius, scene units (0 for a craft)
   tag: HTMLElement | null;
   mesh: BodyMesh | null;
   /** Is it drawn at all right now (far probes seen from the Sun's place are not; nor an asteroid outside its pass). */
   shown: boolean;
   centre: boolean;
-  /** On the map: a moon drawn beside its planet, this many places out (0 = not one). */
-  beside: number;
-  /** Has it been given its full map (the map view starts every body on a small one)? */
+  /** Has it been given its full map (the solar system starts every body on a small one)? */
   sharp: boolean;
-  /** The radius it was built with, and how much of that it is drawn at (see `place`, the map's dots). */
+  /** Its true radius in scene units, and how many times that it is drawn (1, or the solar system's "Enlarge bodies"). */
   base: number;
-  scale: number;
-  /** On the map: a craft that is only a dot (no name, no path) until it is near or chosen. */
+  grow: number;
+  /** How far its shape reaches beyond its mean radius, as a multiple of it: a flattened planet's equator, Saturn's rings. */
+  bulge: number;
+  reach: number;
+  /** On the solar system: a craft that is only a dot (no name, no path) until it is near or chosen. */
   quiet: boolean;
+  /** Whose name gives way, and who a near miss goes to (RANK_PX): 0 the Sun, 1 planets, 2 craft and dwarf planets, 3 moons, 4 small bodies. */
+  rank: number;
+  /** A moon's planet, when that is in this view too. */
+  planet: Item | null;
+  /** Bodies that can come between this one and the Sun (its planet, its moons, its sister moons), biggest first. */
+  family: Item[];
+  /** What its name tag reads (a body drawn enlarged says by how much). */
+  label: string;
+  // On screen this frame (updateTags), for the markers and for picking:
+  sx: number;
+  sy: number;
+  /** The radius of its disc, pixels. */
+  disc: number;
+  /** Nothing is in front of it. */
+  clear: boolean;
+  /** …and it is inside the picture. */
+  seen: boolean;
+  /** Its marker stands in for it (its disc is too small). */
+  marked: boolean;
+  /** A moon still too close to its planet to be picked out. */
+  crowded: boolean;
+  /** Its name is showing: its box begins this far below its centre (above it: a negative number) and is this wide. */
+  named: boolean;
+  drop: number;
+  width: number;
 }
 
 interface Flight {
   elapsed: number;
   duration: number;
   fromOffset: THREE.Vector3;
+  /** Where the look-at point starts, from the view's fixed centre (like `Item.at`). */
   fromTarget: THREE.Vector3;
   toOffset: THREE.Vector3;
   ease: (t: number) => number;
-  /** Where the look-at point ends up, if not on whatever is being followed. */
+  /** Where the look-at point ends up (from the fixed centre), if not on whatever is being followed. */
   toTarget: THREE.Vector3 | null;
+  /** A long way to go on the solar system: zoom out, travel, zoom back in as one curve (space/mapScale.ts, zoomPath). */
+  path: ReturnType<typeof zoomPath> | null;
+}
+
+/** One path in a view. */
+interface Path {
+  line: THREE.Line;
+  key: string;
+  /** The item the path is drawn round (a moon's planet), or null: the view's fixed centre. */
+  anchor: Item | null;
+  /** Where the line's own zero is, from that: a point ON the path, so the numbers near the body stay small. */
+  base: THREE.Vector3;
+  /** How far the path reaches from what it is drawn round, scene units (to tell how wide it is on screen). */
+  span: number;
+  /** For a planet's or a moon's orbit: the sampled trip, the stretch the body was last on, and when it was sampled. */
+  orbit: { id: BodyId; data: OrbitLine; world: Float64Array; samples: Float32Array; stretch: number; builtAt: number; enlarged: boolean } | null;
 }
 
 export class SpaceView {
@@ -246,6 +337,7 @@ export class SpaceView {
   private unitsPerKm = 1;
   private extent = 100; // how far out the view reaches, scene units
   private readonly sunDir = new THREE.Vector3(1, 0, 0); // towards the Sun, world (places only)
+  private sunKm = AU; // …and how far away it is, km
   private readonly sunSprite: THREE.Sprite;
   private readonly corona: THREE.Sprite;
   private readonly sunLight = new THREE.DirectionalLight(0xfff4e0, 2.4);
@@ -261,8 +353,20 @@ export class SpaceView {
   private readonly ray = new THREE.Raycaster();
   private modelKey = '';
   private modelKind: ModelKind = 'probe';
-  private dots: THREE.Points | null = null;
-  private lines: { line: THREE.Line; key: string; anchor: Item | null }[] = [];
+  private marks: THREE.Points | null = null; // the markers: every body and craft as a mark of a fixed size on screen (buildMarks)
+  private lines: Path[] = [];
+  /**
+   * The floating origin: where this view's scene coordinates are measured from, itself measured
+   * from the view's fixed centre. Always zero in a place. On the solar system it is moved onto
+   * the point the camera looks at every frame (`rebase`), so `controls.target` is always
+   * (0, 0, 0) there and whatever the camera is near has small, exact coordinates.
+   */
+  private readonly origin = new THREE.Vector3();
+  private zoomWant = 0; // wheel steps not yet carried out, as a power of two of the camera's height (the solar system)
+  private pointed: Item | null = null; // what the pointer is on (or a finger is down on): its name and marker are lit
+  private sun: Item | null = null; // the Sun's own item, on the solar system
+  private nowT = 0; // the clock at the last frame or build
+  private cellsBase = new THREE.Vector3(); // where the screening cells' own zero is, from the fixed centre
   private readonly localUp = new THREE.Vector3();
   private readonly upAxis = new THREE.Vector3();
   private flight: Flight | null = null;
@@ -272,11 +376,12 @@ export class SpaceView {
   private idle = 0;
   private interacting = false;
   private downAt: { x: number; y: number; time: number } | null = null;
+  /** Where a mouse pointer rests over the picture (null: none, or a button is down), and when what is under it was last worked out. */
+  private rest: { x: number; y: number; checked: number } | null = null;
   private lastTap = { key: '', time: 0 };
   private builtAt = 0;
   private linked = new Set<string>();
   private surface = false; // cloud-covered worlds are shown by their ground instead
-  private snap = true; // size the map's dots outright on the next frame (a new view, a camera that was just placed)
   private readonly shift = { x: 0, y: 0, wantX: 0, wantY: 0 }; // how far the picture is moved aside, fractions of the screen
   private readonly scratch = new THREE.Vector3();
   private readonly vecA = new THREE.Vector3();
@@ -284,7 +389,7 @@ export class SpaceView {
   private ground: GroundTiles | null = null; // close-up ground of the place's body, where its map is served in tiles
   private sharpGround = true; // the Layers switch (Settings.sharpGround)
   private lastT = 0; // the clock at the previous frame, to tell how fast time is running
-  private options: SpaceOptions = { orbits: true, craftOrbits: true, names: true, craft: true, moons: true, allCraft: false, sites: true, roverPaths: true, skyNames: true, selOrbit: true, selTrack: false, selFootprint: false, selModel: true };
+  private options: SpaceOptions = { orbits: true, craftOrbits: true, names: true, craft: true, moons: true, allCraft: false, sites: true, roverPaths: true, skyNames: true, enlarged: false, selOrbit: true, selTrack: false, selFootprint: false, selModel: true };
   private skyRoot: HTMLElement | null = null; // constellation names, made on first use
   private readonly skyTags: { tag: HTMLElement; direction: THREE.Vector3 }[] = [];
   private track: THREE.Line | null = null; // the selected craft's path over the ground (a child of the body, so it turns with it)
@@ -352,18 +457,32 @@ export class SpaceView {
     });
 
     canvas.addEventListener('pointerdown', (event) => {
-      if (this.live) this.downAt = { x: event.clientX, y: event.clientY, time: performance.now() };
+      if (!this.live) return;
+      this.downAt = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+      this.rest = null;
+      // A finger has no hover: what it comes down on lights up and shows its card while it is down.
+      if (event.pointerType === 'touch' && event.isPrimary) this.point(this.pick(event.clientX, event.clientY, true), event.clientX, event.clientY);
     });
-    // Pointing at something that can be clicked: the hand cursor and a hover card (the same
-    // test as a click, at most every 50 ms; a mouse only, a finger has no hover).
+    // Pointing at something that can be clicked: its name and marker light up, the hand cursor
+    // and a hover card show (the same test as a click, at most every 50 ms). Nothing changes
+    // SIZE under the pointer: enlarging on hover was considered and turned down — it cannot work
+    // on a touch screen or a dome, it hides the neighbours exactly where they crowd (moons), and
+    // it would bring false sizes back into a picture whose point is the true ones.
     let hoverAt = 0;
     canvas.addEventListener('pointermove', (event) => {
-      if (!this.live || event.pointerType === 'touch') return;
+      if (!this.live) return;
+      if (event.pointerType === 'touch') {
+        const down = this.downAt;
+        if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > TAP_PX) this.point(null, 0, 0); // a drag, not a press
+        return;
+      }
       if (event.buttons !== 0) {
-        this.host.onHover(null, 0, 0); // dragging the view
+        this.rest = null;
+        this.point(null, 0, 0); // dragging the view
         return;
       }
       const now = performance.now();
+      this.rest = { x: event.clientX, y: event.clientY, checked: now };
       // What is under the pointer is worked out at most 20 times a second (it is a pick through
       // every item), but the card follows the pointer on every event: moved only with the test,
       // it trailed the pointer in 50 ms jumps and looked like a low frame rate.
@@ -372,22 +491,31 @@ export class SpaceView {
         return;
       }
       hoverAt = now;
-      const item = this.pick(event.clientX, event.clientY);
+      const item = this.pick(event.clientX, event.clientY, false);
       canvas.style.cursor = item ? 'pointer' : '';
-      this.host.onHover(item ? item.target : null, event.clientX, event.clientY);
+      this.point(item, event.clientX, event.clientY);
     });
     canvas.addEventListener('pointerleave', () => {
-      if (this.live) this.host.onHover(null, 0, 0);
+      this.rest = null;
+      if (this.live) this.point(null, 0, 0);
+    });
+    canvas.addEventListener('pointercancel', () => {
+      this.downAt = null;
+      if (this.live) this.point(null, 0, 0);
     });
     canvas.addEventListener('pointerup', (event) => {
       const down = this.downAt;
       this.downAt = null;
+      const touch = event.pointerType === 'touch';
+      if (touch && this.live) this.point(null, 0, 0);
       if (!this.live || !down) return;
-      if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6 || performance.now() - down.time > 600) return; // a drag, not a tap
-      this.tap(this.pick(event.clientX, event.clientY));
+      // (The times are the events' own, when the finger really came down and went up: on a slow
+      // machine the two are HANDLED a frame apart, and a quick tap was taken for a long press.)
+      if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > TAP_PX || event.timeStamp - down.time > TAP_MS) return; // a drag or a long press, not a tap
+      this.tap(this.pick(event.clientX, event.clientY, touch));
     });
     // Zooming past either end of a view carries on into the next one: out of a place to the
-    // map, and on the map into the body the camera has been brought right up to.
+    // solar system, and there into the body the camera has been brought right up to.
     const pastEdge = (outwards: boolean): boolean => {
       if (!this.live || this.flight) return false;
       const distance = this.camera.position.distanceTo(this.controls.target);
@@ -396,7 +524,26 @@ export class SpaceView {
       else return false;
       return true;
     };
-    canvas.addEventListener('wheel', (event) => void pastEdge(event.deltaY > 0), { passive: true });
+    // The wheel. In a place OrbitControls zooms (moveCamera sets its pace by height). On the solar
+    // system the distances run from a moon's radius to Voyager's, and a step must be the same
+    // share of the camera's HEIGHT above what it looks at all the way; so the wheel is taken here,
+    // before OrbitControls sees it (a capturing listener on the same element runs first), added
+    // up in `zoomWant`, and carried out smoothly in moveCamera. Turning the wheel fast counts
+    // for more (up to four times): at a twentieth of a doubling a step, the whole solar system
+    // to a moon's surface would otherwise be four hundred steps.
+    canvas.addEventListener('wheel', (event) => {
+      if (!this.live) return;
+      const outwards = event.deltaY > 0;
+      if (pastEdge(outwards)) return;
+      if (this.where?.kind !== 'system' || event.deltaY === 0) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.flight = null;
+      this.idle = 0;
+      const steps = Math.min(Math.abs(event.deltaY) * (event.deltaMode === 1 ? 33 : 1), 300) / 100; // (deltaMode 1: lines, about three a step)
+      const hurry = 1 + Math.min(3, Math.abs(this.zoomWant) / 0.25);
+      this.zoomWant += (outwards ? 1 : -1) * ZOOM_STEP * steps * hurry;
+    }, { capture: true, passive: false });
     // The same with two fingers: a pinch that begins at the edge of a view and keeps going.
     // (One change of scene per pinch: `spent` stops a long pinch from skipping two steps.)
     const spread = (event: TouchEvent) => Math.hypot(event.touches[0].clientX - event.touches[1].clientX, event.touches[0].clientY - event.touches[1].clientY);
@@ -449,7 +596,38 @@ export class SpaceView {
 
   /** The Layers switches that apply away from the tracker. */
   setOptions(options: SpaceOptions): void {
+    const resized = options.enlarged !== this.options.enlarged;
     this.options = options;
+    if (!resized || this.where?.kind !== 'system') return;
+    // "Enlarge bodies" was switched: every body takes its other size (its moons move out or back
+    // with it, in locate), and the camera, which may now be inside the one it was beside, goes
+    // to the usual distance from it.
+    for (const item of this.items) this.applyGrow(item);
+    this.place(this.nowT);
+    this.limits();
+    if (this.focus?.kind === 'body') this.setFocus(this.focus, this.nowT, this.live ? 1.2 : 0);
+  }
+
+  /** Draw a body of the solar system at its true size, or enlarged (space/mapScale.ts), and say so in its name. */
+  private applyGrow(item: Item): void {
+    if (item.target.kind !== 'body' || !item.mesh) return;
+    const body = item.target.body;
+    item.grow = sizeFactor(body, this.options.enlarged && this.where?.kind === 'system');
+    item.radius = item.base * item.grow;
+    item.mesh.mesh.scale.setScalar(item.grow);
+    // The rings are a child of the mesh and grow with it; the two shaders that cast shadows
+    // between planet and rings work in scene units and are told.
+    const ring = IMAGERY[body.id]?.ring;
+    if (ring && item.mesh.ring && item.mesh.ringUniforms) {
+      const units = (item.base / body.radiusKm) * item.grow;
+      (item.mesh.uniforms.uRing.value as THREE.Vector3).set(ring.innerKm * units, ring.outerKm * units, 0.85);
+      item.mesh.ringUniforms.uPlanetRadius.value = item.radius * item.bulge;
+    }
+    const label = item.grow > 1 ? `${body.name} ×${Math.round(item.grow)}` : body.name;
+    if (label !== item.label) {
+      item.label = label;
+      if (item.tag) item.tag.textContent = label;
+    }
   }
 
   /**
@@ -491,13 +669,15 @@ export class SpaceView {
     this.clear();
     this.where = where;
     this.builtAt = tMs;
+    // (A rebuild keeps the floating origin with the camera; anything else starts from the centre.)
+    if (!keepCamera || where.kind === 'place') this.origin.set(0, 0, 0);
     if (where.kind === 'system') this.buildMap(tMs);
     else this.buildPlace(where.body, tMs);
     this.place(tMs);
     this.focus = focus && this.items.some((item) => item.key === targetKey(focus)) ? focus : null;
     if (!keepCamera) this.homeCamera();
-    this.snap = true;
     this.limits();
+    this.tuneDepth();
   }
 
   /** Put everything away (the view is then not drawn or updated). */
@@ -514,15 +694,18 @@ export class SpaceView {
       item.mesh?.dispose();
     }
     this.items = [];
+    this.sun = null;
+    this.pointed = null;
+    this.zoomWant = 0;
     for (const { line } of this.lines) {
       line.geometry.dispose();
       (line.material as THREE.Material).dispose();
     }
     this.lines = [];
-    if (this.dots) {
-      this.dots.geometry.dispose();
-      (this.dots.material as THREE.Material).dispose();
-      this.dots = null;
+    if (this.marks) {
+      this.marks.geometry.dispose();
+      (this.marks.material as THREE.Material).dispose();
+      this.marks = null;
     }
     this.content.clear();
     this.modelHolder.clear();
@@ -543,17 +726,26 @@ export class SpaceView {
     return this.kit.quality === 'high' ? 128 : this.kit.quality === 'balanced' ? 96 : 64;
   }
 
-  private addBody(body: Body, radius: number, centre: boolean, detail: 'full' | 'small' | 'none'): Item {
-    const mesh = createBody(body.id, body.color, radius, centre ? this.segments : 64);
+  private addBody(body: Body, radius: number, centre: boolean, detail: 'full' | 'small' | 'none', segments = centre ? this.segments : 64): Item {
+    // The giant planets are flattened by their spin, and drawn so (bodyMesh.ts).
+    const spheroid: [number, number] | null = body.spheroid ? [body.spheroid[0] / body.radiusKm, body.spheroid[1] / body.radiusKm] : null;
+    const mesh = createBody(body.id, body.color, radius, segments, spheroid);
     this.content.add(mesh.mesh);
-    const item: Item = { target: { kind: 'body', body }, key: `body:${body.id}`, pos: new THREE.Vector3(), radius, tag: null, mesh, shown: true, centre, beside: 0, sharp: false, base: radius, scale: 1, quiet: false };
+    const ring = IMAGERY[body.id]?.ring;
+    const bulge = spheroid ? spheroid[0] : 1;
+    const item: Item = {
+      target: { kind: 'body', body }, key: `body:${body.id}`, at: new THREE.Vector3(), pos: new THREE.Vector3(), radius, tag: null, mesh, shown: true, centre, sharp: false,
+      base: radius, grow: 1, bulge, reach: Math.max(bulge, ring ? ring.outerKm / body.radiusKm : 1), quiet: false,
+      rank: body.kind === 'star' ? 0 : body.kind === 'planet' ? 1 : body.kind === 'dwarf' ? 2 : 3, planet: null, family: [], label: body.name,
+      sx: 0, sy: 0, disc: 0, clear: false, seen: false, marked: false, crowded: false, named: false, drop: 0, width: 0,
+    };
     const map = this.where?.kind === 'system';
-    if (!centre || map) item.tag = this.makeTag(item, body.name, body.kind === 'moon' && map ? 'is-minor' : 'is-body');
+    if (!centre) item.tag = this.makeTag(item, body.name, body.kind === 'moon' && map ? 'is-minor' : 'is-body');
     this.items.push(item);
     if (detail === 'full') this.sharpen(item);
     else if (detail === 'small') {
-      // The map starts every body on a small copy of its map (a few kilobytes each); the one the
-      // camera goes up to is given the full one then. If there is no small copy, the full one.
+      // The solar system starts every body on a small copy of its map (a few kilobytes each); the
+      // one the camera goes up to is given the full one then. If there is no small copy, the full one.
       const imagery = IMAGERY[body.id];
       if (imagery) {
         this.loadMap(this.smallFace(body.id), (texture) => {
@@ -561,8 +753,23 @@ export class SpaceView {
           else if (!texture) this.sharpen(item);
         });
       }
+      this.ringFor(item); // (Saturn without its rings is not Saturn, from however far)
     }
     return item;
+  }
+
+  /** Saturn's rings: a flat annulus at its true radii, a child of the planet's mesh. */
+  private ringFor(item: Item): void {
+    if (item.target.kind !== 'body' || !item.mesh) return;
+    const body = item.target.body, mesh = item.mesh;
+    const ring = IMAGERY[body.id]?.ring;
+    if (!ring) return;
+    this.loadMap(ring.strip, (strip) => {
+      if (!strip || !this.items.includes(item) || mesh.ring) return;
+      const units = item.base / body.radiusKm;
+      addRing(mesh, strip, ring.innerKm * units, ring.outerKm * units, item.base * item.bulge, body.spheroid ? body.spheroid[0] / body.spheroid[1] : 1);
+      this.applyGrow(item);
+    });
   }
 
   /**
@@ -649,20 +856,37 @@ export class SpaceView {
         });
       });
     }
-    const ring = imagery.ring;
-    if (ring) {
-      const scale = item.radius / body.radiusKm;
-      this.loadMap(ring.strip, (strip) => {
-        if (strip && here() && !mesh.ring) addRing(mesh, strip, ring.innerKm * scale, ring.outerKm * scale, item.radius);
-      });
-    }
+    this.ringFor(item);
   }
 
   private addCraft(craft: Craft): Item {
-    const item: Item = { target: { kind: 'craft', craft }, key: `craft:${craft.id}`, pos: new THREE.Vector3(), radius: 0, tag: null, mesh: null, shown: true, centre: false, beside: 0, sharp: false, base: 0, scale: 1, quiet: this.where?.kind === 'system' && !HEADLINE.has(craft.id) };
+    const quiet = this.where?.kind === 'system' && !HEADLINE.has(craft.id);
+    const item: Item = {
+      target: { kind: 'craft', craft }, key: `craft:${craft.id}`, at: new THREE.Vector3(), pos: new THREE.Vector3(), radius: 0, tag: null, mesh: null, shown: true, centre: false, sharp: false,
+      base: 0, grow: 1, bulge: 1, reach: 1, quiet,
+      rank: quiet || craft.passing || craft.site ? 4 : 2, planet: null, family: [], label: craft.short,
+      sx: 0, sy: 0, disc: 0, clear: false, seen: false, marked: false, crowded: false, named: false, drop: 0, width: 0,
+    };
     item.tag = this.makeTag(item, craft.short, craft.site ? 'is-craft is-site' : craft.passing ? 'is-craft is-rock' : craft.status === 'silent' ? 'is-craft is-silent' : 'is-craft');
     this.items.push(item);
     return item;
+  }
+
+  /**
+   * Who belongs with whom, once every body of a view exists: each moon's planet, and for the
+   * shadows, the bodies that can come between each one and the Sun (its planet, its moons, its
+   * sister moons).
+   */
+  private relate(): void {
+    const bodies = this.items.filter((item) => item.mesh !== null && item.target.kind === 'body');
+    const of = (item: Item): Body => (item.target as { body: Body }).body;
+    for (const item of bodies) {
+      const body = of(item);
+      item.planet = body.parent && body.parent !== 'sun' ? this.item(`body:${body.parent}`) : null;
+      item.family = bodies
+        .filter((other) => other !== item && of(other).kind !== 'star' && (of(other).id === body.parent || of(other).parent === body.id || (body.kind === 'moon' && of(other).parent === body.parent)))
+        .sort((a, b) => b.base - a.base);
+    }
   }
 
   private makeTag(item: Item, text: string, className: string): HTMLElement {
@@ -671,6 +895,9 @@ export class SpaceView {
     tag.className = `sp-tag ${className}`;
     tag.textContent = text;
     if (this.linked.has(item.key)) tag.classList.add('is-linked');
+    // Clicks and taps are worked out on the canvas (pick), where the name and its marker are one
+    // target and a drag can begin anywhere; the tag itself takes no pointer (space.css). It is
+    // still a button so that the keyboard can reach it.
     tag.addEventListener('click', () => this.tap(item));
     this.tagRoot.append(tag);
     return tag;
@@ -717,59 +944,59 @@ export class SpaceView {
     for (const craft of this.crafts) if (craft.centre === id) this.addCraft(craft);
     this.roverPaths(id);
 
+    this.relate();
     this.drawLines(tMs);
     let reach = R * 8;
     this.casters = this.items.filter((item) => item.mesh && item.target.kind === 'body' && item.target.body.id !== 'sun').sort((a, b) => b.radius - a.radius);
     this.place(tMs);
     for (const item of this.items) reach = Math.max(reach, item.pos.length() * 1.5);
     this.extent = Math.min(reach, 60000);
-    this.buildDots();
+    this.buildMarks();
     const star = id === 'sun';
     this.corona.visible = star;
     this.corona.scale.setScalar(R * 5.2);
     this.corona.position.set(0, 0, 0);
     this.sunSprite.visible = !star;
+    const far = this.sunSprite.material as THREE.SpriteMaterial;
+    if (!far.sizeAttenuation) {
+      far.sizeAttenuation = true;
+      far.needsUpdate = true;
+    }
+    // The ordinary depth range and sky of a place (the solar system sets its own each frame: tuneDepth).
+    delete this.camera.userData.depth;
+    this.camera.far = 200000;
+    this.camera.updateProjectionMatrix();
+    this.backdrop.scale.setScalar(1);
   }
 
   private buildMap(tMs: number): void {
     // The planets' common plane lies flat: the pole of the ecliptic is the screen's vertical.
     const tilt = 23.4393 * (Math.PI / 180);
     this.frame.setFromUnitVectors(this.scratch.set(0, Math.cos(tilt), Math.sin(tilt)), UP);
-    this.unitsPerKm = 0;
+    this.unitsPerKm = MAP_UNITS_PER_KM;
     const detail = this.kit.quality === 'fast' ? 'none' : 'small';
+    // Every body the app knows, at its true radius: the Sun, the planets, Pluto and all 35 moons
+    // (a plain coloured ball where there is no map, as in a place). None of them is "the body in
+    // the middle" the way a place has one: the Sun is looked at and gone into like any other.
     for (const body of BODY_LIST) {
-      const size = MAP_SIZE[body.id];
-      if (size !== undefined) {
-        this.addBody(body, size, body.id === 'sun', detail);
-      } else if (body.visitable && body.parent && MAP_SIZE[body.parent] !== undefined) {
-        // A moon that can be visited is drawn beside its planet — on its true side, but nothing
-        // like its true distance, which at this scale is inside the planet's dot.
-        const beside = this.items.filter((other) => other.beside > 0 && (other.target as { body: Body }).body.parent === body.parent).length + 1;
-        const item = this.addBody(body, THREE.MathUtils.clamp(MAP_SIZE[body.parent]! * 0.2, 0.42, 0.72), false, detail);
-        item.beside = beside;
-      }
+      const item = this.addBody(body, body.radiusKm * MAP_UNITS_PER_KM, false, detail, body.kind === 'moon' ? 48 : this.segments);
+      if (body.id === 'sun') this.sun = item;
     }
+    for (const item of this.items) this.applyGrow(item);
     for (const craft of this.crafts) if (craft.centre === 'sun') this.addCraft(craft);
+    this.relate();
     this.drawLines(tMs);
-    this.extent = 620;
-    this.buildDots();
+    this.extent = MAP_EXTENT;
+    this.buildMarks();
+    // The Sun's light: its corona round the true disc (sized each frame, with the disc), and a
+    // glow of a fixed size on screen that stands in for the disc while that is too small to see.
     this.corona.visible = true;
-    this.corona.scale.setScalar(MAP_SIZE.sun! * 5.2);
-    this.corona.position.set(0, 0, 0);
-    this.sunSprite.visible = false;
-  }
-
-  /** A heliocentric position (km) → its place on the map. */
-  private mapPoint(v: Vec, out: THREE.Vector3): THREE.Vector3 {
-    const km = Math.hypot(v[0], v[1], v[2]);
-    return this.toWorld(v, km > 1 ? mapRadius(km) / km : 0, out);
-  }
-
-  /** `count` points along one period (or any span) of something that moves, starting now. */
-  private sample(spanMs: number, count: number, tMs: number, at: (t: number) => THREE.Vector3): Float32Array {
-    const points = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) at(tMs + (spanMs * i) / count).toArray(points, i * 3);
-    return points;
+    this.sunSprite.visible = true;
+    const far = this.sunSprite.material as THREE.SpriteMaterial;
+    if (far.sizeAttenuation) {
+      far.sizeAttenuation = false;
+      far.needsUpdate = true;
+    }
   }
 
   /**
@@ -779,19 +1006,19 @@ export class SpaceView {
    * one point near the planet and the line ran straight THROUGH it (the owner asked whether
    * Juno was "going through Jupiter"; the craft itself was always placed right).
    */
-  private sampleOrbit(period: number, tMs: number, at: (t: number) => THREE.Vector3): Float32Array {
+  private sampleOrbit(period: number, tMs: number, at: (t: number) => THREE.Vector3, base: THREE.Vector3): Float32Array {
     const BASE = 240, TURN = 0.04, DEPTH = 8; // a point at least every 2.3° round the centre
     const out: number[] = [];
     const fill = (t0: number, p0: THREE.Vector3, t1: number, p1: THREE.Vector3, depth: number): void => {
       if (depth >= DEPTH || p0.angleTo(p1) <= TURN) return;
       const tm = (t0 + t1) / 2, pm = at(tm).clone();
       fill(t0, p0, tm, pm, depth + 1);
-      out.push(pm.x, pm.y, pm.z);
+      out.push(pm.x - base.x, pm.y - base.y, pm.z - base.z);
       fill(tm, pm, t1, p1, depth + 1);
     };
     let t0 = tMs, p0 = at(tMs).clone();
     for (let i = 1; i <= BASE; i++) {
-      out.push(p0.x, p0.y, p0.z);
+      out.push(p0.x - base.x, p0.y - base.y, p0.z - base.z); // (the turn is judged round the centre; the points are kept from `base`)
       const t1 = tMs + (period * i) / BASE, p1 = at(t1).clone();
       fill(t0, p0, t1, p1, 0);
       t0 = t1;
@@ -801,33 +1028,171 @@ export class SpaceView {
   }
 
   /**
-   * Every path in this view, drawn from `tMs` on: at a place, everything here that circles
-   * something else here (moons round their planet; from the Sun, the planets, at true scale) and
-   * each craft round this body; on the map, each planet round the Sun and each craft between
-   * them. Separate from build() so that a clock running at a month a second can renew the
-   * paths alone (refreshLines) instead of rebuilding every world and reloading its map.
+   * Every path in this view: at a place, everything here that circles something else here
+   * (moons round their planet; from the Sun, the planets) and each craft round this body; on the
+   * solar system, each planet round the Sun, each moon round its planet and each craft between
+   * them. All of it true scale, straight from the ephemeris. Separate from build() so that a
+   * clock running at a month a second can renew the paths alone (refreshLines) instead of
+   * rebuilding every world and reloading its map.
    */
   private drawLines(tMs: number): void {
     const where = this.where;
     if (!where) return;
+    this.locate(tMs); // the paths are stored from where their bodies are now
+    const map = where.kind === 'system';
     for (const item of this.items) {
-      if (where.kind === 'system') {
-        if (item.target.kind === 'craft') this.craftLine(item, tMs, (v) => this.mapPoint(v, this.scratch));
-        else if (item.target.body.id !== 'sun' && item.beside === 0 && MAP_SIZE[item.target.body.id] !== undefined) {
-          const body = item.target.body;
-          this.addLine(this.sample(body.periodDays * DAY, 256, tMs, (t) => this.mapPoint(bodyPosition(body.id, t, this.vec), this.scratch)), item.key, body.color, 0.26, null, true);
+      if (item.target.kind === 'craft') {
+        this.craftLine(item, tMs);
+        continue;
+      }
+      const body = item.target.body;
+      if (item.centre || !body.parent) continue;
+      // What it goes round: the view's own centre (the Sun on the solar system, the body of a
+      // place), or its planet, which moves, and takes the line with it.
+      const round = map ? 'sun' : where.body;
+      const anchor = body.parent === round ? null : item.planet;
+      if (body.parent !== round && !anchor) continue;
+      const path = this.addLine(new Float32Array(3), item.key, body.color, 0.3, anchor, true);
+      (path.line.material as THREE.LineBasicMaterial).vertexColors = true; // (each point's own opacity: renewOrbit)
+      path.orbit = { id: body.id, data: { times: new Float64Array(0), points: new Float64Array(0) }, world: new Float64Array(0), samples: new Float32Array(0), stretch: -2, builtAt: -Infinity, enlarged: false };
+      this.renewOrbit(path, item, tMs); // (sizes the line and fills it)
+    }
+  }
+
+  /**
+   * Sample a body's orbit afresh round the present moment (space/mapScale.ts, orbitLine): one
+   * trip, the body inside it. The points are kept in 64-bit numbers, in scene units from what
+   * the body circles; what the graphics card gets is made from them by rebaseOrbit.
+   */
+  private renewOrbit(path: Path, item: Item, tMs: number): void {
+    const orbit = path.orbit;
+    if (!orbit) return;
+    const map = this.where?.kind === 'system';
+    const enlarged = map && this.options.enlarged;
+    const data = orbitLine(orbit.id, tMs, enlarged);
+    const count = data.points.length / 3;
+    if (orbit.samples.length !== count * 3) {
+      orbit.world = new Float64Array(count * 3);
+      orbit.samples = new Float32Array(count * 3);
+      // More points than samples: the body's own, and a few either side of it (threadOrbit).
+      path.line.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array((count + THREADED) * 3), 3));
+      path.line.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array((count + THREADED) * 4), 4));
+    }
+    // An orbit that does not meet itself after one trip (the Moon's, by 2 % of its distance) is
+    // not drawn with a step in it: its line fades out towards its two ends, half a trip from the body.
+    const shade = path.line.geometry.getAttribute('color') as THREE.BufferAttribute;
+    const open = orbitJoin(data) > 1e-3;
+    const last = count + THREADED - 1;
+    for (let i = 0; i <= last; i++) {
+      const fromEnd = Math.min(i, last - i) / count;
+      shade.setXYZW(i, 1, 1, 1, open ? THREE.MathUtils.smoothstep(fromEnd, 0, 0.04) : 1);
+    }
+    shade.needsUpdate = true;
+    const units = map ? MAP_UNITS_PER_KM : this.unitsPerKm;
+    let span = 0;
+    for (let i = 0; i < count; i++) {
+      this.vec[0] = data.points[i * 3];
+      this.vec[1] = data.points[i * 3 + 1];
+      this.vec[2] = data.points[i * 3 + 2];
+      this.toWorld(this.vec, units, this.scratch);
+      span = Math.max(span, this.scratch.length());
+      this.scratch.toArray(orbit.world, i * 3);
+    }
+    orbit.data = data;
+    orbit.builtAt = tMs;
+    orbit.enlarged = enlarged;
+    path.span = span;
+    this.rebaseOrbit(path, item);
+    this.threadOrbit(path, item, tMs);
+  }
+
+  /**
+   * Measure a line's points from where its body is now. The graphics card works in 32-bit
+   * numbers, good to one part in sixteen million: measured from the Sun, Neptune's orbit (4.5
+   * million units out) would come in steps of half a unit, 500 km, and so would the camera's
+   * own place beside it, so the line would jump about as the view turned. Measured from the
+   * body, the numbers near the body are small and exact; the far side of the orbit is still
+   * coarse, and is never seen from close by. Done again whenever the body has moved 64 of its
+   * own radii from the point the line was measured from (threadOrbit).
+   */
+  private rebaseOrbit(path: Path, item: Item): void {
+    const orbit = path.orbit;
+    if (!orbit) return;
+    path.base.copy(item.at);
+    if (path.anchor) path.base.sub(path.anchor.at);
+    const { x, y, z } = path.base, world = orbit.world, samples = orbit.samples;
+    for (let i = 0; i < world.length; i += 3) {
+      samples[i] = world[i] - x;
+      samples[i + 1] = world[i + 1] - y;
+      samples[i + 2] = world[i + 2] - z;
+    }
+    orbit.stretch = -2; // (the line's own copy is filled again by threadOrbit)
+  }
+
+  /**
+   * Run a body's orbit line through the body. Between two samples the line is a straight chord,
+   * and a chord of Neptune's orbit passes 43,000 km inside the true curve: seen from beside the
+   * planet, it would not be on its own orbit. So the line has more points than it has samples:
+   * each frame one is put where the body is, between the two samples either side of it, and
+   * while the camera is beside the body a ladder of others at 4, 16, 64 … radii along the true
+   * path either way (space/mapScale.ts, THREAD_STEPS, which says why). Points of the ladder
+   * that are not wanted (the camera is far off, or they would lie beyond the next sample) sit
+   * on the sample on their side, where they add nothing.
+   */
+  private threadOrbit(path: Path, item: Item, tMs: number): void {
+    const orbit = path.orbit;
+    if (!orbit) return;
+    this.scratch.copy(item.at).sub(path.base);
+    if (path.anchor) this.scratch.sub(path.anchor.at);
+    if (this.scratch.length() > 64 * item.base) {
+      this.rebaseOrbit(path, item);
+      this.scratch.set(0, 0, 0);
+    }
+    const position = path.line.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const array = position.array as Float32Array;
+    const samples = orbit.samples, times = orbit.data.times;
+    const stretch = orbitStretch(orbit.data, tMs);
+    const at = stretch < 0 ? 0 : stretch + 1; // how many samples come before the threaded points
+    if (stretch !== orbit.stretch) {
+      array.set(samples.subarray(0, at * 3), 0);
+      array.set(samples.subarray(at * 3), (at + THREADED) * 3);
+      orbit.stretch = stretch;
+    }
+    if (stretch < 0) {
+      // Off the sampled trip (until the line is renewed): every threaded point doubles the first sample.
+      for (let i = 0; i < THREADED; i++) array.set(samples.subarray(0, 3), i * 3);
+      position.needsUpdate = true;
+      return;
+    }
+    const middle = at + THREAD_STEPS;
+    const hereX = this.scratch.x, hereY = this.scratch.y, hereZ = this.scratch.z;
+    array[middle * 3] = hereX;
+    array[middle * 3 + 1] = hereY;
+    array[middle * 3 + 2] = hereZ;
+    // The ladder, only while the camera is nearer the body than the stretch of line is long.
+    const k = stretch * 3;
+    const chord = Math.hypot(samples[k + 3] - samples[k], samples[k + 4] - samples[k + 1], samples[k + 5] - samples[k + 2]);
+    const span = times[stretch + 1] - times[stretch];
+    const beside = item.base > 0 && chord > 0 && this.camera.position.distanceTo(item.pos) < chord;
+    const map = this.where?.kind === 'system';
+    const units = map ? MAP_UNITS_PER_KM : this.unitsPerKm;
+    const enlarged = map && this.options.enlarged;
+    for (let j = 1; j <= THREAD_STEPS; j++) {
+      const dt = beside ? (threadReach(item.base, j) / chord) * span : Infinity; // (the time it takes the body to go that far)
+      for (const side of [-1, 1]) {
+        const slot = (middle + side * j) * 3;
+        const when = tMs + side * dt;
+        if (when > times[stretch] && when < times[stretch + 1]) {
+          this.toWorld(drawnOffsetKm(orbit.id, when, enlarged, this.vec), units, this.scratch).sub(path.base).toArray(array, slot);
+        } else {
+          const sample = side < 0 ? k : k + 3;
+          array[slot] = samples[sample];
+          array[slot + 1] = samples[sample + 1];
+          array[slot + 2] = samples[sample + 2];
         }
-      } else if (item.target.kind === 'body') {
-        const other = item.target.body;
-        if (item.centre || !other.parent) continue;
-        const anchor = other.parent === where.body ? null : this.items.find((candidate) => candidate.key === `body:${other.parent}`) ?? null;
-        if (other.parent !== where.body && !anchor) continue;
-        const points = this.sample(other.periodDays * DAY, 240, tMs, (t) => this.toWorld(bodyRelative(other.id, other.parent!, t, this.vec), this.unitsPerKm, this.scratch));
-        this.addLine(points, item.key, other.color, 0.3, anchor, true);
-      } else {
-        this.craftLine(item, tMs, (v) => this.toWorld(v, this.unitsPerKm, this.scratch));
       }
     }
+    position.needsUpdate = true;
   }
 
   /** Renew the paths only (a long way on in time); the worlds, their maps and the camera stay as they are. */
@@ -842,35 +1207,39 @@ export class SpaceView {
     this.builtAt = tMs;
   }
 
-  private craftLine(item: Item, tMs: number, toScene: (v: Vec) => THREE.Vector3): void {
+  private craftLine(item: Item, tMs: number): void {
     if (item.target.kind !== 'craft') return;
     const craft = item.target.craft;
     const motion = craft.motion;
     if (motion.type === 'surface') return;
-    const at = (t: number) => toScene(craftPosition(craft, t, this.vec).pos);
+    const map = this.where?.kind === 'system';
+    const units = map ? MAP_UNITS_PER_KM : this.unitsPerKm;
+    // Stored from where the craft is now (see renewOrbit for why): nothing to take off in a place.
+    const base = map ? item.at.clone() : new THREE.Vector3();
+    const at = (t: number) => this.toWorld(craftPosition(craft, t, this.vec).pos, units, this.scratch);
     let points: Float32Array;
     let closed = false;
     if (motion.type === 'samples') {
       const total = motion.xyz.length / 3;
       const count = Math.min(total, 360);
       points = new Float32Array(count * 3);
-      for (let i = 0; i < count; i++) at(motion.t0Ms + (motion.stepMs * i * (total - 1)) / Math.max(1, count - 1)).toArray(points, i * 3);
+      for (let i = 0; i < count; i++) at(motion.t0Ms + (motion.stepMs * i * (total - 1)) / Math.max(1, count - 1)).sub(base).toArray(points, i * 3);
     } else {
       const period = craftPeriodMs(craft);
       if (period !== null && period < 40 * 365.25 * DAY) {
-        points = this.sampleOrbit(period, tMs, at);
+        points = this.sampleOrbit(period, tMs, at, base);
         closed = true;
       } else {
         // Leaving for good (or on a very long orbit): where it has come from and where it is going.
         const span = 8 * 365.25 * DAY;
         points = new Float32Array(160 * 3);
-        for (let i = 0; i < 160; i++) at(tMs - span / 2 + (span * i) / 159).toArray(points, i * 3);
+        for (let i = 0; i < 160; i++) at(tMs - span / 2 + (span * i) / 159).sub(base).toArray(points, i * 3);
       }
     }
-    this.addLine(points, item.key, craft.passing ? [0.78, 0.7, 0.62] : craft.status === 'silent' ? [0.5, 0.56, 0.66] : [1, 0.78, 0.46], 0.34, null, closed);
+    this.addLine(points, item.key, craft.passing ? [0.78, 0.7, 0.62] : craft.status === 'silent' ? [0.5, 0.56, 0.66] : [1, 0.78, 0.46], 0.34, null, closed).base.copy(base);
   }
 
-  private addLine(points: Float32Array, key: string, color: readonly number[], opacity: number, anchor: Item | null, closed: boolean): void {
+  private addLine(points: Float32Array, key: string, color: readonly number[], opacity: number, anchor: Item | null, closed: boolean): Path {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(points, 3));
     const material = new THREE.LineBasicMaterial({ color: new THREE.Color(color[0], color[1], color[2]), transparent: true, opacity, depthWrite: false });
@@ -878,46 +1247,107 @@ export class SpaceView {
     line.frustumCulled = false;
     line.layers.set(GUIDE_LAYER); // a guide, not a thing: the dome's picture can leave it out
     this.content.add(line);
-    this.lines.push({ line, key, anchor });
+    const path: Path = { line, key, anchor, base: new THREE.Vector3(), span: 0, orbit: null };
+    this.lines.push(path);
+    return path;
   }
 
-  /** Every craft as a small round dot of a fixed size on screen (one draw call). */
-  private buildDots(): void {
-    const crafts = this.items.filter((item) => item.target.kind === 'craft');
-    if (crafts.length === 0) return;
-    const colors = new Float32Array(crafts.length * 3);
-    crafts.forEach((item, i) => {
-      const craft = (item.target as { craft: Craft }).craft;
-      colors.set(craft.site ? [0.74, 0.86, 1] : craft.passing ? [0.78, 0.7, 0.62] : craft.status === 'silent' ? [0.55, 0.62, 0.74] : [1, 0.84, 0.56], i * 3);
+  /**
+   * The markers: every body and craft as a mark of a FIXED SIZE ON SCREEN, in one draw call. At
+   * true scale this is what there is to see of nearly everything: from a view that holds two
+   * planets, both are far smaller than a pixel. A craft is a soft amber dot (as it always was),
+   * a planet a ring in its own colour, a moon or dwarf planet a small white dot. The vertex
+   * shader works out how big the body's real disc is for whichever camera is drawing (the
+   * planetarium dome has its own) and fades the mark out between 6 and 10 pixels, as the disc
+   * becomes something to look at; nothing is ever drawn larger than it is.
+   *
+   * No depth test: a mark at the centre of a sphere would be hidden by that sphere's own near
+   * side. What is behind a body is worked out in updateTags (`clear`) and its mark switched off.
+   */
+  private buildMarks(): void {
+    const count = this.items.length;
+    if (count === 0) return;
+    const colors = new Float32Array(count * 3), shapes = new Float32Array(count);
+    this.items.forEach((item, i) => {
+      if (item.target.kind === 'craft') {
+        const craft = item.target.craft;
+        colors.set(craft.site ? [0.74, 0.86, 1] : craft.passing ? [0.78, 0.7, 0.62] : craft.status === 'silent' ? [0.55, 0.62, 0.74] : [1, 0.84, 0.56], i * 3);
+        return;
+      }
+      const body = item.target.body;
+      const ringed = body.kind === 'planet' || body.kind === 'star';
+      shapes[i] = ringed ? 1 : 2;
+      const top = Math.max(body.color[0], body.color[1], body.color[2], 1e-3);
+      colors.set(ringed ? [body.color[0] / top, body.color[1] / top, body.color[2] / top] : [0.93, 0.95, 1], i * 3);
     });
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(crafts.length * 3), 3));
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
     geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
-    this.dots = new THREE.Points(geometry, new THREE.ShaderMaterial({
-      uniforms: { uSize: { value: 7 } },
+    geometry.setAttribute('aShape', new THREE.BufferAttribute(shapes, 1));
+    geometry.setAttribute('aRadius', new THREE.BufferAttribute(new Float32Array(count), 1));
+    geometry.setAttribute('aShow', new THREE.BufferAttribute(new Float32Array(count), 1));
+    geometry.setAttribute('aLit', new THREE.BufferAttribute(new Float32Array(count), 1));
+    this.marks = new THREE.Points(geometry, new THREE.ShaderMaterial({
+      // (uPixelRatio by that name: the dome finds point sprites by it and draws them larger.)
+      uniforms: { uPixelRatio: { value: 1 }, uPxPerRad: { value: 1000 } },
       vertexShader: /* glsl */ `
         attribute vec3 aColor;
-        uniform float uSize;
+        attribute float aShape;   // 0 a craft's dot, 1 a planet's ring, 2 a moon's or dwarf planet's dot
+        attribute float aRadius;  // the body's drawn radius, scene units (0 for a craft)
+        attribute float aShow;    // 0: switched off (hidden behind something, a moon not yet clear of its planet…)
+        attribute float aLit;     // 1: pointed at, or the one being looked at
+        uniform float uPixelRatio;
+        uniform float uPxPerRad;
         varying vec3 vColor;
+        varying float vShape;
+        varying float vAlpha;
+        varying float vLit;
         void main() {
           vColor = aColor;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = uSize;
+          vShape = aShape;
+          vLit = aLit;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          // The real disc's radius on screen, pixels: the mark gives way to it between 6 and 10.
+          float disc = aRadius * uPxPerRad / max(length(mv.xyz), 1.0e-9);
+          vAlpha = aShow * (1.0 - smoothstep(6.0, 10.0, disc));
+          float size = aShape < 0.5 ? 7.0 : aShape < 1.5 ? 13.0 : 9.0;
+          gl_PointSize = (size + 2.0 * aLit) * uPixelRatio;
+          gl_Position = vAlpha > 0.004 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); // (off: outside the picture)
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vColor;
+        varying float vShape;
+        varying float vAlpha;
+        varying float vLit;
         void main() {
           float r = length(gl_PointCoord - 0.5) * 2.0;
-          float core = 1.0 - smoothstep(0.45, 0.7, r);
-          float halo = (1.0 - smoothstep(0.5, 1.0, r)) * 0.35;
-          gl_FragColor = vec4(vColor * (core * 1.25 + halo), max(core, halo));
+          vec3 col;
+          float a;
+          if (vShape < 0.5) {
+            float core = 1.0 - smoothstep(0.45, 0.7, r);
+            float halo = (1.0 - smoothstep(0.5, 1.0, r)) * 0.35;
+            col = vColor * (core * 1.25 + halo);
+            a = max(core, halo);
+          } else if (vShape < 1.5) {
+            float band = 1.0 - smoothstep(0.1, 0.22, abs(r - 0.74));
+            col = vColor * band;
+            a = band;
+          } else {
+            // White, with a dark rim so that it still reads in front of its sunlit planet.
+            float core = 1.0 - smoothstep(0.4, 0.6, r);
+            float rim = (1.0 - smoothstep(0.6, 0.95, r)) * 0.5;
+            col = vColor * core;
+            a = max(core, rim);
+          }
+          gl_FragColor = vec4(clamp(col * (1.0 + 0.5 * vLit), 0.0, 2.0), clamp(a * vAlpha, 0.0, 1.0));
         }`,
       transparent: true,
       depthWrite: false,
+      depthTest: false,
     }));
-    this.dots.frustumCulled = false;
-    this.dots.renderOrder = 5;
-    this.content.add(this.dots);
+    this.marks.frustumCulled = false;
+    this.marks.renderOrder = 5;
+    this.content.add(this.marks);
   }
 
   /** Is a map in use by any body of this view? */
@@ -1004,83 +1434,83 @@ export class SpaceView {
   // ---- every frame ---------------------------------------------------------------------------
 
   /**
-   * Put every item where it is at `tMs`.
-   *
-   * On the map the dots are also sized here. Far off, every body is drawn at its map size. But
-   * the dots are huge for the distances between them, so with the camera beside one planet
-   * its neighbours would loom like a second world next door. A dot the camera is near is
-   * therefore shrunk in proportion (it keeps the size on screen it had from further off) —
-   * except the one being looked at and its moons, which are the real thing and grow as the
-   * camera approaches. `dt` eases the change; without it sizes are left as they are.
+   * Where everything is at `tMs`: each item's `at` (and, at a place, where the sunlight comes
+   * from), then `pos`, the same measured from the floating origin as it stands. All positions
+   * are true: the ephemeris times the view's scale, with nothing squeezed or moved aside.
    */
-  private place(tMs: number, dt = -1): void {
+  private locate(tMs: number): void {
     const where = this.where;
     if (!where) return;
+    this.nowT = tMs;
     if (where.kind === 'place') {
       const centre = where.body;
       // Sunlight comes from where the Sun is as seen from this body.
       const toSun = bodyPosition(centre, tMs, this.vec);
-      const sunKm = Math.hypot(toSun[0], toSun[1], toSun[2]);
+      this.sunKm = Math.hypot(toSun[0], toSun[1], toSun[2]);
       if (centre !== 'sun') this.toWorld(toSun, -1, this.sunDir).normalize();
       for (const item of this.items) {
         if (item.target.kind === 'body') {
-          if (item.centre) item.pos.set(0, 0, 0);
-          else this.toWorld(bodyRelative(item.target.body.id, centre, tMs, this.vec), this.unitsPerKm, item.pos);
+          if (item.centre) item.at.set(0, 0, 0);
+          else this.toWorld(bodyRelative(item.target.body.id, centre, tMs, this.vec), this.unitsPerKm, item.at);
           item.shown = this.wanted(item);
-          if (item.mesh) item.mesh.mesh.visible = item.shown;
         } else {
           const craft = item.target.craft;
           const state = craftPosition(craft, tMs, this.vec);
-          this.toWorld(state.pos, this.unitsPerKm, item.pos);
+          this.toWorld(state.pos, this.unitsPerKm, item.at);
           // Something on the ground stands a hair above it: the close-up ground (render/tiles.ts)
           // is drawn as patches lifted up to 0.11 % of the radius, and would bury it otherwise.
-          if (craft.motion.type === 'surface') item.pos.multiplyScalar(1.0014);
-          // From the Sun, only what the true-scale view reaches: the far probes belong on the map.
+          if (craft.motion.type === 'surface') item.at.multiplyScalar(1.0014);
+          // From the Sun, only what the true-scale view reaches: the far probes belong on the solar system.
           // A passing asteroid is here only for the few days its path is known for.
-          item.shown = (centre !== 'sun' || item.pos.length() < 60000) && !(craft.passing && state.held) && this.wanted(item);
+          item.shown = (centre !== 'sun' || item.at.length() < 60000) && !(craft.passing && state.held) && this.wanted(item);
         }
       }
-      const sunSize = sunKm > 1 ? SUN_RADIUS_KM / sunKm : 0.0046;
-      for (const item of this.items) if (item.mesh) this.light(item, tMs, this.sunDir, sunSize);
     } else {
+      const enlarged = this.options.enlarged;
       for (const item of this.items) {
-        if (item.target.kind === 'craft') {
-          this.mapPoint(craftPosition(item.target.craft, tMs, this.vec).pos, item.pos);
-          item.shown = this.wanted(item);
-        } else if (item.target.body.id === 'sun') item.pos.set(0, 0, 0);
-        else if (item.beside === 0) this.mapPoint(bodyPosition(item.target.body.id, tMs, this.vec), item.pos);
-      }
-      for (const item of this.items) {
-        if (item.beside === 0 || item.target.kind !== 'body') continue;
-        const moon = item.target.body;
-        const planet = this.items.find((other) => other.key === `body:${moon.parent}`);
-        if (!planet) continue;
-        // (Measured from the planet's full size, whatever size it is drawn at just now: a moon
-        // must not slide about as its planet's dot shrinks or grows.)
-        this.toWorld(bodyRelative(moon.id, moon.parent!, tMs, this.vec), 1, item.pos).normalize().multiplyScalar(planet.base * (1.4 + 0.36 * item.beside)).add(planet.pos);
-      }
-      const focusKey = this.focus ? targetKey(this.focus) : '';
-      const ease = dt < 0 ? 0 : this.snap ? 1 : 1 - Math.exp(-dt * 5);
-      this.snap = false;
-      for (const item of this.items) {
-        if (!item.mesh || item.target.kind !== 'body') continue;
-        const own = item.key === focusKey || (item.beside > 0 && `body:${item.target.body.parent}` === focusKey);
-        // The planet of the moon being looked at stays at least half size: it is that moon's
-        // world, and shrunk to a speck beside it the pair would look the wrong way round.
-        const parentOfFocus = this.focus?.kind === 'body' && this.focus.body.parent === item.target.body.id && item.target.body.kind !== 'star';
-        const near = THREE.MathUtils.clamp(this.camera.position.distanceTo(item.pos) / 110, 0.2, 1);
-        const want = own ? 1 : parentOfFocus ? Math.max(near, 0.5) : near;
+        if (item.target.kind === 'body') this.toWorld(drawnPositionKm(item.target.body.id, tMs, enlarged, this.vec), MAP_UNITS_PER_KM, item.at);
+        else this.toWorld(craftPosition(item.target.craft, tMs, this.vec).pos, MAP_UNITS_PER_KM, item.at);
         item.shown = this.wanted(item);
-        item.mesh.mesh.visible = item.shown;
-        item.scale += (want - item.scale) * ease;
-        item.radius = item.base * item.scale;
-        item.mesh.mesh.scale.setScalar(item.scale);
-        if (item.centre) this.corona.scale.setScalar(item.radius * 5.2);
-        this.scratch.copy(item.pos).multiplyScalar(-1);
-        if (this.scratch.lengthSq() < 1e-9) this.scratch.set(1, 0, 0);
-        this.light(item, tMs, this.scratch.normalize(), 0.004);
       }
     }
+    for (const item of this.items) item.pos.copy(item.at).sub(this.origin);
+  }
+
+  /** Once the camera (and with it the floating origin) is where it will be this frame: put each body's mesh there, turned and lit. */
+  private dress(tMs: number): void {
+    const where = this.where;
+    if (!where) return;
+    if (where.kind === 'place') {
+      const sunSize = this.sunKm > 1 ? SUN_RADIUS_KM / this.sunKm : 0.0046;
+      for (const item of this.items) {
+        if (!item.mesh) continue;
+        item.mesh.mesh.visible = item.shown;
+        this.light(item, tMs, this.sunDir, sunSize);
+      }
+      return;
+    }
+    // On the solar system each body is lit from where the Sun truly is from it, and the Sun is
+    // as wide in its sky as it truly is (which is what softens the edges of shadows).
+    const sunRadius = SUN_RADIUS_KM * MAP_UNITS_PER_KM;
+    for (const item of this.items) {
+      if (!item.mesh) continue;
+      item.mesh.mesh.visible = item.shown;
+      const far = item.at.length();
+      if (far < 1e-6) this.scratch.set(1, 0, 0);
+      else this.scratch.copy(item.at).multiplyScalar(-1 / far);
+      this.light(item, tMs, this.scratch, far > sunRadius ? sunRadius / far : 0.0046);
+    }
+    if (this.sun) {
+      this.corona.position.copy(this.sun.pos);
+      this.corona.scale.setScalar(this.sun.radius * 5.2);
+      this.corona.visible = this.sun.shown;
+    }
+  }
+
+  /** Everything where it is at `tMs`, drawn from the origin as it stands (a build, or just before the camera is sent somewhere). */
+  private place(tMs: number): void {
+    this.locate(tMs);
+    this.dress(tMs);
   }
 
   /** Is a craft (or landing site) switched on in Layers? What is being looked at always is. */
@@ -1105,18 +1535,58 @@ export class SpaceView {
     (u.uCentre.value as THREE.Vector3).copy(item.pos);
     (u.uPole.value as THREE.Vector3).copy(y);
     u.uSunSize.value = sunSize;
-    // Everything else here that could come between this body and the Sun.
+    // Everything else here that could come between this body and the Sun: at a place, all of its
+    // bodies; on the solar system, the body's own family (a planet and its moons). The biggest
+    // first: a planet with a dozen moons has room for six shadows, and Titan's crossing Saturn
+    // matters more than a 90-kilometre rock's. A flattened planet casts the shadow of a ball of
+    // its EQUATORIAL radius (right for moons, which keep to the equator's plane). Bodies drawn
+    // enlarged cast none: their sizes and gaps are not the real ones, and neither would the shadows be.
     const occluders = u.uOcc.value as THREE.Vector4[];
     let count = 0;
-    if (this.where?.kind === 'place') {
-      // The biggest first: a planet with a dozen moons has room for six shadows, and Titan's
-      // crossing Saturn matters more than a 90-kilometre rock's.
-      for (const other of this.casters) {
-        if (other === item || !other.shown || count >= MAX_OCCLUDERS) continue;
-        occluders[count++].set(other.pos.x, other.pos.y, other.pos.z, other.radius);
-      }
+    const casters = this.where?.kind === 'place' ? this.casters : this.options.enlarged ? [] : item.family;
+    for (const other of casters) {
+      if (other === item || !other.shown || count >= MAX_OCCLUDERS) continue;
+      occluders[count++].set(other.pos.x, other.pos.y, other.pos.z, other.radius * other.bulge);
     }
     u.uOccCount.value = count;
+  }
+
+  /**
+   * The depth range of the solar system, set every frame from what is in the picture. Distances
+   * there run from a few scene units (beside a moon) to tens of millions (Voyager), and a
+   * 24-bit depth buffer spends nearly all of its steps just beyond the near plane: the further
+   * out that plane, the finer the depth everywhere behind it. So it is put at A TENTH OF THE
+   * DISTANCE TO THE NEAREST SURFACE, whichever body that is, and the far plane just beyond the
+   * farthest thing. A step of depth at distance z is then z² / (near × 2²⁴): beside the Earth,
+   * 5 radii out, 16 m at the planet and 4 km at the Moon; beside Phobos, 5 km at Mars behind
+   * it. Bodies are thousands of kilometres apart, so nothing flickers, and an orbit line
+   * meets its planet cleanly. (Half the distance was tried first, for depth ten times finer
+   * still: an orbit line that ran towards the camera was then cut off in mid-picture, a line
+   * being the one thing that can be nearer than the nearest surface.) The stars are a shell
+   * of fixed radius round the camera (render/sky.ts): scaled here to sit between the planes.
+   */
+  private tuneDepth(): void {
+    const eye = this.camera.position;
+    const toTarget = Math.max(eye.distanceTo(this.controls.target), 1e-6);
+    let clear = toTarget, far = toTarget;
+    for (const item of this.items) {
+      if (!item.shown) continue;
+      const distance = eye.distanceTo(item.pos), reach = item.radius * item.reach;
+      clear = Math.min(clear, distance - reach);
+      far = Math.max(far, distance + reach);
+    }
+    const near = Math.max(clear * NEAR_SHARE, toTarget * 1e-5, 1e-6);
+    this.camera.userData.depth = true; // SceneKit then leaves this camera's near plane alone (scene.ts, tuneNear)
+    if (Math.abs(near - this.camera.near) > near * 0.05 || Math.abs(far * 2 - this.camera.far) > far * 0.1) {
+      this.camera.near = near;
+      this.camera.far = far * 2;
+      this.camera.updateProjectionMatrix();
+    }
+    this.backdrop.scale.setScalar((far * 1.2) / 3200);
+  }
+
+  private get pixelsPerRadian(): number {
+    return window.innerHeight / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
   }
 
   /**
@@ -1126,35 +1596,12 @@ export class SpaceView {
    */
   update(dt: number, tMs: number, realSeconds: number, slave: { key: string | null; pose: Pose } | null = null): void {
     if (!this.where) return;
-    // Orbits are drawn from "now" for one period; after a long jump in time they would be stale.
+    // Craft paths are drawn from "now"; after a long jump in time they would be stale. (A planet's
+    // or a moon's line is renewed on its own, every quarter of a trip: updateLines.)
     if (Math.abs(tMs - this.builtAt) > 120 * DAY) this.refreshLines(tMs);
-    this.place(tMs, dt);
     const map = this.where.kind === 'system';
+    this.locate(tMs);
     const focusItem = this.focus ? this.item(targetKey(this.focus)) : null;
-
-    for (const item of this.items) if (item.mesh) item.mesh.uniforms.uTime.value = realSeconds;
-    for (const { line, key, anchor } of this.lines) {
-      if (anchor) line.position.copy(anchor.pos);
-      const owner = this.items.find((item) => item.key === key);
-      const craft = owner?.target.kind === 'craft' ? owner.target.craft : null;
-      const pathless = map && craft !== null && !this.options.allCraft && !LEAVING.has(craft.id);
-      // The craft being looked at follows its own switch ("Orbit"), like a selected satellite in the tracker.
-      line.visible = (owner?.shown ?? true) && (craft && owner === focusItem ? this.options.selOrbit : craft ? this.options.craftOrbits && !pathless : this.options.orbits);
-      (line.material as THREE.LineBasicMaterial).opacity = focusItem?.key === key ? 0.85 : map ? 0.26 : 0.32;
-    }
-    if (this.dots) {
-      const position = this.dots.geometry.getAttribute('position') as THREE.BufferAttribute;
-      let i = 0;
-      for (const item of this.items) {
-        if (item.target.kind !== 'craft') continue;
-        // A craft that is not shown, or is shown as its model, has its dot parked out of sight.
-        if (item.shown && !(item === focusItem && this.modelHolder.visible)) position.setXYZ(i, item.pos.x, item.pos.y, item.pos.z);
-        else position.setXYZ(i, 0, 0, 0);
-        i++;
-      }
-      position.needsUpdate = true;
-      (this.dots.material as THREE.ShaderMaterial).uniforms.uSize.value = 7 * this.kit.pixelRatio;
-    }
 
     const ease = 1 - Math.exp(-dt * 5);
     if (Math.abs(this.shift.wantX - this.shift.x) + Math.abs(this.shift.wantY - this.shift.y) > 0.0005) {
@@ -1164,7 +1611,14 @@ export class SpaceView {
     }
     if (slave) this.adopt(slave.key, slave.pose);
     else this.moveCamera(dt, focusItem);
+    if (map) this.tuneDepth();
     this.camera.updateMatrixWorld();
+    // The camera, and on the solar system the floating origin with it, are now where they will
+    // be drawn from: the meshes, their light and the paths are put there.
+    this.dress(tMs);
+    for (const item of this.items) if (item.mesh) item.mesh.uniforms.uTime.value = realSeconds;
+    this.updateLines(tMs, focusItem);
+    if (this.cells) this.cells.position.copy(this.cellsBase).sub(this.origin);
     if (this.ground) {
       // The body turns under a camera that stays put among the stars, so with the clock running
       // fast the ground streams past; the tiles are told the rate and settle for a coarser level.
@@ -1175,7 +1629,8 @@ export class SpaceView {
     this.backdrop.position.copy(this.camera.position);
     this.backdrop.quaternion.copy(this.frame);
 
-    if (this.sunSprite.visible) {
+    if (map) this.sunGlow();
+    else if (this.sunSprite.visible) {
       // Hidden when a body is in the way: is the line from the camera to the Sun blocked?
       let clear = 1;
       for (const item of this.items) {
@@ -1187,17 +1642,103 @@ export class SpaceView {
         clear = Math.min(clear, THREE.MathUtils.smoothstep(miss, item.radius * 0.985, item.radius * 1.05));
       }
       this.sunSprite.position.copy(this.camera.position).addScaledVector(this.sunDir, 5000);
-      const sunKm = Math.hypot(...bodyPosition((this.where as { body: BodyId }).body, tMs, this.vec));
       // Smaller and fainter the further out the place is, but never lost: it is the only light there.
-      this.sunSprite.scale.setScalar(5000 * THREE.MathUtils.clamp(0.5 / Math.sqrt(Math.max(sunKm / AU, 0.2)), 0.12, 0.75));
+      this.sunSprite.scale.setScalar(5000 * THREE.MathUtils.clamp(0.5 / Math.sqrt(Math.max(this.sunKm / AU, 0.2)), 0.12, 0.75));
       (this.sunSprite.material as THREE.SpriteMaterial).opacity = clear;
     }
 
     this.updateModel(focusItem, tMs, realSeconds);
     this.updateGround(focusItem, tMs);
     this.updateRoverPaths(focusItem, realSeconds);
+    this.survey(focusItem);
     if (this.live) this.updateTags(focusItem);
+    // The picture moves under a pointer that is not moving (a flight, a fast clock): what the
+    // pointer is on is worked out again a few times a second, or its card would name a planet
+    // that left the spot long ago.
+    const rest = this.rest;
+    if (this.live && rest && performance.now() - rest.checked > 200) {
+      rest.checked = performance.now();
+      const under = this.pick(rest.x, rest.y, false);
+      if (under !== this.pointed) {
+        this.kit.renderer.domElement.style.cursor = under ? 'pointer' : '';
+        this.point(under, rest.x, rest.y);
+      }
+    }
+    this.updateMarks(focusItem);
     this.updateSkyNames();
+  }
+
+  /**
+   * The Sun on the solar system while its true disc is too small to see (from Neptune's orbit
+   * it is a fiftieth of a pixel): a glow of a fixed size on screen where it is, the Sun's
+   * marker. It fades out as the disc itself becomes something to look at, and behind any body
+   * that hides the Sun.
+   */
+  private sunGlow(): void {
+    const sun = this.sun;
+    const material = this.sunSprite.material as THREE.SpriteMaterial;
+    if (!sun || !sun.shown) {
+      material.opacity = 0;
+      return;
+    }
+    const eye = this.camera.position;
+    const ray = this.vecA.copy(sun.pos).sub(eye);
+    const far = Math.max(ray.length(), 1e-9);
+    ray.divideScalar(far);
+    let clear = 1;
+    for (const item of this.items) {
+      if (!item.mesh || item === sun || !item.shown) continue;
+      const toBody = this.scratch.copy(item.pos).sub(eye);
+      const along = toBody.dot(ray);
+      if (along <= 0 || along >= far) continue;
+      const miss = toBody.addScaledVector(ray, -along).length();
+      clear = Math.min(clear, THREE.MathUtils.smoothstep(miss, item.radius * 0.985, item.radius * 1.05));
+    }
+    const disc = (sun.radius / far) * this.pixelsPerRadian;
+    this.sunSprite.position.copy(sun.pos);
+    this.sunSprite.scale.setScalar(0.075); // (no size attenuation: a share of the picture's height at any distance)
+    material.opacity = clear * (1 - THREE.MathUtils.smoothstep(disc, 4, 14));
+  }
+
+  /**
+   * Each frame, for every path: is it drawn, where from, how bright. A planet's or a moon's
+   * orbit is also run through its body (threadOrbit) and sampled afresh once the body is a
+   * quarter of a trip from the middle of what was sampled (a few a frame at most: with the clock
+   * at a year a second the inner moons' lines simply lag).
+   */
+  private updateLines(tMs: number, focusItem: Item | null): void {
+    const map = this.where?.kind === 'system';
+    const enlarged = map && this.options.enlarged;
+    const perRadian = this.pixelsPerRadian;
+    let renewed = 0;
+    for (const path of this.lines) {
+      const { line, key, anchor } = path;
+      const owner = this.items.find((item) => item.key === key);
+      const craft = owner?.target.kind === 'craft' ? owner.target.craft : null;
+      const pathless = map && craft !== null && !this.options.allCraft && !LEAVING.has(craft.id);
+      // The craft being looked at follows its own switch ("Orbit"), like a selected satellite in the tracker.
+      let visible = (owner?.shown ?? true) && (craft && owner === focusItem ? this.options.selOrbit : craft ? this.options.craftOrbits && !pathless : this.options.orbits);
+      // A moon's orbit only once it is wide enough on screen to be a path and not a smudge on
+      // its planet (it fades in between 20 and 40 pixels across); the moon being looked at, always.
+      let fade = 1;
+      if (visible && anchor && owner !== focusItem) {
+        const wide = (2 * path.span * perRadian) / Math.max(this.camera.position.distanceTo(anchor.pos), 1e-9);
+        fade = THREE.MathUtils.smoothstep(wide, MOON_CLEAR_PX, MOON_CLEAR_PX * 2);
+        if (fade < 0.01) visible = false;
+      }
+      line.visible = visible;
+      if (!visible) continue;
+      if (path.orbit && owner) {
+        const stale = Math.abs(tMs - path.orbit.builtAt) > orbitGoodMs(path.orbit.id) || path.orbit.enlarged !== enlarged;
+        if (stale && renewed < 3) {
+          renewed++;
+          this.renewOrbit(path, owner, tMs);
+        } else this.threadOrbit(path, owner, tMs);
+      }
+      line.position.copy(path.base).sub(this.origin);
+      if (anchor) line.position.add(anchor.at);
+      (line.material as THREE.LineBasicMaterial).opacity = (focusItem?.key === key ? 0.85 : map ? 0.26 : 0.32) * fade;
+    }
   }
 
   // ---- the selected craft's path over the ground, and the ground that can see it -----------------
@@ -1393,32 +1934,22 @@ export class SpaceView {
     // Colours: a plain cell cyan, one holding a pair inside the alert distance red, the selected
     // craft's own cell amber, and the faint outline of the 27 cells searched round it.
     const COLOURS = [[0.5, 0.89, 1], [1, 0.3, 0.37], [1, 0.71, 0.33], [0.35, 0.55, 0.7]];
-    const corner = new THREE.Vector3(), centre = new THREE.Vector3();
-    const v: Vec = [0, 0, 0], mid: Vec = [0, 0, 0];
+    // Stored from the first cell's middle: on the solar system the cells are millions of scene
+    // units from the Sun, more than the graphics card's 32-bit numbers can hold exactly.
+    const units = map ? MAP_UNITS_PER_KM : this.unitsPerKm;
+    const bx = cells[0], by = cells[1], bz = cells[2];
     for (let c = 0; c < count; c++) {
       const kind = cells[c * 4 + 3];
       const half = (sizeKm / 2) * (kind === 3 ? 3 : 1); // the 27-cell block is three cells wide
       const rgb = COLOURS[kind] ?? COLOURS[0];
       edges.forEach((index, k) => {
         const at = (c * 24 + k) * 3;
-        if (map) {
-          // On the solar system distance from the Sun is squeezed (mapRadius). The cell's middle
-          // goes through that squeeze, so it sits where its craft is; the cell itself is drawn as
-          // a true cube at the map's scale there. Putting each corner through the squeeze bent
-          // the cubes into skewed slabs (the owner: "it looks bugged").
-          mid[0] = cells[c * 4]; mid[1] = cells[c * 4 + 1]; mid[2] = cells[c * 4 + 2];
-          const rc = Math.hypot(mid[0], mid[1], mid[2]);
-          const k = rc > 1 ? mapRadius(rc) / rc : 0;
-          this.mapPoint(mid, centre);
-          for (let d = 0; d < 3; d++) v[d] = corners[index][d] * half;
-          this.toWorld(v, k, corner).add(centre).toArray(position, at);
-        } else {
-          // ICRF (x, y, z) → star axes (x, z, −y); the group's turn (below) makes them this view's.
-          // In star axes a cube stays a cube with its y and z edges swapped, so the same signs serve.
-          position[at] = (cells[c * 4] + corners[index][0] * half) * this.unitsPerKm;
-          position[at + 1] = (cells[c * 4 + 2] + corners[index][1] * half) * this.unitsPerKm;
-          position[at + 2] = -(cells[c * 4 + 1] - corners[index][2] * half) * this.unitsPerKm;
-        }
+        // ICRF (x, y, z) → star axes (x, z, −y); the group's turn (below) makes them this view's.
+        // In star axes a cube stays a cube with its y and z edges swapped, so the same signs serve.
+        // (True cubes on the solar system as well, now that nothing there is squeezed.)
+        position[at] = (cells[c * 4] - bx + corners[index][0] * half) * units;
+        position[at + 1] = (cells[c * 4 + 2] - bz + corners[index][1] * half) * units;
+        position[at + 2] = -(cells[c * 4 + 1] - by - corners[index][2] * half) * units;
         color.set(rgb, at);
       });
     }
@@ -1426,7 +1957,12 @@ export class SpaceView {
     geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
     this.cells = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false }));
-    if (!map) this.cells.quaternion.copy(this.frame); // mapPoint already gives this view's axes
+    this.cells.quaternion.copy(this.frame);
+    this.vec[0] = bx;
+    this.vec[1] = by;
+    this.vec[2] = bz;
+    this.toWorld(this.vec, units, this.cellsBase);
+    this.cells.position.copy(this.cellsBase).sub(this.origin);
     this.cells.frustumCulled = false;
     this.cells.layers.set(GUIDE_LAYER);
     this.cells.renderOrder = 6;
@@ -1487,15 +2023,16 @@ export class SpaceView {
       const distance = eye.distanceTo(item.pos);
       const disc = item.radius > 0 ? item.radius / Math.max(distance, 1e-6) : 0; // radians, near enough
       if (!strong) {
-        if (item.beside > 0 && disc < 0.006) continue; // a moon beside its planet, still a speck
-        if (item.quiet && !this.options.allCraft && distance > 60) continue;
+        // A moon is named once it is clear of its planet (about a degree, from where the dome looks), or a disc of its own.
+        if (item.planet && disc < 0.006 && this.scratch.copy(item.pos).sub(eye).angleTo(this.vecA.copy(item.planet.pos).sub(eye)) < 0.02) continue;
+        if (item.quiet && !this.options.allCraft && distance > (map ? QUIET_NEAR : 60)) continue;
         if (item.target.kind === 'craft' && item.target.craft.site && distance > R * 2.4) continue;
         if (item.target.kind === 'craft' && !this.options.craft) continue;
       }
       // Hidden behind a bigger body, seen from the dome's camera?
       let behind = false;
       for (const other of this.items) {
-        if (other === item || !other.mesh || other.radius < item.radius || (map && other.centre)) continue;
+        if (other === item || !other.mesh || !other.shown || other.radius < item.radius) continue;
         const along = this.scratch.copy(other.pos).sub(eye).dot(this.vecA.copy(item.pos).sub(eye).normalize());
         if (along <= 0 || along >= distance) continue;
         if (this.scratch.addScaledVector(this.vecA, -along).length() < other.radius) {
@@ -1543,6 +2080,13 @@ export class SpaceView {
   private adopt(key: string | null, pose: Pose): void {
     const item = this.item(key);
     if (!item) return;
+    if (this.where?.kind === 'system') {
+      // The floating origin goes onto the body the camera is held to: the picture of a dissolve
+      // is of that body, close up, and it must be exact.
+      const shift = this.scratch.copy(item.pos);
+      this.origin.add(shift);
+      for (const other of this.items) other.pos.sub(shift);
+    }
     const offset = pose.rel.clone().applyQuaternion(this.frame).multiplyScalar(item.radius);
     this.camera.position.copy(item.pos).add(offset);
     this.camera.quaternion.copy(this.frame).multiply(pose.quat);
@@ -1563,7 +2107,7 @@ export class SpaceView {
     const offset = this.camera.position.clone().sub(item.pos);
     if (offset.lengthSq() < 1e-9) offset.set(0, 0.3, 1);
     this.limits();
-    this.fly(offset.normalize().multiplyScalar(item.radius / apparent), duration, easeOut, item.pos.clone());
+    this.fly(offset.normalize().multiplyScalar(item.radius / apparent), duration, easeOut, item.at.clone());
   }
 
   /**
@@ -1572,12 +2116,14 @@ export class SpaceView {
    */
   surge(factor: number, duration: number): void {
     const offset = this.camera.position.clone().sub(this.controls.target);
-    this.fly(offset.multiplyScalar(factor), duration, easeIn, this.controls.target.clone());
+    this.fly(offset.multiplyScalar(factor), duration, easeIn, this.controls.target.clone().add(this.origin));
   }
 
   private homeOffset(): THREE.Vector3 {
     const phone = this.host.isPhone();
-    if (this.where?.kind === 'system') return new THREE.Vector3(0, 135, 190).multiplyScalar(phone ? 1.55 : 1);
+    // The whole solar system: from above and to one side, far enough back for Neptune's orbit to
+    // fit whatever shape the screen is (seen at this slant it is 1.72 times wider than tall).
+    if (this.where?.kind === 'system') return new THREE.Vector3(0, 135, 190).normalize().multiplyScalar(this.fit(MAP_WHOLE, 1.72));
     // From the sunlit side, a little above and to one side, so the edge of night is in view.
     // A world with rings is seen from the side of the ring plane the Sun lights: from the other
     // side its rings show their dark face (true, but Saturn looked "off" to the owner: since its
@@ -1587,6 +2133,40 @@ export class SpaceView {
     const ringed = this.where?.kind === 'place' && !!IMAGERY[this.where.body]?.ring;
     const above = ringed && this.sunDir.y < 0 ? -0.28 : 0.28;
     return this.sunDir.clone().multiplyScalar(0.78).addScaledVector(side.normalize(), 0.55).addScaledVector(UP, above).normalize().multiplyScalar(R / (phone ? PLACE_REST_PHONE : PLACE_REST));
+  }
+
+  /** How far back the camera must be for a circle of `radius` round what it looks at to fit the screen; `wide`: its width over its height as seen. */
+  private fit(radius: number, wide: number): number {
+    return (radius * 1.12) / (Math.tan((this.camera.fov * Math.PI) / 360) * Math.min(this.camera.aspect, wide));
+  }
+
+  /**
+   * Where the camera comes to rest beside a body of the solar system: about five of its radii
+   * out, or 1.3 times the distance at which it (with its rings) just fits the screen, whichever
+   * is further: a narrow phone screen and Saturn's rings both need more room than five radii.
+   */
+  private restDistance(item: Item): number {
+    const half = (this.camera.fov * Math.PI) / 360;
+    const narrow = Math.min(half, Math.atan(Math.tan(half) * this.camera.aspect));
+    return Math.max(5 * item.radius, (1.3 * item.radius * item.reach) / Math.sin(narrow));
+  }
+
+  /** …and how big it looks from there: its radius over that distance (what `apparent` measures). */
+  restSize(key: string | null): number {
+    const item = this.item(key);
+    return item && item.radius > 0 ? item.radius / this.restDistance(item) : 1 / 5;
+  }
+
+  /** How long the flight under way still has to run, seconds (0: none). */
+  get flightLeft(): number {
+    return this.flight ? Math.max(0, this.flight.duration - this.flight.elapsed) : 0;
+  }
+
+  /** The radius a second camera (the planetarium dome's) must stay outside of: the world at this view's origin, if there is one. */
+  get floor(): number {
+    if (this.where?.kind === 'place') return R * 1.03;
+    const item = this.focus && !this.flight ? this.item(targetKey(this.focus)) : null;
+    return item && item.radius > 0 ? item.radius * item.bulge * 1.03 : 0;
   }
 
   private homeCamera(): void {
@@ -1616,11 +2196,10 @@ export class SpaceView {
     const where = this.where;
     if (!where) return null;
     if (where.kind === 'system') {
-      // Beside a world: that world's distance from the Sun (its dot is drawn far larger than life,
-      // so where the camera hangs beside it is no true distance). Otherwise the camera's own,
-      // undoing the map's squeeze of distance (mapRadius).
+      // Beside a world: that world's own distance from the Sun (steadier to read than the camera's,
+      // which is a few of its radii off). Otherwise the camera's: a true distance, like every other here.
       const beside = this.focus?.kind === 'body' ? this.focus.body.id : null;
-      const sunKm = beside && beside !== 'sun' ? Math.hypot(...bodyPosition(beside, tMs, this.vec)) : beside === 'sun' ? 0 : Math.expm1(this.camera.position.length() / MAP_SCALE) * 0.3 * AU;
+      const sunKm = beside && beside !== 'sun' ? Math.hypot(...bodyPosition(beside, tMs, this.vec)) : this.scratch.copy(this.camera.position).add(this.origin).length() / MAP_UNITS_PER_KM;
       return { kind: 'map', beside, sunKm };
     }
     const mesh = this.item(null)?.mesh?.mesh;
@@ -1658,9 +2237,10 @@ export class SpaceView {
     this.limits();
     const phone = this.host.isPhone();
     let offset = this.homeOffset();
+    this.zoomWant = 0;
     if (this.where.kind === 'system') {
-      if (name === 'inner') offset.multiplyScalar(0.36);
-      else if (name === 'above') offset = new THREE.Vector3(0, phone ? 460 : 330, 0.5);
+      if (name === 'inner') offset.setLength(this.fit(MAP_INNER, 1.72));
+      else if (name === 'above') offset = new THREE.Vector3(0, 1, 0.002).normalize().multiplyScalar(this.fit(MAP_WHOLE, 1));
     } else {
       const side = new THREE.Vector3().crossVectors(UP, this.sunDir);
       if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
@@ -1674,15 +2254,18 @@ export class SpaceView {
         offset.normalize().multiplyScalar(THREE.MathUtils.clamp(far * 1.9, R * 8, this.extent * 0.98));
       }
     }
-    this.fly(offset, 1.8, easeInOut, ORIGIN.clone());
+    this.fly(offset, 1.8, easeInOut, ORIGIN.clone(), true);
   }
 
   /** How close and how far the camera may go, for what is being looked at. */
   private limits(): void {
-    const map = this.where?.kind === 'system';
     const item = this.focus ? this.item(targetKey(this.focus)) : null;
-    if (item && !item.centre) this.controls.minDistance = item.base > 0 ? item.base * (map ? 2.2 : 1.15) : map ? 0.6 : 0.03; // full size, as in setFocus
-    else this.controls.minDistance = map ? 12 : R * (1 + this.lowest);
+    if (this.where?.kind === 'system') {
+      // Two radii from a body's centre (one radius above its ground): closer than that is the
+      // body's own place, and zooming on carries the visitor into it (pastEdge).
+      this.controls.minDistance = item ? (item.radius > 0 ? item.radius * 2 : 0.02) : this.sun ? this.sun.radius * 2 : 1;
+    } else if (item && !item.centre) this.controls.minDistance = item.radius > 0 ? item.radius * 1.15 : 0.03;
+    else this.controls.minDistance = R * (1 + this.lowest);
   }
 
   /**
@@ -1712,16 +2295,22 @@ export class SpaceView {
     return this.sharpGround && (!veiled || this.surface);
   }
 
-  private fly(toOffset: THREE.Vector3, duration: number, ease = easeInOut, toTarget: THREE.Vector3 | null = null): void {
-    this.flight = {
-      elapsed: 0,
-      duration: Math.max(duration, 0.01),
-      fromOffset: this.camera.position.clone().sub(this.controls.target),
-      fromTarget: this.controls.target.clone(),
-      toOffset,
-      ease,
-      toTarget,
-    };
+  /**
+   * Send the camera somewhere: to `toOffset` from what it looks at, which is `toTarget` (from the
+   * view's fixed centre) or, with null, whatever is being followed. With `zoom`, on the solar
+   * system, the way there is zoomPath's: out, across and back in as one movement, taking longer
+   * the further it is (the planetarium dome's calm camera follows at its own pace regardless).
+   */
+  private fly(toOffset: THREE.Vector3, duration: number, ease = easeInOut, toTarget: THREE.Vector3 | null = null, zoom = false): void {
+    const fromOffset = this.camera.position.clone().sub(this.controls.target);
+    const fromTarget = this.controls.target.clone().add(this.origin);
+    let path: Flight['path'] = null;
+    if (zoom && this.where?.kind === 'system' && duration > 0) {
+      const focusItem = this.focus ? this.item(targetKey(this.focus)) : null;
+      path = zoomPath(fromTarget.distanceTo(toTarget ?? (focusItem ? focusItem.at : ORIGIN)), fromOffset.length(), toOffset.length());
+      duration = THREE.MathUtils.clamp(0.9 + 0.26 * path.length, 1.2, 6.5);
+    }
+    this.flight = { elapsed: 0, duration: Math.max(duration, 0.01), fromOffset, fromTarget, toOffset, ease, toTarget, path };
   }
 
   /**
@@ -1735,21 +2324,35 @@ export class SpaceView {
     if (!this.where) return;
     this.place(tMs);
     this.limits();
+    this.zoomWant = 0;
     const map = this.where.kind === 'system';
     if (!item || item.centre) {
-      if (previous) this.fly(map ? this.homeOffset() : this.camera.position.clone().normalize().multiplyScalar(R / (this.host.isPhone() ? PLACE_REST_PHONE : PLACE_REST)), duration);
+      if (previous) this.fly(map ? this.homeOffset() : this.camera.position.clone().normalize().multiplyScalar(R / (this.host.isPhone() ? PLACE_REST_PHONE : PLACE_REST)), duration, easeInOut, null, true);
       return;
     }
     this.sharpen(item);
-    // Stop a comfortable distance from it, on the side the camera is already on. Measured from
-    // its FULL size (`base`), the size it grows back to once it is the one looked at: on the
-    // solar system a dot the camera is near but not looking at is drawn shrunk (to a fifth),
-    // and measured from that, the Moon chosen after a craft beside the Earth stopped five times
-    // too close and then swelled to fill the screen (the owner: "it is just huge").
-    const distance = item.base > 0 ? item.base / (map ? MAP_REST : 1 / 3.6) : map ? 5 : 0.13;
+    // Stop a comfortable distance from it: on the solar system where the whole of it is in view
+    // (restDistance); in a place 3.6 radii from a moon; a craft from close by.
+    const distance = item.radius > 0 ? (map ? this.restDistance(item) : item.radius * 3.6) : map ? 0.2 : 0.13;
     const away = this.camera.position.clone().sub(item.pos);
     if (away.lengthSq() < 1e-9) away.set(0, 0.3, 1);
     away.normalize();
+    if (map && item.mesh && item !== this.sun) {
+      // A world of the solar system is come up to from its SUNLIT side, a little above and to one
+      // side (the side the camera is already on), so the edge of night is in view, as in a place.
+      // A ringed one from the face of its rings that the Sun lights (see homeOffset).
+      const sun = item.at.clone().multiplyScalar(-1).normalize();
+      const side = new THREE.Vector3().crossVectors(UP, sun);
+      if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+      side.normalize();
+      if (away.dot(side) < 0) side.negate();
+      let above = 0.28;
+      if (item.reach > item.bulge + 0.01 && item.target.kind === 'body') {
+        const pole = this.toWorld(bodyAxes(item.target.body.id, tMs).pole, 1, new THREE.Vector3());
+        if (pole.dot(sun) < 0) above = -0.28;
+      }
+      away.copy(sun).multiplyScalar(0.78).addScaledVector(side, 0.55).addScaledVector(UP, above).normalize();
+    }
     if (!map && item.radius === 0 && item.pos.lengthSq() > 1e-6) {
       // A craft is looked at from above and to one side (the side the camera is on), so the
       // world it circles and that world's horizon are behind it — never from underneath, with
@@ -1763,45 +2366,80 @@ export class SpaceView {
     }
     const toOffset = away.multiplyScalar(distance);
     if (duration <= 0) {
-      // Put there outright (the body is about to be one side of a dissolve): at its full size now.
-      if (item.mesh) {
-        item.scale = 1;
-        item.radius = item.base;
-        item.mesh.mesh.scale.setScalar(1);
-      }
+      // Put there outright (the body is about to be one side of a dissolve).
+      this.flight = null;
       this.controls.target.copy(item.pos);
       this.camera.position.copy(item.pos).add(toOffset);
-      this.flight = null;
+      if (map) {
+        this.rebase();
+        this.tuneDepth();
+        this.dress(tMs);
+      }
     } else {
-      this.fly(toOffset, duration);
+      this.fly(toOffset, duration, easeInOut, null, true);
     }
+  }
+
+  /**
+   * Move the floating origin onto the point the camera looks at (the solar system, every frame):
+   * the camera and every item keep their places, only the numbers they are written in change.
+   * From then on `controls.target` is (0, 0, 0).
+   */
+  private rebase(): void {
+    const shift = this.controls.target;
+    if (shift.lengthSq() === 0) return;
+    this.origin.add(shift);
+    this.camera.position.sub(shift);
+    for (const item of this.items) item.pos.sub(shift);
+    shift.set(0, 0, 0);
   }
 
   private moveCamera(dt: number, focusItem: Item | null): void {
     const { camera, controls } = this;
-    const anchor = focusItem && !focusItem.centre ? focusItem.pos : ORIGIN;
+    const map = this.where?.kind === 'system';
+    // What the camera stays with, from the view's fixed centre: the thing being looked at, or the
+    // centre itself (the body of a place; the Sun on the solar system).
+    const anchorAt = focusItem && !focusItem.centre ? focusItem.at : ORIGIN;
+    const centred = anchorAt === ORIGIN;
     if (this.flight) {
       const f = this.flight;
       f.elapsed += dt;
+      const done = f.elapsed >= f.duration;
       const e = f.ease(Math.min(1, f.elapsed / f.duration));
       // Swing round (turn the direction, change the distance) instead of cutting straight across.
       const from = f.fromOffset.clone().normalize(), to = f.toOffset.clone().normalize();
       const dir = from.applyQuaternion(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(from, to), e));
-      const length = THREE.MathUtils.lerp(f.fromOffset.length(), f.toOffset.length(), e);
-      controls.target.lerpVectors(f.fromTarget, f.toTarget ?? anchor, e);
+      let pan = e, length = THREE.MathUtils.lerp(f.fromOffset.length(), f.toOffset.length(), e);
+      if (f.path && !done) {
+        // A long way on the solar system: out, across and back in (zoomPath).
+        const along = f.path.at(e);
+        pan = along.pan;
+        length = along.width;
+      }
+      controls.target.lerpVectors(f.fromTarget, f.toTarget ?? anchorAt, pan).sub(this.origin);
       camera.position.copy(controls.target).addScaledVector(dir, length);
-      if (f.elapsed >= f.duration) this.flight = null;
+      if (done) this.flight = null;
     } else {
       // Stay with whatever is being looked at as it moves.
       const offset = camera.position.clone().sub(controls.target);
       this.idle = this.interacting ? 0 : this.idle + dt;
       if (this.live && this.host.drift() && this.idle > 4) {
         // Close to the ground the same turn would send the surface racing past: slower there.
-        const low = anchor === ORIGIN && this.where?.kind === 'place' ? THREE.MathUtils.clamp((offset.length() - R) / (R * 0.5), 0.03, 1) : 1;
+        const low = centred && !map ? THREE.MathUtils.clamp((offset.length() - R) / (R * 0.5), 0.03, 1) : 1;
         offset.applyAxisAngle(UP, dt * 0.022 * low * this.driftScale * Math.min(1, (this.idle - 4) / 4));
       }
-      controls.target.copy(anchor);
-      camera.position.copy(anchor).add(offset);
+      if (map && Math.abs(this.zoomWant) > 1e-5) {
+        // The wheel on the solar system: each step is the same share of the camera's HEIGHT
+        // above what it looks at (a twentieth of a doubling), so it is as quick from Neptune's
+        // distance as it is gentle a radius above a moon; eased over a few frames.
+        const step = this.zoomWant * (1 - Math.exp(-dt * 12));
+        this.zoomWant -= step;
+        const surface = focusItem ? focusItem.radius : this.sun?.radius ?? 0;
+        const height = Math.max(offset.length() - surface, surface * 0.02, 1e-6);
+        offset.setLength(THREE.MathUtils.clamp(surface + height * 2 ** step, controls.minDistance, this.extent));
+      } else this.zoomWant = 0;
+      controls.target.copy(anchorAt).sub(this.origin);
+      camera.position.copy(controls.target).add(offset);
     }
     // A view that was entered mid-move starts with the camera tilted the way it was in the
     // scene before (the stars must not jump); it comes upright gently. OrbitControls keeps a
@@ -1834,11 +2472,19 @@ export class SpaceView {
     internals._quatInverse.copy(internals._quat).invert();
 
     // Close to the ground a zoom step or a drag must cover less, or the surface races past.
-    if (this.where?.kind === 'place' && anchor === ORIGIN) {
+    if (!map && centred) {
       const distance = camera.position.length();
       const altitude = Math.max(0, distance - R);
       controls.zoomSpeed = 0.9 * THREE.MathUtils.clamp((altitude / distance) * 1.3, 0.06, 1);
       controls.rotateSpeed = THREE.MathUtils.clamp(altitude * 0.033, 0.004, 0.55); // (the floor is for the lowest the camera goes: see `lowest`)
+    } else if (map) {
+      // The same on the solar system, for whatever body is being looked at (a pinch goes through
+      // OrbitControls; the wheel is handled above).
+      const distance = Math.max(camera.position.distanceTo(controls.target), 1e-9);
+      const surface = focusItem ? focusItem.radius : this.sun?.radius ?? 0;
+      const altitude = Math.max(0, distance - surface);
+      controls.zoomSpeed = 0.9 * THREE.MathUtils.clamp((altitude / distance) * 1.3, 0.06, 1);
+      controls.rotateSpeed = surface > 0 ? THREE.MathUtils.clamp((altitude / surface) * 0.21, 0.02, 0.55) : 0.55;
     } else {
       controls.zoomSpeed = 0.9;
       controls.rotateSpeed = 0.55;
@@ -1851,17 +2497,23 @@ export class SpaceView {
     controls.minDistance = near;
     // Never inside a world. Turning the view round something that stands ON the ground (a rover,
     // a landing site) would otherwise swing the camera down through the surface and show the
-    // inside of the sphere; here it slides along just above the ground instead.
-    if (this.where?.kind === 'place' && !this.flight) {
+    // inside of the sphere; here it slides along just above the ground instead. (On the solar
+    // system the bodies are their true size too, and the same holds.)
+    if (!this.flight) {
       const floor = R * 1.004;
+      let pushed = false;
       for (const item of this.items) {
         if (!item.mesh || !item.shown) continue;
-        const reach = item.centre ? floor : item.radius * 1.004;
+        const reach = item.centre ? floor : item.radius * item.bulge * 1.004;
         const offset = this.scratch.copy(camera.position).sub(item.pos);
-        if (offset.lengthSq() < reach * reach) camera.position.copy(item.pos).add(offset.lengthSq() > 1e-12 ? offset.setLength(reach) : offset.set(0, reach, 0));
+        if (offset.lengthSq() < reach * reach) {
+          camera.position.copy(item.pos).add(offset.lengthSq() > 1e-12 ? offset.setLength(reach) : offset.set(0, reach, 0));
+          pushed = true;
+        }
       }
-      camera.lookAt(controls.target);
+      if (pushed || !map) camera.lookAt(controls.target);
     }
+    if (map) this.rebase();
   }
 
   // ---- the selected craft's model ------------------------------------------------------------
@@ -1891,7 +2543,8 @@ export class SpaceView {
     // Far too small to see at true size, so it is drawn much larger than life, as in the tracker.
     // (Smaller for something standing on the ground: next to real hills a lander kilometres tall looks absurd.)
     const grounded = craft.motion.type === 'surface';
-    const size = map ? THREE.MathUtils.clamp(distance * 0.07, 0.25, 2.5) : THREE.MathUtils.clamp(distance * 0.058, grounded ? 0.006 : 0.024, 0.2);
+    // (On the solar system: always the same size on screen, 7 % of the way to it. Its card says so.)
+    const size = map ? Math.max(distance * 0.07, 1e-7) : THREE.MathUtils.clamp(distance * 0.058, grounded ? 0.006 : 0.024, 0.2);
     this.modelHolder.visible = true;
     this.modelHolder.scale.setScalar(size);
 
@@ -1904,7 +2557,7 @@ export class SpaceView {
     // Which way it is travelling: where it will be a moment from now.
     const ahead = new THREE.Vector3();
     if (surface) ahead.crossVectors(UP, up);
-    else if (map) this.mapPoint(craftPosition(craft, tMs + 3600000, this.vec).pos, ahead).sub(position);
+    else if (map) this.toWorld(craftPosition(craft, tMs + 3600000, this.vec).pos, MAP_UNITS_PER_KM, ahead).sub(focusItem.at);
     else this.toWorld(craftPosition(craft, tMs + 1000, this.vec).pos, this.unitsPerKm, ahead).sub(position);
     const forward = ahead.addScaledVector(up, -ahead.dot(up));
     if (forward.lengthSq() < 1e-14) forward.set(1, 0, 0).addScaledVector(up, -up.x);
@@ -1914,8 +2567,8 @@ export class SpaceView {
     if (craft.passing) this.modelHolder.rotation.set(realSeconds * 0.11, realSeconds * 0.17, 0); // a rock tumbles
     if (surface && !map) this.groundShadow();
 
-    const sunDir = map ? this.scratch.copy(position).multiplyScalar(-1).normalize() : this.sunDir;
-    this.sunLight.position.copy(position).addScaledVector(sunDir, 50);
+    const sunDir = map ? this.scratch.copy(focusItem.at).multiplyScalar(-1).normalize() : this.sunDir;
+    this.sunLight.position.copy(position).addScaledVector(sunDir, Math.max(50, distance));
     this.sunLight.target.position.copy(position);
     this.fillLight.position.copy(this.camera.position);
     this.fillLight.target.position.copy(position);
@@ -2004,79 +2657,203 @@ export class SpaceView {
     const ray = pos.clone().sub(eye);
     const reach = ray.length();
     ray.divideScalar(Math.max(reach, 1e-9));
+    const map = this.where?.kind === 'system';
+    const perRadian = this.pixelsPerRadian;
     for (const item of this.items) {
-      // A smaller body passing in front does not hide a bigger one's name (the Moon across the Earth on the map).
-      if (item === self || !item.mesh || item.radius < self.radius) continue;
+      if (item === self || !item.mesh || !item.shown) continue;
+      // At a place, a smaller body passing in front does not hide a bigger one's name.
+      if (!map && item.radius < self.radius) continue;
       const toBody = item.pos.clone().sub(eye);
       const along = toBody.dot(ray);
       if (along <= 0 || along >= reach) continue;
+      // On the solar system, whatever is a real disc on screen hides what is behind it, however
+      // big that is (Jupiter's marker behind Mars, seen from beside Mars); a body that is itself
+      // only a marker hides nothing.
+      if (map && (item.radius / along) * perRadian < 3) continue;
       if (toBody.addScaledVector(ray, -along).length() < item.radius) return true;
     }
     return false;
   }
 
+  /**
+   * Where everything is ON SCREEN this frame, and what follows from that: is it in the picture
+   * with nothing in front of it, how big is its disc, does its marker stand in for it, is it a
+   * moon still too close to its planet to pick out. The markers, the names and the picking all
+   * read this.
+   */
+  private survey(focusItem: Item | null): void {
+    const screen = this.vecA;
+    const perRadian = this.pixelsPerRadian;
+    const w = window.innerWidth, h = window.innerHeight;
+    for (const item of this.items) {
+      const distance = this.camera.position.distanceTo(item.pos);
+      item.disc = item.radius > 0 ? (item.radius / Math.max(distance, 1e-9)) * perRadian : 0;
+      item.clear = item.shown && !this.hidden(item.pos, item);
+      const inFront = this.project(item.pos, screen);
+      item.sx = screen.x;
+      item.sy = screen.y;
+      item.seen = item.clear && inFront && screen.x > -40 && screen.x < w + 40 && screen.y > -20 && screen.y < h + 20;
+      if (!inFront) item.sx = item.sy = NaN; // (behind the camera: no place on screen at all)
+    }
+    for (const item of this.items) {
+      // A moon appears once it is 20 px clear of its planet (while the planet itself is still a
+      // mark: once it is a disc, a moon in front of it is somewhere to look).
+      const planet = item.planet;
+      item.crowded = planet !== null && item !== focusItem && item.disc < STAND_IN_PX && planet.disc < MOON_CLEAR_PX
+        && Math.hypot(planet.sx - item.sx, planet.sy - item.sy) < MOON_CLEAR_PX; // (NaN, the planet behind the camera: not crowded)
+      const model = item === focusItem && this.modelHolder.visible; // a craft shown as its model needs no dot
+      item.marked = item.seen && !item.centre && item !== this.sun && item.disc < STAND_IN_PX && !item.crowded && !model;
+    }
+  }
+
+  /** The markers' buffers for this frame (the shader fades each one by the size of its body's disc: buildMarks). */
+  private updateMarks(focusItem: Item | null): void {
+    const marks = this.marks;
+    if (!marks) return;
+    const geometry = marks.geometry;
+    const position = geometry.getAttribute('position') as THREE.BufferAttribute;
+    const radius = geometry.getAttribute('aRadius') as THREE.BufferAttribute;
+    const show = geometry.getAttribute('aShow') as THREE.BufferAttribute;
+    const lit = geometry.getAttribute('aLit') as THREE.BufferAttribute;
+    if (position.count !== this.items.length) return;
+    this.items.forEach((item, i) => {
+      position.setXYZ(i, item.pos.x, item.pos.y, item.pos.z);
+      radius.setX(i, item.radius);
+      // (Not `marked`, which is about this window's camera: a second camera, the dome's, may see it differently.)
+      const model = item === focusItem && this.modelHolder.visible;
+      show.setX(i, item.clear && !item.centre && item !== this.sun && !item.crowded && !model ? 1 : 0);
+      lit.setX(i, item === this.pointed || item === focusItem ? 1 : 0);
+    });
+    position.needsUpdate = radius.needsUpdate = show.needsUpdate = lit.needsUpdate = true;
+    const uniforms = (marks.material as THREE.ShaderMaterial).uniforms;
+    uniforms.uPixelRatio.value = this.kit.pixelRatio;
+    uniforms.uPxPerRad.value = this.pixelsPerRadian;
+  }
+
+  /**
+   * The names. Each goes under its body's disc or marker; where two would overlap, the one of
+   * higher rank keeps its place (the Sun, then planets, then craft and dwarf planets, then moons,
+   * then small bodies), and between equals the nearer.
+   */
   private updateTags(focusItem: Item | null): void {
-    const screen = new THREE.Vector3();
     const taken: { x: number; y: number; w: number }[] = [];
-    const pixelsPerRadian = window.innerHeight / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
-    // Bodies first, then craft: when two names would overlap, the earlier one keeps its place.
-    const order = [...this.items].sort((a, b) => Number(b === focusItem) - Number(a === focusItem) || Number(a.target.kind === 'craft') - Number(b.target.kind === 'craft') || a.beside - b.beside);
+    const map = this.where?.kind === 'system';
+    const eye = this.camera.position;
+    const order = [...this.items].sort((a, b) => Number(b === focusItem) - Number(a === focusItem) || a.rank - b.rank || eye.distanceToSquared(a.pos) - eye.distanceToSquared(b.pos));
     for (const item of order) {
       const tag = item.tag;
+      item.named = false;
       if (!tag) continue;
-      let visible = item.shown && this.project(item.pos, screen) && !this.hidden(item.pos, item);
-      const x = screen.x, y = screen.y;
-      if (visible && (x < -40 || x > window.innerWidth + 40 || y < -20 || y > window.innerHeight + 20)) visible = false;
-      // How far below the centre the name goes: under the body's disc, or just under a craft's dot.
-      const distance = this.camera.position.distanceTo(item.pos);
-      const disc = item.radius > 0 ? (item.radius / Math.max(distance, 1e-6)) * pixelsPerRadian : 0;
-      // A body that fills the screen needs no name on it; a moon beside its planet on the map
-      // gets one only once the camera has come near enough for it to be more than a speck.
-      if (visible && disc > window.innerHeight * 0.3) visible = false;
-      if (visible && item.beside > 0 && disc < 5 && item !== focusItem) visible = false;
-      if (visible && item.quiet && !this.options.allCraft && item !== focusItem && distance > 60) visible = false;
+      let visible = item.seen;
+      const x = item.sx, y = item.sy;
+      const distance = eye.distanceTo(item.pos);
+      // A body that fills the screen needs no name on it; a moon none until it is clear of its planet.
+      if (visible && item.disc > window.innerHeight * 0.3) visible = false;
+      if (visible && item.crowded) visible = false;
+      // From far off the inner planets are a knot of markers on the Sun: a name is not hung on
+      // one of them until it stands 20 px clear of the Sun, as a moon's is not until clear of its planet.
+      const sun = this.sun;
+      if (visible && map && sun && item !== sun && item !== focusItem && sun.seen && Math.hypot(item.sx - sun.sx, item.sy - sun.sy) < MOON_CLEAR_PX) visible = false;
+      if (visible && item.quiet && !this.options.allCraft && item !== focusItem && distance > (map ? QUIET_NEAR : 60)) visible = false;
       if (visible && !this.options.names && item !== focusItem) visible = false;
       // A landing site is a dot on the ground from afar; its name appears as the camera comes down to it.
       if (visible && item.target.kind === 'craft' && item.target.craft.site && item !== focusItem && distance > R * 2.4) visible = false;
       if (item === focusItem && this.modelHolder.visible) visible = false; // its model is on screen and its card names it
-      if (item === focusItem && item.mesh && this.where?.kind === 'system') visible = false; // the caption under it names it
-      const drop = disc + 12;
-      const width = tag.textContent!.length * 6.5 + 16;
-      if (visible && item !== focusItem && taken.some((box) => Math.abs(box.x - x) < (box.w + width) / 2 && Math.abs(box.y - (y + drop)) < 18)) visible = false;
+      if (item === focusItem && item.mesh && map) visible = false; // the caption under it names it
+      // Where the name goes, from the centre: under the body's disc or its marker; if a name
+      // that matters more is already there, above it instead (Jupiter's, beside the Sun's, from
+      // the whole solar system); if that is taken too, this one goes without.
+      let drop = Math.max(item.disc, item.marked ? 7 : 0) + 5;
+      const width = item.label.length * 6.5 + 16;
+      const free = (top: number) => !taken.some((box) => Math.abs(box.x - x) < (box.w + width) / 2 && Math.abs(box.y - (y + top)) < 18);
+      if (visible && item !== focusItem && !free(drop)) {
+        if (free(-drop - 19)) drop = -drop - 19;
+        else visible = false;
+      }
       tag.classList.toggle('is-hidden', !visible);
       tag.classList.toggle('is-on', item === focusItem);
+      tag.classList.toggle('is-hover', item === this.pointed);
       if (!visible) continue;
+      item.named = true;
+      item.drop = drop;
+      item.width = width;
       taken.push({ x, y: y + drop, w: width });
       tag.style.transform = `translate(${Math.round(x)}px, ${Math.round(y + drop)}px) translate(-50%, 0)`;
     }
   }
 
-  /** What is under the pointer: the nearest craft dot within reach, else the nearest body whose disc is under it. */
-  private pick(clientX: number, clientY: number): Item | null {
-    const screen = new THREE.Vector3();
+  /** The pointer is on something (or a finger has come down on it), or on nothing: light its name and marker, show its card. */
+  private point(item: Item | null, x: number, y: number): void {
+    this.pointed = item;
+    this.host.onHover(item ? item.target : null, x, y);
+  }
+
+  /**
+   * What a click or a tap at this point of the screen means. Three tries, in this order:
+   *
+   *   1. A name-and-marker "chip": the marker and the name under it are ONE target, at least
+   *      24 px tall for a mouse and 44 px for a finger. Tried first, so that a moon's small
+   *      mark in front of its planet's wide disc can be had at all.
+   *   2. A body's own disc under the pointer (the nearest, if one is in front of another).
+   *   3. Failing both, the nearest thing within reach (25 px for a mouse, 32 px for a finger),
+   *      "nearest" being pixels plus a few for rank (RANK_PX): of a planet and its moon a few
+   *      pixels apart, the planet is the one meant more often.
+   */
+  private pick(clientX: number, clientY: number, touch: boolean): Item | null {
+    const padX = touch ? 22 : 12, padY = touch ? 22 : 12;
     let best: Item | null = null;
-    let bestDistance = this.host.isPhone() ? 34 : 16; // a fingertip needs more room than a pointer
+    let bestScore = Infinity;
     for (const item of this.items) {
-      if (item.target.kind !== 'craft' || !item.shown || !this.project(item.pos, screen) || this.hidden(item.pos, item)) continue;
-      const d = Math.hypot(screen.x - clientX, screen.y - clientY);
-      if (d < bestDistance) {
-        bestDistance = d;
+      if (!item.seen || !(item.marked || item.named)) continue;
+      const dx = clientX - item.sx, dy = clientY - item.sy;
+      const half = Math.max(item.named ? item.width / 2 : 0, padX);
+      // From above the marker to below the name (or, for a body that is a disc already, the name alone).
+      // (`drop` is where the name's box begins, from the centre: below it, or above with a minus sign.)
+      let top = item.marked ? -padY : Infinity, bottom = item.marked ? padY : -Infinity;
+      if (item.named) {
+        top = Math.min(top, item.drop - 2);
+        bottom = Math.max(bottom, item.drop + 19);
+      }
+      const short = padY * 2 - (bottom - top);
+      if (short > 0) {
+        top -= short / 2;
+        bottom += short / 2;
+      }
+      if (Math.abs(dx) > half || dy < top || dy > bottom) continue;
+      // How far from the stroke that joins the marker's centre to the middle of the name.
+      const middle = item.named ? item.drop + 8 : 0;
+      const off = dy < Math.min(0, middle) ? Math.min(0, middle) - dy : Math.max(0, dy - Math.max(0, middle));
+      const score = Math.hypot(dx, off) + RANK_PX[item.rank];
+      if (score < bestScore) {
+        bestScore = score;
         best = item;
       }
     }
     if (best) return best;
+
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1), this.camera);
+    const hit = new THREE.Vector3();
     let nearest = Infinity;
     for (const item of this.items) {
-      if (!item.mesh || !item.shown) continue;
-      // A small body is hard to hit: give it a few pixels of grace.
-      const grace = this.camera.position.distanceTo(item.pos) * (this.host.isPhone() ? 0.05 : 0.014);
-      const hit = ray.ray.intersectSphere(new THREE.Sphere(item.pos, item.radius + grace), screen);
-      if (!hit) continue;
+      if (!item.mesh || !item.shown || item.disc < 1.5) continue;
+      if (!ray.ray.intersectSphere(new THREE.Sphere(item.pos, item.radius), hit)) continue;
       const d = hit.distanceTo(this.camera.position);
       if (d < nearest) {
         nearest = d;
+        best = item;
+      }
+    }
+    if (best) return best;
+
+    const reach = touch ? REACH_TOUCH_PX : REACH_PX;
+    for (const item of this.items) {
+      if (!item.seen || item.crowded || (!item.marked && item.disc < STAND_IN_PX)) continue;
+      const d = Math.max(0, Math.hypot(clientX - item.sx, clientY - item.sy) - item.disc);
+      if (d > reach) continue;
+      const score = d + RANK_PX[item.rank];
+      if (score < bestScore) {
+        bestScore = score;
         best = item;
       }
     }

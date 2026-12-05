@@ -26,7 +26,8 @@ export interface Settings {
   spaceCraftOrbits: boolean; // the paths of spacecraft (a separate switch: the owner wanted the planets' orbits without every craft's)
   spaceNames: boolean; // names over the picture
   spaceCraft: boolean; // spacecraft at all
-  spaceMoons: boolean; // moons, beside their planets and round the world being visited
+  spaceMoons: boolean; // moons, round their planets on the solar system and round the world being visited
+  enlargeBodies: boolean; // on the solar system: bodies drawn many times their size, "not to scale" (space/mapScale.ts); off = true scale
   spaceAllCraft: boolean; // on the solar system: name every craft, not only the well-known ones
   landingSites: boolean; // historic landing sites on the ground
   roverPaths: boolean; // where the rovers have driven (public/data/rovers.json), drawn once the camera is close
@@ -84,6 +85,7 @@ const DEFAULTS: Settings = {
   spaceNames: true,
   spaceCraft: true,
   spaceMoons: true,
+  enlargeBodies: false,
   spaceAllCraft: false,
   landingSites: true,
   roverPaths: true,

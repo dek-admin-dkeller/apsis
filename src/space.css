@@ -90,8 +90,10 @@ body:not(.away) #space-tags, body.ui-hidden #space-tags { display: none; }
   font: 500 11px var(--font-display);
   white-space: nowrap;
   text-shadow: 0 1px 4px #000, 0 0 2px #000;
-  pointer-events: auto;
-  cursor: pointer;
+  /* No pointer: a name and the marker above it are ONE target, worked out on the canvas
+     (SpaceView.pick: at least 24 px tall for a mouse, 44 px for a finger), so a drag can begin
+     on a name and nothing of the picture is covered by an invisible button. */
+  pointer-events: none;
   will-change: transform;
 }
 .sp-tag.is-body { font-size: 12.5px; }
@@ -100,7 +102,9 @@ body:not(.away) #space-tags, body.ui-hidden #space-tags { display: none; }
 .sp-tag.is-silent { color: #9fb0c8; }
 .sp-tag.is-rock { color: #d9c6b0; }
 .sp-tag.is-site { color: #c3dcff; font-size: 10.5px; }
-.sp-tag:hover, .sp-tag.is-on { color: #fff; }
+/* What the pointer is on (a click would choose it) and what is being looked at. Brighter, never bigger. */
+.sp-tag.is-hover, .sp-tag.is-on { color: #fff; }
+.sp-tag.is-hover { text-shadow: 0 1px 4px #000, 0 0 2px #000, 0 0 12px rgba(255, 255, 255, 0.45); }
 /* A craft some ground station is talking to at this moment. */
 .sp-tag.is-linked::after {
   content: '';
@@ -283,7 +287,7 @@ body.ui-hidden #place-hud { display: none; }
   #ph-name { font-size: 28px; }
   .ph-enter { padding: 0 20px; }
   .ph-enter kbd { display: none; } /* no Enter key on a phone */
-  .sp-tag { font-size: 11.5px; padding: 6px 9px; }
+  .sp-tag { font-size: 11.5px; }
 }
 @media (max-width: 1180px) and (min-width: 761px) {
   .path-seg:first-child span { display: none; } /* the glyph alone stands for "Solar system" where the bar is tight */

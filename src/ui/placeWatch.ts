@@ -19,8 +19,8 @@
  *
  * The same monitor runs on the SOLAR SYSTEM, for the craft out between the planets (round the
  * Sun): there the cells are ten thousand times wider (1 million to 100 million km, `SCALE`),
- * because nothing out there comes within a thousand kilometres of anything else, and the view
- * bends each cell by the map's own squeeze of distance (SpaceView.setCells).
+ * because nothing out there comes within a thousand kilometres of anything else. The solar
+ * system is drawn at true scale, so there too each cell is a true cube (SpaceView.setCells).
  *
  * With a craft selected and the cells shown, its own cell is lit amber and the block of 27
  * cells the search looks through (its cell and the 26 around it) is outlined, as round the

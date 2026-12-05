@@ -410,7 +410,7 @@ function applySettings(s: Settings, changed: keyof Settings | null): void {
   places.setSky(s.stars, s.constellations);
   places.setOptions({
     orbits: s.spaceOrbits, craftOrbits: s.spaceCraftOrbits, names: s.spaceNames, craft: s.spaceCraft, moons: s.spaceMoons, allCraft: s.spaceAllCraft, sites: s.landingSites, roverPaths: s.roverPaths,
-    skyNames: s.skyLabels, selOrbit: s.orbitPath, selTrack: s.groundTrack, selFootprint: s.footprint, selModel: s.model,
+    skyNames: s.skyLabels, enlarged: s.enlargeBodies, selOrbit: s.orbitPath, selTrack: s.groundTrack, selFootprint: s.footprint, selModel: s.model,
   });
   if (changed === null || changed === 'units') $('d-label').textContent = alertDistance(screeningDistance);
   if (changed === 'units' || changed === 'clockZone') {

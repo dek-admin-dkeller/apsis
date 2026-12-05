@@ -708,7 +708,11 @@ export class DomeCamera {
     else pose.position.copy(at);
     pose.position.add(this.carry);
     // The near plane as the app sets its own: a fiftieth of the way to what is looked at.
-    pose.near = free || outward ? cam.near : THREE.MathUtils.clamp(pose.position.distanceTo(L) * 0.02, 0.000004, 0.5);
+    // On the true-scale solar system (`userData.depth`: that camera sets its own planes, which
+    // can be millions of units out) the dome keeps the fiftieth with no upper limit, and from
+    // the Sun a near plane just outside the Sun's own radius, so the planets' markers are not cut away.
+    const wide = cam.userData.depth === true;
+    pose.near = free ? cam.near : outward ? (wide ? Math.min(cam.near, 800) : cam.near) : THREE.MathUtils.clamp(pose.position.distanceTo(L) * 0.02, 0.000004, wide ? Infinity : 0.5);
 
     // The scene being dissolved in shows the same world from the same side: give its camera the
     // same lag, in that camera's own axes and at that scene's scale.
