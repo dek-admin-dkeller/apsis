@@ -250,6 +250,7 @@ export const WHATS_NEW: Update[] = [
       'Planetariums run two computers: one you sit at, one wired to the projectors. Open the address ending in #display on the dome computer and make it fill the screen; it shows a five-character code. Type the code under Objects → Tools → Dome on your own computer. The dome computer then draws the dome by itself, at its own full speed, and follows everything you do: where you go, what you select, the clock, the layers, Freeze, Cut, From the Sun and every dome setting.',
       'Nothing of the picture crosses the network, only what you are doing, so there is no remote-desktop lag and nothing but the dome’s picture on the dome.',
       'It also works between two windows of one computer with two screens.',
+      'The home page now says who Apsis is for: a planetarium dome, a classroom or a talk, a desk, and the real sky.',
     ],
   },
   {

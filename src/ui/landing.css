@@ -479,3 +479,16 @@ body.home-open :is(#hud, #tooltip, #reticle, #range-tag) { opacity: 0 !important
     @keyframes ld-plane { from { transform: translateY(-4%); } to { transform: translateY(4%); } }
   }
 }
+
+/* Who it is for: four plain columns on hairlines, no cards (the owner's rule for this page:
+   little text, nothing that looks like a template). Two columns on a tablet, one on a phone. */
+.ld-for { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; border-top: 1px solid var(--ld-faint); border-bottom: 1px solid var(--ld-faint); }
+.ld-for > div { padding: 22px 22px 26px; box-shadow: -1px 0 0 var(--ld-faint), 0 -1px 0 var(--ld-faint); }
+.ld-for h3 { margin: 0 0 9px; font: 500 17px/1.25 var(--font-display); color: var(--ld-ink); }
+.ld-for p { margin: 0; font-size: 14px; line-height: 1.62; color: var(--ld-soft); }
+.ld-next { margin: 16px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--ld-soft); }
+@media (max-width: 980px) { .ld-for { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .ld-for { grid-template-columns: minmax(0, 1fr); }
+  .ld-for > div { padding: 18px 0 20px; }
+}
