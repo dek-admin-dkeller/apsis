@@ -215,8 +215,11 @@ export interface App {
   ground(): { up: THREE.Vector3; front: THREE.Vector3 } | null;
   /** Make every texture drawable by a second WebGL renderer. Call once, before that renderer's first frame. */
   shareTextures(): void;
-  /** Run right after each frame is drawn (null to stop). One at a time: a second call replaces the first. */
-  onRendered(run: (() => void) | null): void;
+  /**
+   * Run right after each frame is drawn (null to stop). One at a time: a second call replaces the
+   * first. `covers`: what `run` draws hides the main view entirely, so the main view is not drawn.
+   */
+  onRendered(run: (() => void) | null, covers?: boolean): void;
   /** The names the scene on show would give, placed for a camera at `eye` (the dome draws them in its own picture). */
   domeLabels(eye: THREE.Vector3): DomeLabel[];
   /**
@@ -227,8 +230,6 @@ export interface App {
   setPace(drift: number, hold: number): void;
   /** Is an autoplay running (the Earth's autopilot or the guided overview)? Its scenes change with a flight across the sky. */
   autoplaying(): boolean;
-  /** Go out to the whole solar system. */
-  goSystem(): void;
   /**
    * Where the visitor is, as a share link says it: '' in the tracker, else `place=mars`,
    * `place=system&at=jupiter`, `place=mars&craft=mro`. For the link between two computers.
@@ -239,8 +240,6 @@ export interface App {
    * to look at, or leaving one, simply appears. False if the line could not be followed.
    */
   goWhere(where: string): Promise<boolean>;
-  /** Is the whole solar system on show with nothing chosen (the camera turning about the Sun)? */
-  atSun(): boolean;
 
   // ---- being told about changes -----------------------------------------------------------
   onFrame(run: (frame: FrameInfo) => void): void;

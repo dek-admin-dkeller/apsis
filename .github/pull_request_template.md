@@ -16,7 +16,7 @@
 
 ## Records kept current
 
-- [ ] `src/ui/featureList.ts`: the feature's entry in `FEATURES`, and a `WHATS_NEW` line for a visible change
+- [ ] `src/ui/featureList.ts`: the feature's entry in `FEATURES`, and a `CHANGELOG.md` line for a visible change
 - [ ] `docs/USER_GUIDE.md`: the feature's row
 - [ ] `CLAUDE.md`: any new rule, convention or lesson learned
 - [ ] `docs/ROADMAP.md`: done items taken off, new problems added

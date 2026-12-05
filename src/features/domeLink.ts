@@ -125,20 +125,32 @@ export function openLink(code: string, display: boolean, handlers: LinkHandlers)
     absent = false;
     wire(peer.connect(peerId(code), { serialization: 'json', reliable: true }));
   };
-  void import('peerjs').then(({ Peer: PeerClass }) => {
+  const startedAt = performance.now();
+  const join = (PeerClass: typeof Peer): void => {
     if (closed) return;
-    peer = display ? new PeerClass(peerId(code)) : new PeerClass();
-    peer.on('open', dial);
-    peer.on('connection', (connection) => {
+    const me = display ? new PeerClass(peerId(code)) : new PeerClass();
+    peer = me;
+    me.on('open', dial);
+    me.on('connection', (connection) => {
       if (display) wire(connection);
     });
-    peer.on('disconnected', () => {
-      if (!closed && peer && !peer.destroyed) window.setTimeout(() => !closed && peer && !peer.destroyed && peer.reconnect(), 2000);
+    me.on('disconnected', () => {
+      if (!closed && peer === me && !me.destroyed) window.setTimeout(() => !closed && peer === me && !me.destroyed && me.reconnect(), 2000);
     });
-    peer.on('error', (error) => {
+    me.on('error', (error) => {
+      if (peer !== me) return;
       const kind = (error as { type?: string }).type;
-      if (kind === 'unavailable-id') handlers.problem('That code is in use by another dome display. Reload this page for a new one.');
-      else if (kind === 'peer-unavailable') {
+      if (kind === 'unavailable-id') {
+        // Most often this very display a moment ago: a reloaded page asks for its code before
+        // the broker has noticed the old page close. Ask again for a while before saying so.
+        if (display && performance.now() - startedAt < 45_000) {
+          window.setTimeout(() => {
+            if (closed || peer !== me) return;
+            me.destroy();
+            join(PeerClass);
+          }, 3000);
+        } else handlers.problem('That code is in use by another dome display. Reload this page for a new one.');
+      } else if (kind === 'peer-unavailable') {
         // No display under that code (yet): the operator keeps looking.
         absent = true;
         reached = 0;
@@ -146,7 +158,9 @@ export function openLink(code: string, display: boolean, handlers: LinkHandlers)
       }
       else if (kind === 'network' || kind === 'server-error' || kind === 'socket-error') handlers.problem('No way through to the linking service just now; trying again.');
     });
-  }).catch(() => handlers.problem('The linking code could not be loaded (no connection?).'));
+  };
+  void import('peerjs').then(({ Peer: PeerClass }) => join(PeerClass))
+    .catch(() => handlers.problem('The linking code could not be loaded (no connection?).'));
 
   // Keep looking, keep the line warm, and notice silence.
   const tick = window.setInterval(() => {

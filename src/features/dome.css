@@ -36,8 +36,10 @@ body.dome-here-on #hud > *, body.dome-here-on .dock > * { pointer-events: none; 
 /* The panel's groups (Motion, Picture, The dome) and the two buttons that steer the dome's own camera. */
 .dome-panel .group-label { margin-top: 14px; }
 .dome-panel .dome-hold.is-on { border-color: var(--amber, #ffb454); color: var(--amber, #ffb454); }
+/* "Reload the dome" asking "Reload now?" (a second press within 4 s reloads the dome display). */
+.dome-panel .dome-link-reload.is-on { border-color: var(--amber, #ffb454); color: var(--amber, #ffb454); }
 
-/* The dome remote (features/dome.ts): Hold, Cut and From the Sun, on screen wherever the operator
+/* The dome remote (features/dome.ts): Freeze and Cut, on screen wherever the operator
    is while a dome is on, beside the rail and clear of the panels, the time bar and the cards. */
 .dome-remote {
   position: fixed; left: 64px; bottom: 34px; z-index: 301;

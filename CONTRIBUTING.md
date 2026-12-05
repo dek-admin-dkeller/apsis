@@ -61,7 +61,7 @@ These keep the codebase readable and consistent. CLAUDE.md explains each in full
 - **New features are modules** in `src/features/`, installed through the `App` interface
   (`src/ui/app.ts`).
 - **Keep the visible record current in the same change.** Every user-visible feature has an entry
-  in `src/ui/featureList.ts` (`FEATURES`, plus a line in `WHATS_NEW`) and a row in
+  in `src/ui/featureList.ts` (`FEATURES`), a line in [CHANGELOG.md](CHANGELOG.md) and a row in
   [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 - **Be polite to data providers.** Never poll, never run the fetch scripts with `--force` in CI,
   and keep each script's download guard.

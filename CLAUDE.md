@@ -723,7 +723,7 @@ tracker. Each module draws inside an empty element reserved for it in `index.htm
 | `dsn.ts` | `#dsn-body` | Live Deep Space Network links (`space/dsn.ts`): one read 4 s after start for the tile, then once a minute only while on screen |
 | `ascent.ts` | `.ascent-tags` (its own layer), objects in `app.eciGroup` | Estimated climbs of launches (`data/ascent.ts`) on the simulated clock; `watchLaunch()` is used by `launches.ts` and `bell.ts` |
 | `bell.ts` | `#bell`, `#bell-menu` (top bar; phones: the menu's "Live and coming up") | Three kinds of row on the REAL clock: alerts (a launch in flight or within 20 min, a shower within a day of its peak, an asteroid within 6 h; counted on the bell), ongoing (DSN contacts, a shower in its active weeks: routine, never counted, the owner's rule) and coming up (next launches, asteroid, shower peak); each row goes there (`app.showDeepCraft`, `app.goEarth`). Launch list through `loadLaunches()` (its hour-old copy, so at most one request an hour), DSN feed once every 5 min while the tab is visible |
-| `dome.ts` | `#dome-body` (Objects → Tools, computers only) | The planetarium dome: a second window drawn as a domemaster fisheye (`render/dome.ts`) from a calm camera of its own, with names, "View here" over this window, the view from the Sun, recording, calibration. See "The planetarium dome" |
+| `dome.ts` | `#dome-body` (Objects → Tools, computers only) | The planetarium dome: a second window drawn as a domemaster fisheye (`render/dome.ts`) from a calm camera of its own, with names, "View here" over this window, recording, calibration, and a display on another computer that the operator can reload. See "The planetarium dome" |
 
 To add a feature: write the module, reserve an element if it needs one (in the Objects panel:
 a `<details class="sec" data-tab data-section>` in the right tab), add one import and one name
@@ -926,7 +926,7 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
   flight never ends: the tour hung at Mars).
 - **The home page's feature list** is six areas (`FEATURES` groups) as a list, the chosen one's
   features as cards with what each does and where to find it (`HOW` in featureList.ts, keyed by
-  name: every feature needs one). What's new is no longer on the home page (About keeps it).
+  name: every feature needs one). What's new is gone from the home page and, since 1.0.2, from About too (see "About and credits").
 - **The spacecraft row glides** by itself while on screen (26 px/s), pausing whenever a picture
   just ahead still has to be drawn (`plateDrawing`), and while pointed at, dragged, swiped or
   wheeled (4 s); drag with the mouse; a slim track of its own replaces the scrollbar.
@@ -1063,8 +1063,13 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
 - **Search at another world** lifts that world's moons and craft by 0.12 under a heading of
   their own ("At Mars"), and the Earth's catalogue objects score ×0.9 there. Choosing an Earth
   object while away travels back to the Earth first (`app.select`).
-- **What's new**: `WHATS_NEW` in `featureList.ts` is the visitor-facing change log (About only:
-  the home page no longer shows it). Add an entry at the top for every visible change, as well as the
+- **About and credits** (`#about` in index.html; since 1.0.2): what Apsis is and where everything
+  in it comes from, and nothing else: live data, the sky, the Earth, every map of another world
+  (`IMAGE_CREDITS`, drawn into `#about-maps` by main.ts), what the app works out itself, and the
+  libraries. A new data source, map or library gets its line there in the same change. The dated
+  list of updates (`WHATS_NEW`) that used to be there was taken out at the owner's request ("they
+  are becoming too much"); `CHANGELOG.md` is the record, linked from About's Version row. Record a
+  visible change in the changelog's section for the version being worked on, as well as in the
   feature's own entry in `FEATURES`.
 - **A filter is announced** (`#filter-banner`, `ui/filters.ts`): count, reasons (`FilterAbout`
   labels from `app.setFilter`, plus types / orbits / height), and "Show all", which calls each
@@ -1630,7 +1635,7 @@ plan are in `docs/PLANETARIUM.md`; this is how the code works.
 
 The director's notes: all motion too fast at that scale, the idle turn sickening, labels
 wanted, "Window" the only output that did not lag. The owner added: orbit lines litter the
-dome, and a view from the Sun.
+dome, and a view from the Sun (built, then taken out in 1.0.2: the owner did not like it).
 
 - **The dome never copies the operator's camera; it follows it** (`DomeCamera` in
   `render/dome.ts`, `DomeMotion`). Each frame the dome's pose is worked out relative to what
@@ -1665,11 +1670,10 @@ dome, and a view from the Sun.
     camera is compared with the one frozen (turn ≤ 25°, offset ≤ 60 %, same selection, no jump
     in time, not aboard): near, the dome carries on; otherwise `thaw`: the still fades to
     black, `snap()`, the live picture fades in. Cut while frozen is that release, forced. No
-    cut may START while frozen (the Sun change, autoplay and a display's "appears" all wait).
+    cut may START while frozen (autoplay and a display's "appears" both wait).
     It does not need the calm camera. A linked display goes on following behind its still, so
     it is already there at the release. **Cut** is a fade
-    to black, `snap()`, and a fade back (`features/dome.ts`); changing into or out of the view
-    from the Sun is always a cut.
+    to black, `snap()`, and a fade back (`features/dome.ts`).
 - **The app's own motion is paced while a dome is on** (`App.setPace(drift, hold)`):
   `CameraRig.driftScale` and `SpaceView.driftScale` scale the idle turns (25 % by default),
   `Cinema.pace` and `SpaceTour.pace` lengthen each scene (×2). `close()` puts them back.
@@ -1684,10 +1688,28 @@ dome, and a view from the Sun.
 - **Orbit lines are on `GUIDE_LAYER`** (three.js layer 2, `scene.ts`; every app camera enables
   it): `SpaceView.addLine` and the screening cells. With `clean` the dome's face cameras leave
   that layer out. A new guide line that should stay off the dome goes on that layer.
-- **From the Sun** (`DomeMotion.outward`, only while `App.atSun()`: the whole solar system,
-  nothing chosen, no flight): the dome stands AT the target (the Sun, the origin of the map)
-  and looks the way the operator looks. The Sun's sphere is culled from inside; the solar
-  system is at true scale, so directions and distances from there are true.
+- **There is no view from the Sun any more** (taken out in 1.0.2: the owner did not like it).
+  `DomeMotion.outward`, `App.atSun()`, `App.goSystem()` and the dome's `sun` setting are gone;
+  `load()` drops a saved `sun`. Do not bring it back without asking.
+- **4K on the dome** (1.0.2; the Culp dome is fed 4K, and the owner asked for it "as clear and
+  high def as possible"):
+  - The output is every pixel of its screen (`setSize`: css size × `devicePixelRatio`). The
+    limit is on the CIRCLE, the shorter side, at 4,096, and the longer side stops at 8,192.
+    Until 1.0.2 the 4,096 limit was on the longer side, so a wide desktop shrank the dome.
+  - Faces match the fisheye at the zenith up to `maxFace` = 3,072 (2,704 for a 4,096 circle at
+    180°, 3,040 at 160°), never above the card's `maxTextureSize`. It was 2,048, which left the
+    top of a 4K dome a quarter softer than its rim. `maxFace` is not a setting: `load()` drops a
+    saved one, and `drawFrame()` always passes `DOME_DEFAULTS.maxFace`, whatever a linked
+    operator's page sends. At 2,704 the five faces take about 440 MB of graphics memory.
+  - Names are 96-pixel pictures (`LABEL_PX`): a 2.2° name is about 50 pixels tall on a 4K dome.
+  - While the dome is drawn over this window ("View here", and always on a `#display` page)
+    `App.onRendered(draw, true)` sets `SceneKit.covered`: the main view, hidden under it, is
+    not drawn at all (its scene is still updated; the dome draws it), and the graphics card is
+    the dome's. A pop-up dome window leaves the main view drawn.
+  - The status line says it in words: "3,840 × 2,160, the dome 2,160 pixels across (2K) · full
+    detail". A linked display reports the same to the operator, and says when its window does
+    not fill its screen (`fills`, with the screen's size), because then it draws fewer pixels
+    than the projectors have.
 - **Picture quality and pace:** multisampled faces (4× up to 1024², 2× up to 1536² at full
   detail), an FXAA pass after the output pass, and `detail` (face resolution × 0.5–1) under
   "Keep it smooth": it steps down under 40 fps, then CHECKS that the step helped, and if not
@@ -1702,7 +1724,7 @@ dome, and a view from the Sun.
 - **The dome's picture never carries a control** (the owner's rule: "there shouldnt be any buttons
   in the dome view"). The pop-up dome window has none. Everything is on the operator's screen:
   the section in Objects → Tools, and, while a dome is on, `.dome-remote` (a strip beside the
-  rail, appended to `<body>` so it shows at every world: Freeze, Cut, From the Sun, how far behind
+  rail, appended to `<body>` so it shows at every world: Freeze, Cut, how far behind
   the dome is, All controls) and `.dome-desk` (a window the SAME controls element is moved into:
   `setDesk()` reparents `.dome-panel`, so there is one set of controls and one set of listeners).
   In "View here" the strip and "Leave the dome view" fade out 2.5 s after the pointer rests
@@ -1779,13 +1801,23 @@ dome, and a view from the Sun.
     `localStorage['apsis.link.network'] = '1'` leaves the same-computer way out, for testing.
   - The operator's end counts as "a dome is on" (`driving()`): the strip, All controls and
     the paced idle drift work with no dome of its own.
+  - **Reload the dome** (`.dome-link-reload`, beside Unlink while linked; 1.0.2, so the dome
+    computer needs no remote-desktop window to be refreshed): the first press asks "Reload
+    now?", a second within 4 s sends `{ k: 'reload' }`, and the display runs
+    `location.reload()`. It keeps `#display` and its code (`apsis.link.code`), so it links again
+    by itself and goes back to the operator's view; the operator's status says it is reloading.
+    The display lets go of its code on `pagehide`, and a display that finds its code still
+    taken at the broker (`unavailable-id`: its previous page not yet noticed as gone) asks again
+    every 3 s for 45 s (`join()` in `domeLink.ts`) before saying the code is in use.
+  - **Keep it smooth on a display is the operator's switch** (1.0.2; it was the display's own,
+    and the display has no controls). The display's output size is always its whole screen.
   - **Verified:** every part of following, between two tabs over the BroadcastChannel (select,
     Cut, aboard a spacecraft with the flight deck, a journey to Mars). **Not verified:** the
     WebRTC connection itself. In the test browser and in two headless Chromes on one Mac the
     handshake arrives and ICE never completes (no mDNS there); on a real network it is untried.
     If the planetarium's network blocks it too, the next step is a relay (in the roadmap).
 - Not done, from the same review (in `docs/ROADMAP.md`): the space views' star backdrop is
-  centred on the operator's camera (a few degrees off from the Sun), the sixth cube face is
+  centred on the operator's camera (a few degrees off), the sixth cube face is
   drawn for any field over 180°, layout follows only `resize` events.
 
 ## The real sky (`src/space/stars.ts`, `src/space/skyBodies.ts`, `render/sky.ts`, Dec 2026)

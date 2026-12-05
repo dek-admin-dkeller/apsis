@@ -63,11 +63,11 @@ import { Gallery } from './ui/gallery.ts';
 import { HowTo } from './ui/howto.ts';
 import { alertDistance, clockStamp, duration, Inspector } from './ui/inspector.ts';
 import { LoadingScreen } from './ui/intro.ts';
-import { Landing, updateRows } from './ui/landing.ts';
+import { Landing } from './ui/landing.ts';
 import { EclipseShadow } from './render/eclipseShadow.ts';
 import { BODIES } from './space/bodies.ts';
 import { WorldStrip } from './ui/worldStrip.ts';
-import { WHATS_NEW } from './ui/featureList.ts';
+import { IMAGE_CREDITS } from './space/imagery.ts';
 import type { App, FrameInfo, SearchProvider } from './ui/app.ts';
 import type { DomeLabel } from './render/dome.ts';
 import { freshLaunches, type FreshLaunch } from './data/fresh.ts';
@@ -2047,8 +2047,15 @@ $('about-how').addEventListener('click', () => {
   setAbout(false);
   howto.open();
 });
-// What's new (the whole change log) and the way to the list of every feature on the home page.
-$('about-new').replaceChildren(...updateRows(WHATS_NEW, 'about'));
+// Every map's own credit, one line each (CC BY asks for the credit to be shown; the public
+// domain ones are credited all the same). The rest of the credits are written in index.html.
+$('about-maps').replaceChildren(...IMAGE_CREDITS.map((credit) => {
+  const row = document.createElement('li');
+  const link = Object.assign(document.createElement('a'), { href: credit.url, target: '_blank', rel: 'noopener noreferrer', textContent: credit.licence });
+  row.append(Object.assign(document.createElement('b'), { textContent: credit.body }), ` · ${credit.source} · `, link);
+  return row;
+}));
+// The way to the list of every feature on the home page.
 $('about-features').addEventListener('click', () => {
   setAbout(false);
   landing.openAtFeatures();
@@ -3018,7 +3025,6 @@ const app: App = {
     cinema.pace = spaceTour.pace = hold;
   },
   autoplaying: () => cinema.isPlaying || spaceTour.isPlaying,
-  goSystem: () => void places.visitSystem(),
   where: () => {
     const q = new URLSearchParams();
     places.linkParams(q);
@@ -3041,14 +3047,16 @@ const app: App = {
     else return false;
     return true;
   },
-  atSun: () => places.atSun,
   ground: () => {
     if (fp.mode !== 'ground' || places.away) return null;
     // The camera stands at the ground station, so the vertical there is its direction from the Earth's centre.
     return { up: kit.camera.position.clone().normalize(), front: new THREE.Vector3(0, 0, -1).applyQuaternion(kit.camera.quaternion) };
   },
   shareTextures: () => sky.shareable(),
-  onRendered: (run) => (kit.afterRender = run),
+  onRendered: (run, covers = false) => {
+    kit.afterRender = run;
+    kit.covered = !!run && covers;
+  },
 
   onFrame: (run) => void frameHooks.push(run),
   // A hook registered after the fact (the feature modules load in parallel with start-up and may

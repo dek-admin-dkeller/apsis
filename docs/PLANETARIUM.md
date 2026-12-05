@@ -32,7 +32,10 @@ think is worth doing on a dome, and the plan. Research done 30 Nov 2026; anythin
   - It has calibration settings (aim, field of view, tilt, turn, dot size, a grid) and a "real
     sky" mode for the sky view.
   - Since the first trial on the dome (4 Dec 2026, below): a calm camera of its own for the
-    dome, names in the dome's picture, orbit lines left off it, and a view from the Sun.
+    dome, names in the dome's picture and orbit lines left off it. (A view from the Sun was
+    added too, and taken out again in 1.0.2.)
+  - Since 1.0.2: the dome is drawn at every pixel of the screen that feeds it, up to a 4K
+    circle, and the dome computer can be reloaded from the operator's.
   - Together these cover route 1 today (record, then convert), and route 2 the moment we learn
     what input they have.
 - **What to do next:**
@@ -53,7 +56,7 @@ changed the same day:
 | The "Window" output worked best; 2K and 4K lagged | Window is now the default output. **Keep it smooth** lowers the picture's detail a step when the frame rate drops, checks that it helped, and puts it back if it did not (a 30 Hz output is not a slow computer). |
 | Could the labels be seen in the dome view? | **Names** are drawn in the dome's own picture: satellites, worlds, spacecraft, and constellations while their figures are on. Sized in degrees of dome; upright for seats that all face the front (or **Seats in a circle**). |
 | (Ours) Orbit lines litter the dome | **Hide orbit lines**: they stay on the operator's screen and are left off the dome. |
-| (Ours) A view to look round from | **From the Sun**: on the whole solar system the dome stands at the Sun and looks out, the planets all round the audience. The operator turns their own overview to look round, and runs time to see the planets move. |
+| (Ours) A view to look round from | **From the Sun**: on the whole solar system the dome stands at the Sun and looks out, the planets all round the audience. The operator turns their own overview to look round, and runs time to see the planets move. *Taken out in 1.0.2: the owner did not like it.* |
 
 Still to learn at the dome: whether 6° a second and 25 % feel right there (both are sliders),
 how big names should be from the seats, and what frame rate the dome computer holds.
@@ -186,7 +189,7 @@ how it works.
 
 - **Motion** (see "The first trial on the dome"): Calm camera, Fastest turn, Idle drift, Freeze
   the dome, Cut to my view.
-- **Picture:** Names and their size, Hide orbit lines, From the Sun, Output, Keep it smooth.
+- **Picture:** Names and their size, Hide orbit lines, Output, Keep it smooth.
 
 **What is not on the dome:** captions and cards (a selected object's card, the caption under a
 world on the solar system). They are parts of the web page, in the operator's window only.
@@ -197,7 +200,7 @@ Verified so far: in a browser on a laptop, not on any dome.
 ### Added on 4 Dec 2026, before the first working session
 
 - **No control is ever on the dome.** While a dome is on, a strip beside the rail on the
-  operator's screen keeps Freeze, Cut and From the Sun at hand at every world, and "All controls"
+  operator's screen keeps Freeze and Cut at hand at every world, and "All controls"
   opens every dome setting in a window there.
 - **Autoplay fades between scenes** on the dome instead of swinging across the sky.
 - **Aboard a spacecraft:** Space Station, Tiangong, Hubble or the selected satellite, looking
@@ -217,6 +220,30 @@ Verified so far: in a browser on a laptop, not on any dome.
   the follow feels from the seats.
 - Next for this view: other craft's real windows (a Dragon's, Tiangong's), a flight between
   worlds seen from a ship, and steering it.
+
+### Added in 1.0.2, for the review in the week of 7 Dec
+
+- **Reload the dome.** While the dome computer is linked, **Reload the dome** sits beside Unlink
+  in the dome controls. Press it, then **Reload now?** within four seconds: the page on the
+  dome computer starts afresh, as F5 there would, links again by itself with the same code and
+  comes back to the operator's view. Nobody needs the remote-desktop window to refresh it.
+- **The view from the Sun is gone** (the owner did not like it).
+- **4K, as sharp as the dome computer's screen allows.**
+  - The dome display draws every pixel of its screen. The circle of the domemaster is as wide as
+    the screen is high: a 3840 × 2160 desktop gives a circle 2,160 pixels across, a 4096 × 4096
+    one a full 4K domemaster (4,096). Windows' display scaling does not matter.
+  - The cube faces are now large enough for a 4K circle (up to 3,072 pixels; before, 2,048 left
+    the top of a 4K dome a quarter softer than its rim), and names are drawn sharper.
+  - The dome display no longer draws the ordinary view hidden under the dome's picture: its
+    graphics card does only the dome.
+  - **Keep it smooth** on the operator's computer now decides for the dome display too. Off: the
+    dome is always drawn at full detail, however slow.
+  - The operator's link line says what the dome display is drawing, in words ("3,840 × 2,160,
+    the dome 2,160 pixels across (2K) · full detail · 60 frames a second"), and says so when its
+    window does not fill its screen (then double-click the dome display, or press F11 there).
+  - To check at the dome: that line, with the dome display in full screen. A circle under 4,000
+    pixels means the dome computer's desktop is smaller than 4K, or the window is not full
+    screen.
 
 ## What Apsis could do on a dome
 

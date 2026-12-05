@@ -369,10 +369,6 @@ export class Places {
   floorOf(scene: THREE.Scene): number {
     return scene === this.place.view.scene ? this.place.floor : scene === this.map.view.scene ? this.map.floor : 0;
   }
-  /** The whole solar system with nothing chosen: the camera turns about the Sun. */
-  get atSun(): boolean {
-    return this.spot === 'map' && !this.map.focus && !this.busy && !this.map.flying;
-  }
 
   private view(spot: Spot): SpaceView {
     return spot === 'map' ? this.map : this.place;

@@ -1394,44 +1394,87 @@
       </div>
     </div>
 
-    <!-- ============ About and credits ============ -->
+    <!-- ============ About and credits ============
+         Only what Apsis is and where everything in it comes from (the owner's wish, 1.0.2: the
+         list of updates that used to be here had become too long; CHANGELOG.md has the record).
+         Every source the app or its build reads belongs here, and IMAGE_CREDITS (src/space/imagery.ts)
+         is drawn into #about-maps by main.ts. -->
     <div id="about" class="overlay is-hidden">
       <div class="panel about-card">
-        <header class="panel-head"><h2>About Apsis</h2><button class="icon-btn" id="about-close" aria-label="Close">×</button></header>
+        <header class="panel-head"><h2>About and credits</h2><button class="icon-btn" id="about-close" aria-label="Close">×</button></header>
         <div class="about-body">
-          <p>Apsis shows every tracked object in Earth orbit and screens them for close approaches in real time. It began as a university algorithms project about hashing; the <button class="link" id="about-how">How it works</button> page explains the method.</p>
-          <p>Every 3D model in one place, to turn and look at: the <button class="link" id="gallery-open">spacecraft catalogue</button>.</p>
-          <h3>What's new</h3>
-          <div class="about-new" id="about-new"></div>
-          <p><button class="link" id="about-features">Every feature, in one list</button> (on the home page).</p>
+          <p>Apsis shows every tracked object in Earth orbit, screens them for close approaches in real time, and puts them in the solar system at its true scale. All of it rests on the public data and work credited below.</p>
+          <p class="about-links"><button class="link" id="about-how">How it works</button><button class="link" id="gallery-open">Spacecraft catalogue</button><button class="link" id="about-features">Every feature</button></p>
           <p class="about-warn">For learning and curiosity only. Positions are predictions from public orbital data, good to roughly a kilometre. Do not use Apsis for operational decisions.</p>
-          <h3>Data</h3>
-          <dl class="kv plain-dd">
-            <div><dt>Orbital elements and catalogue</dt><dd><a href="https://celestrak.org" target="_blank" rel="noopener noreferrer">CelesTrak</a>, from U.S. Space Force tracking</dd></div>
+
+          <h3>Live data</h3>
+          <dl class="kv plain-dd credits">
+            <div><dt>Orbits and catalogue</dt><dd><a href="https://celestrak.org" target="_blank" rel="noopener noreferrer">CelesTrak</a>: GP element sets and the SATCAT catalogue, from U.S. Space Force tracking. The site takes new elements every 2 hours and the catalogue once a day</dd></div>
+            <div><dt>Radio records</dt><dd><a href="https://satnogs.org" target="_blank" rel="noopener noreferrer">SatNOGS</a>, a volunteer ground-station network of the Libre Space Foundation, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA</a></dd></div>
+            <div><dt>Beyond Earth orbit</dt><dd>Spacecraft paths and the moons' orbits from <a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noopener noreferrer">NASA / JPL Horizons</a></dd></div>
+            <div><dt>Asteroids and fireballs</dt><dd>Close approaches and fireball reports from <a href="https://cneos.jpl.nasa.gov" target="_blank" rel="noopener noreferrer">NASA / JPL CNEOS</a>, the Center for Near Earth Object Studies</dd></div>
+            <div><dt>Mars rover paths</dt><dd>The missions' "Where is the rover" traverse maps, courtesy <a href="https://mars.nasa.gov" target="_blank" rel="noopener noreferrer">NASA / JPL-Caltech</a></dd></div>
+            <div><dt>Launches</dt><dd><a href="https://thespacedevs.com" target="_blank" rel="noopener noreferrer">The Space Devs</a>, Launch Library 2; each launch's page on Space Launch Now. A rocket's climb is an estimate made in the app from the pad, the time and the target orbit, not tracking data</dd></div>
+            <div><dt>People in space</dt><dd>The people-in-space list of <a href="https://corquaid.github.io/international-space-station-APIs/" target="_blank" rel="noopener noreferrer">International Space Station APIs</a> (corquaid), with The Space Devs' astronaut list when it cannot be reached</dd></div>
+            <div><dt>Space weather and aurora</dt><dd><a href="https://www.swpc.noaa.gov" target="_blank" rel="noopener noreferrer">NOAA Space Weather Prediction Center</a>: the aurora forecast, the Kp index and the Sun's 10.7 cm radio flux</dd></div>
+            <div><dt>Deep Space Network</dt><dd><a href="https://eyes.nasa.gov/dsn/dsn.html" target="_blank" rel="noopener noreferrer">NASA DSN Now</a>: which dishes are talking to which spacecraft</dd></div>
             <div><dt>Photos and descriptions</dt><dd><a href="https://www.wikipedia.org" target="_blank" rel="noopener noreferrer">Wikipedia</a>, CC BY-SA; each photo links to its page and licence</dd></div>
-            <div><dt>Earth imagery</dt><dd>NASA Blue Marble (day and clouds), Black Marble (night lights) and the MODIS water mask, and NOAA's ETOPO1 relief, all public domain; close-up detail streamed from <a href="https://nasa-gibs.github.io/gibs-api-docs/" target="_blank" rel="noopener noreferrer">NASA GIBS</a></dd></div>
-            <div><dt>Other worlds, close up</dt><dd>Streamed from <a href="https://trek.nasa.gov" target="_blank" rel="noopener noreferrer">NASA Solar System Treks</a>: the Moon from the Lunar Reconnaissance Orbiter's wide-angle camera (NASA / GSFC / Arizona State University), Mars from the Viking orbiters' colour mosaic (NASA / JPL / USGS), Mercury from MESSENGER (NASA / Johns Hopkins APL / Carnegie Institution)</dd></div>
             <div><dt>Operator logos</dt><dd>Loaded from each operator's Wikipedia article; they are trademarks of their owners, shown only to identify who runs an object</dd></div>
+            <div><dt>Close-up ground</dt><dd>The Earth from <a href="https://nasa-gibs.github.io/gibs-api-docs/" target="_blank" rel="noopener noreferrer">NASA GIBS</a>; the Moon (Lunar Reconnaissance Orbiter: NASA / GSFC / Arizona State University), Mars (the Viking orbiters: NASA / JPL / USGS), Mercury (MESSENGER: NASA / Johns Hopkins APL / Carnegie Institution) and a few of Saturn's moons from <a href="https://trek.nasa.gov" target="_blank" rel="noopener noreferrer">NASA Solar System Treks</a></dd></div>
+          </dl>
+
+          <h3>The sky</h3>
+          <dl class="kv plain-dd credits">
             <div><dt>Stars</dt><dd>The <a href="https://codeberg.org/astronexus/hyg" target="_blank" rel="noopener noreferrer">HYG Database</a> v4.4 by David Nash (astronexus), compiled from ESA's Hipparcos catalogue, the Yale Bright Star Catalogue and the Gliese catalogue, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Apsis keeps the 15,556 stars of magnitude 7.0 and brighter</dd></div>
             <div><dt>Constellations</dt><dd>Figures, names and the IAU boundaries from <a href="https://github.com/Stellarium/stellarium/tree/v26.3/skycultures/modern_iau" target="_blank" rel="noopener noreferrer">Stellarium</a>'s "Modern (IAU)" sky culture by Stellarium's team, v26.3, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>; the figures are those of the IAU and Sky &amp; Telescope, the boundaries Delporte's of 1930 as transcribed by P. Barbier</dd></div>
             <div><dt>The Milky Way</dt><dd><a href="https://sci.esa.int/web/gaia/-/the-colour-of-the-sky-from-gaia-s-early-data-release-3-equirectangular-projection" target="_blank" rel="noopener noreferrer">The colour of the sky from Gaia's Early Data Release 3</a>. Copyright: ESA/Gaia/DPAC; <a href="https://creativecommons.org/licenses/by-sa/3.0/igo/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0 IGO</a>. Acknowledgement: A. Moitinho. Apsis turned it from galactic to equatorial coordinates, took out the stars it draws itself, and made it smaller</dd></div>
-            <div><dt>Coastlines and borders</dt><dd>Natural Earth, public domain, via world-atlas</dd></div>
-            <div><dt>Radio records</dt><dd><a href="https://satnogs.org" target="_blank" rel="noopener noreferrer">SatNOGS</a>, a volunteer ground-station network of the Libre Space Foundation, CC BY-SA</dd></div>
-            <div><dt>Upcoming launches</dt><dd><a href="https://thespacedevs.com" target="_blank" rel="noopener noreferrer">The Space Devs</a>, Launch Library 2. A rocket's climb is an estimate made in the app from the pad, the time and the target orbit, not tracking data</dd></div>
-            <div><dt>Rover paths</dt><dd>NASA's "Where is the rover" maps, courtesy NASA/JPL-Caltech</dd></div>
-            <div><dt>Eclipses and transits</dt><dd>Worked out in the app from the same positions of the Sun, Moon and planets, checked against NASA's published eclipse tables</dd></div>
-            <div><dt>Space weather and aurora</dt><dd>NOAA Space Weather Prediction Center</dd></div>
-            <div><dt>Beyond Earth orbit</dt><dd>Spacecraft and moons from <a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noopener noreferrer">NASA / JPL Horizons</a>; asteroid fly-bys and fireballs from <a href="https://cneos.jpl.nasa.gov" target="_blank" rel="noopener noreferrer">JPL CNEOS</a>; dish activity from NASA's Deep Space Network Now</dd></div>
-            <div><dt>Maps of other worlds</dt><dd>NASA / JPL / USGS mosaics (public domain), close-up detail streamed from NASA Solar System Treks; the Sun, the giant planets, Saturn's rings and Venus's clouds by <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener noreferrer">Solar System Scope</a>, CC BY 4.0</dd></div>
+            <div><dt>Sun, Moon and planets</dt><dd>Placed in the sky by the app's own calculation (below), the same one the solar system uses</dd></div>
+          </dl>
+
+          <h3>The Earth</h3>
+          <dl class="kv plain-dd credits">
+            <div><dt>Day</dt><dd>NASA Earth Observatory, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/" target="_blank" rel="noopener noreferrer">Blue Marble Next Generation</a></dd></div>
+            <div><dt>Night lights</dt><dd>NASA Earth Observatory / NASA Goddard, <a href="https://blackmarble.gsfc.nasa.gov/" target="_blank" rel="noopener noreferrer">Black Marble 2016</a> (Suomi NPP VIIRS)</dd></div>
+            <div><dt>Clouds</dt><dd>NASA Goddard, the Blue Marble 2002 cloud layer (MODIS)</dd></div>
+            <div><dt>Relief shading</dt><dd>NOAA National Centers for Environmental Information, the <a href="https://www.ncei.noaa.gov/products/etopo-global-relief-model" target="_blank" rel="noopener noreferrer">ETOPO1</a> global relief model</dd></div>
+            <div><dt>Water</dt><dd>NASA's MODIS land and water mask (MOD44W), via NASA GIBS</dd></div>
+            <div><dt>Borders and country names</dt><dd><a href="https://www.naturalearthdata.com" target="_blank" rel="noopener noreferrer">Natural Earth</a>, via the world-atlas package</dd></div>
+            <div><dt>Licence</dt><dd>All public domain</dd></div>
+          </dl>
+
+          <h3>Other worlds</h3>
+          <p>Maps from NASA's missions (public domain) and, for the Sun, the giant planets, Saturn's rings and Venus's clouds, from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener noreferrer">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Landing sites are placed from each mission's published coordinates.</p>
+          <details class="about-maps">
+            <summary>Every map, with its source and licence</summary>
+            <ul id="about-maps"></ul>
+          </details>
+
+          <h3>Worked out in the app</h3>
+          <dl class="kv plain-dd credits">
+            <div><dt>Satellites</dt><dd>SGP4, the model the element sets are made for, from the CelesTrak elements</dd></div>
+            <div><dt>Planets</dt><dd>VSOP87 (P. Bretagnon and G. Francou); before 1900, after 2100 and for Pluto, JPL's table of approximate positions</dd></div>
+            <div><dt>The Moon</dt><dd>J. Meeus, <i>Astronomical Algorithms</i>, after M. Chapront-Touzé and J. Chapront's ELP-2000/82</dd></div>
+            <div><dt>Moons of other planets</dt><dd>Orbits fitted to sixty years of JPL Horizons positions</dd></div>
+            <div><dt>Turning of each world</dt><dd>The IAU's models of the rotation of the planets and moons</dd></div>
+            <div><dt>Sizes and facts</dt><dd>JPL's tables of planetary satellites and NASA's planetary fact sheets (NSSDC)</dd></div>
+            <div><dt>Eclipses and transits</dt><dd>Worked out from the same positions, checked against NASA's eclipse and transit catalogues and IMCCE's tables of Jupiter's moons</dd></div>
+            <div><dt>Break-ups in the designer</dt><dd>NASA's standard break-up model</dd></div>
+          </dl>
+
+          <h3>Built with</h3>
+          <dl class="kv plain-dd credits">
+            <div><dt>3D rendering</dt><dd>three.js, MIT licence</dd></div>
+            <div><dt>Orbit propagation</dt><dd>satellite.js (SGP4), MIT licence</dd></div>
+            <div><dt>Linking a dome computer</dt><dd>PeerJS, MIT licence, and its public broker, which only introduces the two computers to each other</dd></div>
+            <div><dt>QR codes</dt><dd>qrcode-generator, MIT licence</dd></div>
+            <div><dt>Typefaces</dt><dd>Inter, Space Grotesk, JetBrains Mono, SIL Open Font Licence</dd></div>
+          </dl>
+
+          <h3>This copy</h3>
+          <dl class="kv plain-dd">
             <div><dt id="about-data-label">Data loaded</dt><dd id="about-data">–</dd></div>
             <div><dt>Version</dt><dd><span id="about-version">–</span> · <a href="https://github.com/dek-admin-dkeller/apsis/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">what changed in each release</a></dd></div>
             <div><dt>This device</dt><dd id="about-diag">–</dd></div>
-          </dl>
-          <h3>Built with</h3>
-          <dl class="kv plain-dd">
-            <div><dt>Orbit propagation</dt><dd>satellite.js (SGP4), MIT licence</dd></div>
-            <div><dt>3D rendering</dt><dd>three.js, MIT licence</dd></div>
-            <div><dt>Typefaces</dt><dd>Inter, Space Grotesk, JetBrains Mono, SIL Open Font Licence</dd></div>
           </dl>
           <h3>Your privacy</h3>
           <p>Apsis has no accounts and no tracking. Your settings, watchlist and, if you share it, your location are kept only in this browser. Selecting an object asks Wikipedia for its article.</p>

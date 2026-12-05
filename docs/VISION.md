@@ -152,7 +152,8 @@ What we heard at the dome:
 
 - **Short feedback loops.** Changes are reviewed with our planetarium partners regularly, and
   their feedback becomes issues and roadmap items.
-- **Everything visible is recorded.** Every user-facing change gets a "What's new" entry in the
-  app (About), and the [roadmap](ROADMAP.md) is kept current.
+- **Everything visible is recorded.** Every user-facing change gets a line in the
+  [changelog](../CHANGELOG.md) (linked from About in the app), and the [roadmap](ROADMAP.md) is
+  kept current.
 - **Decisions are written down.** Engineering rules and the reasons behind them are in
   [CLAUDE.md](../CLAUDE.md); plans are in `docs/`.

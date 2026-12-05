@@ -101,7 +101,12 @@ export interface DomeOptions {
   spinDeg: number;
   /** Point sprites (satellites, stars) are drawn this many times larger than in the app's own view. */
   dotScale: number;
-  /** Largest cube face, pixels: the main cost. 2048 suits a 4K dome on a good graphics card. */
+  /**
+   * Largest cube face, pixels: the main cost. A face's pixels match the fisheye's at the dome's
+   * top, so a 4K domemaster (a circle 4,096 pixels across, 180°) needs faces of 2,704; 3,072
+   * covers a field of view down to 160°. Never more than the graphics card's largest texture.
+   * (It was 2,048 until 1.0.2, which left the top of a 4K dome a quarter softer than its rim.)
+   */
   maxFace: number;
   /** Draw the calibration grid (altitude rings, azimuth spokes, the front marked). */
   grid: boolean;
@@ -139,7 +144,7 @@ export const DOME_DEFAULTS: DomeOptions = {
   tiltDeg: 0,
   spinDeg: 0,
   dotScale: 1.6,
-  maxFace: 2048,
+  maxFace: 3072,
   grid: false,
   clean: true,
   labelDeg: 2.2,
@@ -431,11 +436,12 @@ class Fisheye {
   }
 
   /** Cube faces sized so that their pixels match the fisheye's at the dome's top. */
-  private ensureFaces(outputPx: number, options: DomeOptions): void {
+  private ensureFaces(outputPx: number, options: DomeOptions, largest: number): void {
     // Pixels per radian of the fisheye (outputPx across fovDeg), and of a face at its centre.
     const perRadian = outputPx / THREE.MathUtils.degToRad(options.fovDeg);
     const detail = THREE.MathUtils.clamp(options.detail, 0.4, 1);
-    const wanted = Math.round(THREE.MathUtils.clamp(2 * perRadian * FACE_TAN * detail, 256, options.maxFace) / 16) * 16;
+    // (Both limits are multiples of 16, so rounding to 16 cannot pass them.)
+    const wanted = Math.round(THREE.MathUtils.clamp(2 * perRadian * FACE_TAN * detail, 256, Math.min(options.maxFace, largest)) / 16) * 16;
     if (wanted === this.faceSize) return;
     for (const target of this.targets) target.dispose();
     this.faceSize = wanted;
@@ -494,7 +500,7 @@ class Fisheye {
   /** `camera` is the app's own (its far plane and layers are borrowed); `pose` is where the dome looks from. */
   draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, pose: DomePose, aim: DomeAim,
     options: DomeOptions, output: THREE.WebGLRenderTarget): void {
-    this.ensureFaces(Math.min(output.width, output.height), options);
+    this.ensureFaces(Math.min(output.width, output.height), options, renderer.capabilities.maxTextureSize);
     this.orient(pose, aim, options);
     const { sprites, screenOnly } = this.lookUp(scene);
     const saved = sprites.map((m) => m.uniforms.uPixelRatio.value as number);
@@ -554,8 +560,6 @@ export interface DomeMotion {
   turnDegS: number;
   /** Stay as it is while the operator finds the next view; released, the dome travels there. */
   hold: boolean;
-  /** Stand AT what the operator's camera turns about (the Sun) and look outwards, the same way the operator looks. */
-  outward: boolean;
 }
 
 const GAIN = 1.6; // per second: how hard the last few degrees are closed (a soft landing)
@@ -583,7 +587,6 @@ export class DomeCamera {
   private readonly q = new THREE.Quaternion();
   private readonly at = new THREE.Vector3(); // where the dome's camera is, in the scene
   private free = false;
-  private outward = false;
   private readonly carry = new THREE.Vector3(); // what is left of a jump in position, fading out
   private omega = 0; // radians a second
   private zoom = 0; // e-folds of distance a second
@@ -609,7 +612,6 @@ export class DomeCamera {
     cam.getWorldPosition(P);
     cam.getWorldQuaternion(Q);
     const free = !!picture.free || P.distanceToSquared(L) < 1e-18;
-    const outward = motion.outward && !free;
     if (this.camera === cam && dt > 1e-4) {
       const rate = (this.lastQ.angleTo(Q) / dt) * THREE.MathUtils.RAD2DEG;
       if (Number.isFinite(rate)) this.leadDegS += (rate - this.leadDegS) * Math.min(1, dt * 6);
@@ -630,16 +632,14 @@ export class DomeCamera {
       this.omega = this.zoom = 0;
       this.camera = cam;
       this.free = free;
-      this.outward = outward;
       this.lastP.copy(P);
       this.lastL.copy(L);
-    } else if (free !== this.free || outward !== this.outward) {
-      // Into or out of a first-person view, or of the view from the centre: the dome's camera
-      // stays where it is and the difference fades, rather than jump.
-      if (free || outward) this.carry.copy(at).sub(outward ? L : P);
+    } else if (free !== this.free) {
+      // Into or out of a first-person view: the dome's camera stays where it is and the
+      // difference fades, rather than jump.
+      if (free) this.carry.copy(at).sub(P);
       else this.carry.set(0, 0, 0);
       this.free = free;
-      this.outward = outward;
     }
 
     // A target that moves and takes the operator's camera with it (a followed satellite at
@@ -703,16 +703,12 @@ export class DomeCamera {
       at.setLength(floor);
     }
     pose.quaternion.copy(q);
-    if (free) pose.position.copy(P);
-    else if (outward) pose.position.copy(L);
-    else pose.position.copy(at);
-    pose.position.add(this.carry);
+    pose.position.copy(free ? P : at).add(this.carry);
     // The near plane as the app sets its own: a fiftieth of the way to what is looked at.
     // On the true-scale solar system (`userData.depth`: that camera sets its own planes, which
-    // can be millions of units out) the dome keeps the fiftieth with no upper limit, and from
-    // the Sun a near plane just outside the Sun's own radius, so the planets' markers are not cut away.
+    // can be millions of units out) the dome keeps the fiftieth with no upper limit.
     const wide = cam.userData.depth === true;
-    pose.near = free ? cam.near : outward ? (wide ? Math.min(cam.near, 800) : cam.near) : THREE.MathUtils.clamp(pose.position.distanceTo(L) * 0.02, 0.000004, wide ? Infinity : 0.5);
+    pose.near = free ? cam.near : THREE.MathUtils.clamp(pose.position.distanceTo(L) * 0.02, 0.000004, wide ? Infinity : 0.5);
 
     // The scene being dissolved in shows the same world from the same side: give its camera the
     // same lag, in that camera's own axes and at that scene's scale.
@@ -750,7 +746,7 @@ interface LabelEntry {
   seen: boolean;
 }
 
-const LABEL_PX = 64; // height of a name's own picture
+const LABEL_PX = 96; // height of a name's own picture: a 4K dome draws a 2.2° name about 50 pixels tall, a 4° one 90
 const NORMAL = new THREE.Color(0.82, 0.89, 0.98);
 const STRONG = new THREE.Color(1, 0.82, 0.5);
 const FAINT = new THREE.Color(0.5, 0.62, 0.82);
@@ -772,20 +768,20 @@ class LabelLayer {
   private entry(label: DomeLabel): LabelEntry {
     let entry = this.entries.get(label.text);
     if (entry) return entry;
-    if (!this.font) this.font = `600 40px ${getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif'}`;
+    if (!this.font) this.font = `600 60px ${getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif'}`;
     const canvas = document.createElement('canvas');
     let g = canvas.getContext('2d')!;
     g.font = this.font;
-    canvas.width = Math.min(1024, Math.ceil(g.measureText(label.text).width) + 28);
+    canvas.width = Math.min(1536, Math.ceil(g.measureText(label.text).width) + 42);
     canvas.height = LABEL_PX;
     g = canvas.getContext('2d')!;
     g.font = this.font;
     g.textBaseline = 'middle';
     // A soft dark edge, so a name stays readable across a sunlit cloud.
     g.shadowColor = 'rgba(0, 0, 0, 0.95)';
-    g.shadowBlur = 7;
+    g.shadowBlur = 10;
     g.fillStyle = '#fff';
-    for (let pass = 0; pass < 2; pass++) g.fillText(label.text, 14, LABEL_PX / 2 + 2);
+    for (let pass = 0; pass < 2; pass++) g.fillText(label.text, 21, LABEL_PX / 2 + 3);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
@@ -1058,9 +1054,14 @@ export class DomeRenderer {
     this.composer.addPass(this.smooth);
   }
 
-  /** Match the canvas: css pixels times the window's pixel ratio, capped at `maxPx` on the longer side. */
-  setSize(cssWidth: number, cssHeight: number, pixelRatio: number, maxPx = 4096): void {
-    const ratio = Math.min(pixelRatio, maxPx / Math.max(cssWidth, cssHeight, 1));
+  /**
+   * Match the canvas: css pixels times the window's pixel ratio, so every pixel of the screen is
+   * drawn. The limit is on the CIRCLE (the shorter side, `maxCircle`: a 4K domemaster's 4,096),
+   * not on the longer side: a wide screen would otherwise shrink the dome itself (until 1.0.2 a
+   * 7,680-wide output drew a circle 1,152 pixels across). The longer side stops at 8,192.
+   */
+  setSize(cssWidth: number, cssHeight: number, pixelRatio: number, maxCircle = 4096): void {
+    const ratio = Math.min(pixelRatio, maxCircle / Math.max(1, Math.min(cssWidth, cssHeight)), 8192 / Math.max(cssWidth, cssHeight, 1));
     const width = Math.max(1, Math.round(cssWidth * ratio));
     const height = Math.max(1, Math.round(cssHeight * ratio));
     if (width === this.width && height === this.height) return;

@@ -5,7 +5,7 @@ What changed in each release of Apsis. The format follows
 [Semantic Versioning](https://semver.org): a new feature raises the middle number, a fix the
 last one. Each release is a tag (`v1.0.0`) on `main`, and the app shows its version in About.
 
-The day-to-day changes visitors see are also listed in the app, under About → What's new.
+The app's About links here.
 
 ## [Unreleased]
 
@@ -13,6 +13,40 @@ Work towards **1.1.0**, planned for the next review at the Culp Planetarium. The
 [roadmap](docs/ROADMAP.md#next-release-110). The work collects on the `dev` branch, in steps
 numbered on the way (1.0.1 is the first); the live site stays at 1.0.0 until 1.1.0 goes out in one
 update.
+
+## 1.0.2 - not yet released
+
+Dome and About changes for the review at the Culp Planetarium, the second step towards 1.1.0.
+
+### Added
+
+- **Reload the dome.** With a dome computer linked, a button in the dome controls reloads the
+  Apsis page on that computer (press it, then "Reload now?"), so the planetarium no longer
+  needs a remote-desktop window to refresh it. The page links again by itself with the same
+  code and comes back to the operator's view.
+
+### Changed
+
+- **A sharper dome, up to 4K.** The dome is drawn at every pixel of the screen that feeds it,
+  up to a circle 4,096 pixels across. The limit used to apply to the longer side of the screen,
+  so a wide desktop shrank the dome. The cube faces the fisheye is folded from grew to match
+  (up to 3,072 pixels, from 2,048, which left the top of a 4K dome a quarter softer than its
+  rim), and names are drawn sharper.
+- The dome display no longer draws the ordinary view hidden under the dome's picture, which
+  leaves its graphics card to the dome.
+- **Keep it smooth** on the operator's computer now decides for a linked dome display as well.
+  Off, the dome is always drawn at full detail.
+- The dome's status line, and the operator's line for a linked display, say what is drawn in
+  words: the size, how many pixels cross the dome (2K or 4K), and whether it is at full detail.
+  A dome display whose window does not fill its screen says so.
+- **About is credits only.** It lists every source Apsis draws on: live data, the sky, the
+  Earth's maps, each map of another world with its source and licence, what the app works out
+  itself, and the libraries.
+
+### Removed
+
+- The dome's view from the Sun.
+- The list of updates in About ("What's new"). This changelog is the record, linked from About.
 
 ## 1.0.1 - not yet released
 

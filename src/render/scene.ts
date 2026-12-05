@@ -125,6 +125,11 @@ export interface SceneKit {
   picture(): DomePicture;
   /** Called after every render(), for a second output (the planetarium dome, features/dome.ts). */
   afterRender: (() => void) | null;
+  /**
+   * The second output covers this view completely (the dome drawn over this window): render()
+   * then draws nothing to the screen, only runs afterRender, and the graphics card is the dome's.
+   */
+  covered: boolean;
 }
 
 export function createScene(canvas: HTMLCanvasElement): SceneKit {
@@ -238,7 +243,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneKit {
     render() {
       tuneNear(shown.camera, shown.target);
       if (dissolve.enabled && dissolve.other) tuneNear(dissolve.other.camera, dissolve.other.target);
-      composer.render();
+      if (!kit.covered || !kit.afterRender) composer.render();
       kit.afterRender?.();
     },
 
@@ -255,6 +260,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneKit {
     },
 
     afterRender: null,
+    covered: false,
   };
   kit.setQuality('balanced');
 

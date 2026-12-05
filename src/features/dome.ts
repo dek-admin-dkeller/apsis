@@ -23,8 +23,10 @@
  *     on (app.setPace) and the autoplay stays longer on each scene.
  *   - NAMES in the picture itself (the app's name tags are page elements a dome never sees).
  *   - A CLEAN picture: orbit lines stay on the operator's screen and off the dome.
- *   - FROM THE SUN: on the whole solar system the dome stands at the Sun and looks out, the way
- *     the operator's own view is turned — the planets all round the audience.
+ *   - A SHARP one: the dome is drawn at the full resolution of the screen that feeds it (4K on
+ *     a 4K output), and a linked display's resolution and detail are reported to the operator.
+ * (There was a view from the Sun, the dome standing at the Sun on the whole solar system; the
+ * owner did not like it and it was taken out in 1.0.2.)
  *
  * Calibration values are the dome's, not the visitor's, so they are kept apart from Settings
  * (localStorage `apsis.dome`).
@@ -59,16 +61,14 @@ interface DomeSaved extends DomeOptions {
   driftPct: number;
   /** Names drawn on the dome. */
   labels: boolean;
-  /** Lower the picture's detail when the frame rate drops. */
+  /** Lower the picture's detail when the frame rate drops (on a linked display too: the operator decides). */
   auto: boolean;
-  /** On the whole solar system, stand at the Sun and look out. */
-  sun: boolean;
 }
 
 const STORE = 'apsis.dome';
 /** During an autoplay, a view this far ahead of the dome (degrees) is reached by a cut, not a turn. */
 const AUTO_CUT_DEG = 25;
-const DEFAULTS: DomeSaved = { ...DOME_DEFAULTS, size: 'window', level: true, calm: true, turnDegS: 6, driftPct: 25, labels: true, auto: true, sun: false, inside: 'cupola' };
+const DEFAULTS: DomeSaved = { ...DOME_DEFAULTS, size: 'window', level: true, calm: true, turnDegS: 6, driftPct: 25, labels: true, auto: true, inside: 'cupola' };
 
 /** Where the Earth's horizon sits in a flight deck's windscreen: degrees above the dome's front rim. */
 const DECK_HORIZON_DEG = 27;
@@ -115,6 +115,8 @@ function cabinAim(cabin: 1 | 2, position: THREE.Vector3, look: THREE.Vector3, ti
 function load(): DomeSaved {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) ?? '{}') as Partial<DomeSaved>;
+    delete (saved as Record<string, unknown>).sun; // the view from the Sun, taken out in 1.0.2
+    delete saved.maxFace; // not a setting: saved copies kept the old 2,048, which held a 4K dome back
     return { ...DEFAULTS, ...saved, detail: 1 };
   } catch {
     return { ...DEFAULTS };
@@ -172,6 +174,7 @@ export function installDome(app: App): void {
     <div class="dome-open-row dome-link-row">
       <input class="dome-link-code" type="text" maxlength="5" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="The dome display’s code" />
       <button class="btn dome-link-go" type="button">Link</button>
+      <button class="btn dome-link-reload" type="button" hidden title="Reload the Apsis page on the dome’s computer, as pressing F5 there would, without a remote-desktop window. The dome goes dark for a few seconds, then links again by itself and comes back to your view.">Reload the dome</button>
     </div>
     <div class="dome-status dome-link-state" aria-live="polite"></div>
 
@@ -199,12 +202,11 @@ export function installDome(app: App): void {
     <div class="group-label">Picture</div>
     <label class="row-toggle" title="Names of satellites, worlds, spacecraft and (with their figures on) constellations, drawn in the dome’s picture"><span>Names</span><input type="checkbox" data-flag="labels" /></label>
     <label class="row-toggle" title="Orbit lines and screening cells stay on your screen but are left off the dome"><span>Hide orbit lines</span><input type="checkbox" data-flag="clean" /></label>
-    <label class="row-toggle" title="On the whole solar system the dome stands at the Sun and looks out, the way your own view is turned: the planets all round the audience. Turn your view to look round; run time to see them move."><span>From the Sun</span><input type="checkbox" data-flag="sun" /></label>
     ${sliders('picture')}
-    <div class="set-row" title="Window: the dome window’s own pixels (best while showing live). 2K and 4K: a square of that size, for recording."><span>Output</span>
+    <div class="set-row" title="Window: every pixel of the screen the dome window is on (best while showing live: on a 4K output that is a 4K dome). 2K and 4K: a square of that size, for recording. A linked dome display always uses its whole screen."><span>Output</span>
       <div class="segmented dome-size"><button data-value="window">Window</button><button data-value="2048">2K</button><button data-value="4096">4K</button></div>
     </div>
-    <label class="row-toggle" title="When the frame rate drops, the picture is drawn a little less sharp until it is smooth again"><span>Keep it smooth</span><input type="checkbox" data-flag="auto" /></label>
+    <label class="row-toggle" title="When the frame rate drops, the picture is drawn a little less sharp until it is smooth again. Off: always full sharpness, however slow. A linked dome display follows this switch."><span>Keep it smooth</span><input type="checkbox" data-flag="auto" /></label>
 
     <div class="group-label">The dome</div>
     ${sliders('dome')}
@@ -232,21 +234,20 @@ export function installDome(app: App): void {
   const flags = [...panel.querySelectorAll<HTMLInputElement>('input[data-flag]')];
   const holdButton = panel.querySelector<HTMLButtonElement>('.dome-hold')!;
   const cutButton = panel.querySelector<HTMLButtonElement>('.dome-cut')!;
-  type Flag = 'calm' | 'labels' | 'clean' | 'sun' | 'auto' | 'ring';
+  type Flag = 'calm' | 'labels' | 'clean' | 'auto' | 'ring';
   const level = panel.querySelector<HTMLInputElement>('.dome-level')!;
   const gridBox = panel.querySelector<HTMLInputElement>('.dome-grid')!;
 
   // The dome remote: what steers the dome's own camera, on screen wherever the operator is while
   // a dome is on. The panel above is a section of the tracker's Objects panel, which the rail
-  // at another world does not have, and "View here" hides the whole interface: Hold, Cut and
-  // From the Sun were out of reach at Mars and on the solar system, exactly where they are wanted.
+  // at another world does not have, and "View here" hides the whole interface: Freeze and Cut
+  // were out of reach at Mars and on the solar system, exactly where they are wanted.
   const remote = document.createElement('div');
   remote.className = 'dome-remote';
   remote.hidden = true;
   remote.innerHTML = `<span class="dome-remote-name">Dome</span><span class="dome-remote-state" aria-live="off"></span>
     <button type="button" class="dome-remote-hold" title="The dome keeps the picture it has, whatever you do on this screen. Release it and the dome fades through black to your view.">Freeze</button>
     <button type="button" class="dome-remote-cut" title="Take the dome to your view at once, through a short fade to black">Cut</button>
-    <button type="button" class="dome-remote-sun" title="On the whole solar system: the dome stands at the Sun and looks out, the planets all round">From the Sun</button>
     <button type="button" class="dome-remote-all" aria-expanded="false" title="Every dome setting, in a window on this screen: motion, names, orbit lines, aboard a spacecraft, calibration">All controls</button>`;
   document.body.appendChild(remote);
   const desk = document.createElement('section');
@@ -273,9 +274,8 @@ export function installDome(app: App): void {
   const remoteState = remote.querySelector<HTMLElement>('.dome-remote-state')!;
   const remoteHold = remote.querySelector<HTMLButtonElement>('.dome-remote-hold')!;
   const remoteCut = remote.querySelector<HTMLButtonElement>('.dome-remote-cut')!;
-  const remoteSun = remote.querySelector<HTMLButtonElement>('.dome-remote-sun')!;
   // A pressed button keeps the keyboard focus, and Space would then press it again instead of pausing the clock.
-  for (const button of [remoteHold, remoteCut, remoteSun]) button.addEventListener('click', () => button.blur());
+  for (const button of [remoteHold, remoteCut]) button.addEventListener('click', () => button.blur());
 
   const show = () => {
     for (const button of sizeButtons) button.classList.toggle('is-on', button.dataset.value === String(saved.size));
@@ -288,8 +288,6 @@ export function installDome(app: App): void {
     }
     for (const input of flags) input.checked = saved[input.dataset.flag as Flag];
     cutButton.disabled = remoteCut.disabled = !saved.calm;
-    remoteSun.classList.toggle('is-on', saved.sun);
-    remoteSun.setAttribute('aria-pressed', String(saved.sun));
     level.checked = saved.level;
     gridBox.checked = saved.grid;
   };
@@ -319,13 +317,7 @@ export function installDome(app: App): void {
     save();
     show();
     pace();
-    if (flag === 'auto') {
-      detail = 1;
-      trial = null;
-      settled = false;
-    }
-    // The view from the Sun belongs to the whole solar system: go there if we are somewhere else.
-    if (flag === 'sun' && saved.sun && !app.atSun()) app.goSystem();
+    if (flag === 'auto') freshDetail();
   };
   for (const input of flags) input.addEventListener('change', () => setFlag(input.dataset.flag as Flag, input.checked));
   level.addEventListener('change', () => {
@@ -395,8 +387,8 @@ export function installDome(app: App): void {
   let wasFree = false; // the last frame was a first-person view (ride-along, sky view)
   let calmSeconds = 0; // seconds in a row at a full frame rate, for giving detail back
   let raises = 0; // times detail has been given back this session
-  let fromSun = false; // the dome is standing at the Sun right now
   let busy = false; // a linked display is on its way to where the operator is
+  let arriving = false; // a display has just linked (started, reloaded, or back after a gap): its first sight of the operator's view comes in from black
   let zoom = 1; // how far the scene is magnified on the dome just now
   let linkFov = 0; // a linked display: the operator's field of view in a first-person view (0: not known)
   let reconciledAt = 0;
@@ -405,6 +397,24 @@ export function installDome(app: App): void {
   let slow = 0;
   let trial: { from: number; fps: number; seconds: number } | null = null; // a step down being judged
   let settled = false; // lowering the detail did not help: something else sets the pace (a 30 Hz output, a busy machine)
+  /** Back to full detail, with nothing learned yet (Keep it smooth switched, here or by a linked operator). */
+  function freshDetail(): void {
+    detail = 1;
+    trial = null;
+    settled = false;
+    slow = calmSeconds = 0;
+  }
+
+  /**
+   * How sharp a dome picture is, in words: the output's pixels, how many of them cross the dome
+   * (the circle is as wide as the output is high, or a square's side), and whether "Keep it
+   * smooth" has lowered the detail. A 4K dome is a circle about 4,000 pixels across.
+   */
+  function sharpness(width: number, height: number, part: number): string {
+    const circle = Math.min(width, height);
+    const grade = circle >= 3800 ? ' (4K)' : circle >= 1900 ? ' (2K)' : '';
+    return `${fmtInt(width)} × ${fmtInt(height)}, the dome ${fmtInt(circle)} pixels across${grade} · ${part < 0.99 ? `detail ${Math.round(part * 100)} % (Keep it smooth)` : 'full detail'}`;
+  }
 
   /** Slow the app's own idle turning and autoplay while a dome is being driven; put them back after. */
   function pace(): void {
@@ -436,7 +446,6 @@ export function installDome(app: App): void {
   cutButton.addEventListener('click', cutNow);
   remoteHold.addEventListener('click', () => setHold(!hold));
   remoteCut.addEventListener('click', cutNow);
-  remoteSun.addEventListener('click', () => setFlag('sun', !saved.sun));
 
   // "View here" puts the dome's picture on this very screen, and a dome's picture carries no
   // controls: the strip and the way back show only while the pointer moves, then leave the picture clean.
@@ -528,7 +537,6 @@ export function installDome(app: App): void {
     lastDraw = now;
     const picture = app.picture();
 
-    // Standing at the Sun, or not, is a different place altogether: change over through black.
     // Into or out of a first-person view (a ride-along, the sky view) the operator's camera is
     // somewhere else altogether from one frame to the next. Easing across that swept the dome
     // through space, and sometimes through the Earth: it is a cut, back in from black.
@@ -581,8 +589,6 @@ export function installDome(app: App): void {
         dark = 0;
       }
     }
-    const sunWanted = saved.sun && app.atSun();
-    if (sunWanted !== fromSun && !cut && !frozen) cut = 'out';
     // An autoplay goes to its next scene with a flight across the sky. Chased at a few degrees a
     // second the dome was still swinging round all through the next scene (104° behind, measured).
     // So it does what a planetarium does: fades out as the flight begins, waits in the dark until
@@ -595,7 +601,6 @@ export function installDome(app: App): void {
         fade = 0;
         dark += dt;
         if (!(busy && dark < 8) && !(auto && eye.leadDegS > 5 && dark < 5)) {
-          fromSun = sunWanted;
           eye.snap();
           frozen = thaw = false; // a release's fade has reached black: the live picture comes back
           cut = 'in';
@@ -611,13 +616,22 @@ export function installDome(app: App): void {
     }
 
     if (role === 'display' && linkOpen) {
+      if (arriving && want && camB && !cut && !frozen) {
+        // Just linked. The calm camera would turn slowly across the sky from wherever this page
+        // began (77° after a reload, measured: a quarter of a minute of swinging overhead), so
+        // go to the operator's view as a cut does: out to black, there (after the journey, if
+        // the operator is at another world), and back in.
+        arriving = false;
+        cut = 'out';
+        dark = 0;
+      }
       if (now - reconciledAt > 250 && !busy) {
         reconciledAt = now;
         void reconcile().catch((error) => console.error(error));
       }
       if (!busy) applyCam(picture, now);
     }
-    eye.update(picture, dt, { calm: saved.calm, turnDegS: saved.turnDegS, hold: frozen, outward: fromSun });
+    eye.update(picture, dt, { calm: saved.calm, turnDegS: saved.turnDegS, hold: frozen });
     // In the sky view the dome is the sky itself, level with the horizon; which way is "front"
     // follows the dome's own calm camera, not the operator's hand.
     const standing = app.ground();
@@ -648,7 +662,8 @@ export function installDome(app: App): void {
       pose: eye.pose,
       otherPose: eye.otherPose,
       aim,
-      options: { ...saved, detail, labelDeg: named ? saved.labelDeg : 0, cabin, zoom, zoomOffDeg: cabin === 1 ? 0 : cabin === 2 ? 90 - DECK_HORIZON_DEG : 90 - saved.aimDeg },
+      // (maxFace is always this version's: an operator's page from before 1.0.2 still sends 2,048.)
+      options: { ...saved, maxFace: DOME_DEFAULTS.maxFace, detail, labelDeg: named ? saved.labelDeg : 0, cabin, zoom, zoomOffDeg: cabin === 1 ? 0 : cabin === 2 ? 90 - DECK_HORIZON_DEG : 90 - saved.aimDeg },
       labels: named && !frozen ? app.domeLabels(eye.pose.position) : [],
       fade,
       still: frozen,
@@ -692,11 +707,18 @@ export function installDome(app: App): void {
       }
       const { width, height } = dome.size;
       const behind = frozen ? ' · frozen' : saved.calm && eye.lagDeg > 2 ? ` · the dome is ${Math.round(eye.lagDeg)}° behind your view` : '';
-      status.textContent = `${fmtInt(width)} × ${fmtInt(height)} · ${Math.round(fps)} frames a second${detail < 0.99 ? ` · detail ${Math.round(detail * 100)} %` : ''}${fromSun ? ' · from the Sun' : ''}${behind}${recorder ? ' · recording ' + clock(now - recordStart) : ''}`;
+      status.textContent = `${sharpness(width, height, detail)} · ${Math.round(fps)} frames a second${behind}${recorder ? ' · recording ' + clock(now - recordStart) : ''}`;
       sectionNote(host, recorder ? 'Recording' : 'On');
-      if (role === 'display' && linkOpen) link?.send({ k: 'r', fps: Math.round(fps), w: width, h: height, lag: saved.calm && !frozen ? Math.round(eye.lagDeg) : 0, detail });
+      if (role === 'display' && linkOpen && win) {
+        // Does this window fill its screen? A dome display in a window with the browser's bars
+        // round it draws fewer pixels than the projectors have; the operator is told.
+        const ratio = win.devicePixelRatio || 1;
+        const fills = win.innerWidth >= win.screen.width - 2 && win.innerHeight >= win.screen.height - 2;
+        link?.send({ k: 'r', fps: Math.round(fps), w: width, h: height, lag: saved.calm && !frozen ? Math.round(eye.lagDeg) : 0, detail,
+          fills, sw: Math.round(win.screen.width * ratio), sh: Math.round(win.screen.height * ratio) });
+      }
       const lag = saved.calm && eye.lagDeg > 2 ? `${Math.round(eye.lagDeg)}° behind` : '';
-      remoteState.textContent = frozen || hold ? 'frozen' : lag || (fromSun ? 'at the Sun' : 'with your view');
+      remoteState.textContent = frozen || hold ? 'frozen' : lag || 'with your view';
     }
   }
 
@@ -724,14 +746,13 @@ export function installDome(app: App): void {
     raises = 0;
     frames = 0;
     since = startedAt = performance.now();
-    fromSun = false;
-    detail = 1;
-    slow = 0;
-    trial = null;
-    settled = false;
+    freshDetail();
     lastDraw = performance.now();
     pace();
-    app.onRendered(draw);
+    // Over this window ("View here", and always on a dome display) the dome's picture covers the
+    // app's own view completely: the app then skips drawing it, which leaves the graphics card
+    // to the dome (at 4K that is half the work of a frame).
+    app.onRendered(draw, !!overlay);
     recButton.disabled = false;
     status.textContent = 'Starting…';
     remoteState.textContent = '';
@@ -913,6 +934,7 @@ export function installDome(app: App): void {
   const linkInput = panel.querySelector<HTMLInputElement>('.dome-link-code')!;
   const linkGo = panel.querySelector<HTMLButtonElement>('.dome-link-go')!;
   const linkState = panel.querySelector<HTMLElement>('.dome-link-state')!;
+  const linkReload = panel.querySelector<HTMLButtonElement>('.dome-link-reload')!;
   panel.querySelector('.dome-link-url')!.textContent = `${location.host}${location.pathname.replace(/index\.html$/, '')}#display`;
   const LAST_CODE = 'apsis.link.last';
   const OWN_CODE = 'apsis.link.code';
@@ -993,6 +1015,38 @@ export function installDome(app: App): void {
     requestAnimationFrame(pump);
   };
 
+  // "Reload the dome": the dome display's page starts afresh, as F5 pressed on that computer
+  // would, without a remote-desktop window. It keeps its code, so it links again by itself and
+  // comes back to the operator's view. The first press only asks (a dome going dark mid-show
+  // through a slip of the mouse would be worse than a second click).
+  let reloadArmed = 0; // the timer that takes the question back
+  let reloadAt = -1e9; // when the last reload was asked for
+  const disarmReload = (): void => {
+    window.clearTimeout(reloadArmed);
+    reloadArmed = 0;
+    linkReload.textContent = 'Reload the dome';
+    linkReload.classList.remove('is-on');
+  };
+  const showReload = (): void => {
+    linkReload.hidden = !(role === 'operator' && linkOpen);
+    if (linkReload.hidden) disarmReload();
+  };
+  linkReload.addEventListener('click', () => {
+    if (!link || !linkOpen) return;
+    if (!reloadArmed) {
+      linkReload.textContent = 'Reload now?';
+      linkReload.classList.add('is-on');
+      reloadArmed = window.setTimeout(disarmReload, 4000);
+      return;
+    }
+    disarmReload();
+    link.send({ k: 'reload' });
+    reloadAt = performance.now();
+    linkState.textContent = 'Reloading the dome display. It links again by itself in a few seconds…';
+  });
+  /** Is the display away because it was told to reload (within the last minute)? */
+  const reloadingNow = (): boolean => performance.now() - reloadAt < 60_000;
+
   function unlink(): void {
     link?.close();
     link = null;
@@ -1001,6 +1055,7 @@ export function installDome(app: App): void {
     linkGo.textContent = 'Link';
     linkInput.disabled = false;
     linkState.textContent = '';
+    showReload();
     remote.hidden = !dome;
     if (!dome) setDesk(false);
     pace();
@@ -1022,19 +1077,27 @@ export function installDome(app: App): void {
         linkOpen = true;
         stateText = '';
         linkState.textContent = `Linked to dome display ${code} ${via}`;
+        reloadAt = -1e9;
+        showReload();
         remote.hidden = false;
         if (!dome) remoteState.textContent = 'linked';
         pace();
       },
       message: (data) => {
         if (data.k !== 'r') return;
+        if (performance.now() - reloadAt < 4000) return; // the display is about to go: keep saying so
         const lag = Number(data.lag) > 2 ? `${data.lag}° behind` : '';
-        linkState.textContent = `Linked to dome display ${code} · ${fmtInt(Number(data.w))} × ${fmtInt(Number(data.h))} · ${data.fps} frames a second${Number(data.detail) < 0.99 ? ` · detail ${Math.round(Number(data.detail) * 100)} %` : ''}${lag ? ` · ${lag}` : ''}`;
+        // An older display sends no `fills`: say nothing then.
+        const short = data.fills === false ? ` · its window does not fill its screen (${fmtInt(Number(data.sw))} × ${fmtInt(Number(data.sh))}): double-click the dome display, or press F11 there` : '';
+        linkState.textContent = `Linked to dome display ${code} · ${sharpness(Number(data.w), Number(data.h), Number(data.detail ?? 1))} · ${data.fps} frames a second${lag ? ` · ${lag}` : ''}${short}`;
         if (!dome) remoteState.textContent = hold ? 'frozen' : lag || 'with your view';
       },
       lost: () => {
         linkOpen = false;
-        linkState.textContent = `Dome display ${code} has gone quiet. Looking for it…`;
+        linkState.textContent = reloadingNow()
+          ? `Dome display ${code} is reloading. It links again by itself…`
+          : `Dome display ${code} has gone quiet. Looking for it…`;
+        showReload();
         remote.hidden = !dome;
         pace();
       },
@@ -1195,6 +1258,7 @@ export function installDome(app: App): void {
     link = openLink(code, true, {
       open: () => {
         linkOpen = true;
+        arriving = true;
         cutCount = -1;
         plate.classList.add('is-linked');
       },
@@ -1203,11 +1267,20 @@ export function installDome(app: App): void {
           camA = camB;
           camB = { ...(data as unknown as CamMessage), at: performance.now() };
           linkFov = camB.free && Number.isFinite(camB.f) ? Number(camB.f) : 0;
+        } else if (data.k === 'reload') {
+          // The operator pressed "Reload the dome": start this page afresh, as F5 here would. The
+          // code is let go of first, so the page that comes back can take it again at once.
+          link?.close();
+          link = null;
+          location.reload();
         } else if (data.k === 's') {
           const state = data as unknown as StateMessage;
           want = state;
-          // The dome's settings are the operator's, but the picture's size and "Keep it smooth" are this computer's own.
-          saved = { ...saved, ...state.dome, size: 'window', auto: saved.auto, detail: 1 };
+          // The dome's settings are the operator's, "Keep it smooth" included (this page has no
+          // controls of its own). Only the picture's size is this computer's: its whole screen.
+          const smooth = saved.auto;
+          saved = { ...saved, ...state.dome, size: 'window', detail: 1 };
+          if (saved.auto !== smooth) freshDetail();
           show();
           if (hold !== !!state.hold) setHold(!!state.hold);
           if (cutCount < 0) cutCount = state.cut;
@@ -1227,5 +1300,8 @@ export function installDome(app: App): void {
       },
       problem: (text) => (note.textContent = text),
     });
+    // However this page goes (a reload asked for by the operator, F5, closing it), let go of the
+    // code at once, so the page that comes next can take it.
+    window.addEventListener('pagehide', () => link?.close());
   }
 }

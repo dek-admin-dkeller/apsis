@@ -31,7 +31,7 @@ import { KIND_LABEL, type ModelKind } from '../data/describe.ts';
 import { kindGroups } from '../data/spacecraft.ts';
 import { modelThumbnail } from '../render/satModels.ts';
 import { $, fmtInt } from './dom.ts';
-import { FEATURES, HOW, SHOTS, WHATS_NEW, type Shot } from './featureList.ts';
+import { FEATURES, HOW, SHOTS, type Shot } from './featureList.ts';
 import { HowSlides } from './howSlides.ts';
 import { HashDemo } from './hashDemo.ts';
 
@@ -434,9 +434,6 @@ export class Landing {
     later(next, 80);
   }
 
-  // ---- what's new: the change log, newest first ----------------------------------------------
-
-  /** The three newest updates as rows (date and title, then their points); the rest are in About. */
   /** Open the page at its list of every feature (About's link). */
   openAtFeatures(): void {
     this.open();
@@ -584,21 +581,4 @@ export class Landing {
     for (const el of this.root.querySelectorAll('[data-ld-count]')) el.textContent = fmtInt(objects);
     for (const el of this.root.querySelectorAll('[data-ld-pairs-exact]')) el.textContent = fmtInt(pairs);
   }
-}
-
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-/** Rows for a list of updates (the home page's "What's new", About's), with class names under `prefix`. */
-export function updateRows(updates: typeof WHATS_NEW, prefix: string): HTMLElement[] {
-  return updates.map((update) => {
-    const row = document.createElement('article');
-    row.className = `${prefix}-update`;
-    const [y, m, d] = update.date.split('-').map(Number);
-    const when = Object.assign(document.createElement('time'), { dateTime: update.date, textContent: `${d} ${MONTH_NAMES[m - 1]} ${y}` });
-    const title = Object.assign(document.createElement('h3'), { textContent: update.title });
-    const list = document.createElement('ul');
-    for (const item of update.items) list.append(Object.assign(document.createElement('li'), { textContent: item }));
-    row.append(when, title, list);
-    return row;
-  });
 }

@@ -4,9 +4,8 @@ What Apsis is working on next, the problems we know about, and ideas saved for l
 longer-term direction is in the [vision](VISION.md).
 
 Keep this short and current: when something is done, take it off. Each release is recorded in
-the [changelog](../CHANGELOG.md); the change log visitors see is `WHATS_NEW` in
-`src/ui/featureList.ts` (About → What's new in the app); the record of how things were built is
-[CLAUDE.md](../CLAUDE.md).
+the [changelog](../CHANGELOG.md), which About links to in the app; the record of how things were
+built is [CLAUDE.md](../CLAUDE.md).
 
 *Last reviewed: 5 Dec 2026. Current release: [1.0.0](../CHANGELOG.md).*
 
@@ -42,6 +41,9 @@ set). What it should show, in order of priority:
    system at true scale** (6 Dec): real proportions of distance and size, every moon at its
    place, markers of a fixed size for what is smaller than a pixel, and an "Enlarge bodies (not
    to scale)" switch; `npm run check` proves the proportions (`scripts/check-scale.mjs`).
+   **1.0.2:** the dome computer reloaded from the operator's, the dome's view from the Sun
+   taken out, the dome drawn at every pixel of its screen up to a 4K circle, and About made
+   credits only.
 2. **The real sky, seen on the dome.** The sky itself is done (real stars to magnitude 7.0, the
    88 IAU figures with names and boundaries, the Milky Way from ESA's Gaia map, all turned to
    the date: see [DATA.md](DATA.md#the-sky)). What is left is to look at it on the dome: star
@@ -53,11 +55,11 @@ set). What it should show, in order of priority:
    from the site's own hourly build instead of every browser asking Launch Library 2 and CelesTrak
    (a class behind one school address would be refused); Launch Library 2.3.0; launch photos
    shown only with a licence that allows it, and credited.
-5. **A "Data sources and credits" page** in the app: each source, its credit line and licence,
-   how old its data is, and what Apsis changed.
-6. **Dome fixes from the 4 Dec review:** the star backdrop centred on the Sun in "From the Sun",
-   and a dome window that survives F5. If the link between the two computers is blocked on the
-   planetarium's network, a relay.
+5. **Data sources and credits:** About lists every source with its credit and licence, and
+   every map (1.0.2). Still to add: how old each source's data is, and what Apsis changed.
+6. **Dome fixes from the 4 Dec review:** a pop-up dome window that survives F5 (the dome display
+   on another computer can be reloaded from the operator's since 1.0.2). If the link between the
+   two computers is blocked on the planetarium's network, a relay.
 
 If time allows: running without the internet on the show computer (item 6 below), and a first
 frame-exact film render (item 2 below).
@@ -103,7 +105,7 @@ what it added.
 12. **More dome-only switches** (constellations, satellites, guides), each needing a render layer
     of its own; the dome controls reachable away from the Earth before a dome is on.
 13. **Left over from the dome review of 4 Dec:** the space views' star backdrop is centred on the
-    operator's camera (5–7° off in From the Sun); the sixth cube face is drawn for any field over
+    operator's camera (a few degrees off); the sixth cube face is drawn for any field over
     180° though only needed past 270°; names are cached by text (two objects of one name share a
     mesh); layout follows only `resize` events; F5 in the dome window blanks it.
 
@@ -123,7 +125,7 @@ what it added.
 ## Known problems
 
 - **Never tested on real hardware:**
-  - the dome's calm camera, names and view from the Sun on a dome (tested in a browser, and by
+  - the dome's calm camera and names on a dome, and a 4K dome display (tested in a browser, and by
     the planetarium's director on the dome), and a dome window in full screen on a second display;
   - the phone's motion-driven sky view;
   - geolocation end to end;
