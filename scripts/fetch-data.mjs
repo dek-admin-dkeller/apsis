@@ -1,7 +1,8 @@
 // scripts/fetch-data.mjs — `npm run fetch-data`
 //
-// Downloads the orbital-element snapshot (CelesTrak GP data, OMM/JSON format) and the
-// Earth textures ONCE and stores them in public/, so the demo runs fully offline.
+// Downloads the orbital-element snapshot (CelesTrak GP data, OMM/JSON format) and the catalogue
+// facts and stores them in public/, so the app runs fully offline. (The Earth's maps are
+// committed in public/textures/; scripts/build-earth-maps.py says where each came from.)
 //
 // Politeness: CelesTrak only refreshes its data every ~2 hours and asks clients not to
 // re-download more often than that. This script refuses to re-download a snapshot that
@@ -22,7 +23,6 @@ import { readSnapshot, writeChanges } from './diff-elements.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT = join(ROOT, 'public/data/satellites.json');
-const TEXTURE_DIR = join(ROOT, 'public/textures');
 
 // "active" = every active payload. The debris groups are the clouds left behind by the
 // 2009 Iridium 33 / Cosmos 2251 collision and by two anti-satellite weapon tests.
@@ -37,35 +37,7 @@ const KEEP = [
   'MEAN_MOTION_DOT', 'MEAN_MOTION_DDOT',
 ];
 
-const TEXTURE_BASE = 'https://unpkg.com/three-globe@2.45.6/example';
-const TEXTURES = [
-  ['img/earth-blue-marble.jpg', 'earth-blue-marble.jpg'],
-  ['img/earth-night.jpg', 'earth-night.jpg'],
-  ['img/earth-topology.png', 'earth-topology.png'],
-  ['img/earth-water.png', 'earth-water.png'],
-  // (clouds: public/textures/clouds.webp is committed, made once from three-globe's clouds/clouds.png:
-  //  its alpha channel as a greyscale WebP, quality 88. earth-blue-marble_m.jpg is the day map at
-  //  2048 × 1024, and earth-water.png is stored greyscale. See "Loading order" in render/globe.ts.)
-];
-
 const exists = (p) => access(p).then(() => true, () => false);
-
-async function fetchTextures() {
-  await mkdir(TEXTURE_DIR, { recursive: true });
-  for (const [remote, local] of TEXTURES) {
-    const out = join(TEXTURE_DIR, local);
-    if (await exists(out)) { console.log(`  texture ${local}: already present`); continue; }
-    try {
-      const res = await fetch(`${TEXTURE_BASE}/${remote}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      await writeFile(out, Buffer.from(await res.arrayBuffer()));
-      console.log(`  texture ${local}: downloaded`);
-    } catch (err) {
-      // Not fatal: the globe falls back to a procedural shader for missing textures.
-      console.warn(`  texture ${local}: FAILED (${err.message}) — app will use its procedural fallback`);
-    }
-  }
-}
 
 /**
  * One group's elements. A transfer that breaks off part-way ("terminated": the connection dropped
@@ -213,8 +185,6 @@ async function fetchSatcat() {
 
 const FORCE = process.argv.includes('--force');
 if (!process.argv.includes('--satcat-only')) {
-  console.log('Earth textures (three-globe@2.45.6 via unpkg):');
-  await fetchTextures();
   console.log('Orbital elements (CelesTrak):');
   await fetchSatellites();
 }

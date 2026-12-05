@@ -52,7 +52,7 @@ npm install
 npm run dev          # Vite dev server on http://localhost:5173
 npm run build        # tsc --noEmit && vite build → dist/   (must pass with zero TS errors)
 npm run bench        # brute force vs hash, look-ahead completeness; exits 1 on any mismatch
-npm run fetch-data   # textures + CelesTrak elements + SATCAT facts into public/ (2 h / one-day guards)
+npm run fetch-data   # CelesTrak elements + SATCAT facts into public/ (2 h / one-day guards)
 npm run fetch-radio  # SatNOGS radio records into public/data/radio.json (5.5 h guard; also run by CI)
 npm run fetch-deep   # JPL Horizons + CNEOS into public/data/deep.json and scripts/fixtures/deep-reference.json (5.5 h guard; also run by CI)
 npm run smoke        # the built site in headless Chrome must start and open its main places (the deploy runs it on pushes)
@@ -200,7 +200,8 @@ src/ui/                     places (+ space.css: the moves between the tracker, 
 index.html                  all static markup; ids are the contract between HTML and the ui modules
 scripts/                    fetch-data.mjs, fetch-radio.mjs, fetch-deep.mjs (+ deep-craft.mjs, horizons.mjs), diff-elements.mjs
                             (writes changes.json), carry-over.mjs (push builds keep the published data), build-borders.mjs,
-                            bench.mjs, shots.mjs, make-deep-fixture.mjs and build-space-maps.py (both run by hand), and the
+                            bench.mjs, shots.mjs, make-deep-fixture.mjs, build-space-maps.py and build-earth-maps.py (all three
+                            run by hand), and the
                             checks behind `npm run check`: check-changes, check-visibility, check-report, decay-check,
                             test-command (the search: grammar, matching, keyword index), check-groups, check-deep (fixtures/ holds its two reference files)
 public/                     data/ (satellites.json, satcat.json, radio.json, deep.json, borders.bin; changes.json exists only
@@ -596,6 +597,15 @@ craftPosition(craft, t) → km about craft.centre      bodyPosition / bodyRelati
   (`fill_unseen`; the app draws a guess over that tone at run time, see "Third polish pass"); a map is bundled only if its public-domain status was confirmed at the
   source (which is why Mimas and Rhea come from NASA's colour maps, used in grey, and not
   from the DLR mosaics Trek serves as their tiles; and why Deimos has no map).
+- **The Earth's own maps** (`public/textures/`: night lights, clouds, relief, water mask) are made
+  by `scripts/build-earth-maps.py` (run by hand; Pillow and NumPy) from NASA and NOAA
+  public-domain originals, whose addresses its header gives. They replaced the copies that came
+  from the three-globe library's examples, which named no source or licence (every bundled
+  file should have its source on record). Formats and sizes did not change, so nothing that reads
+  them did. The day map is still the three-globe copy: it is NASA's Blue Marble Next Generation
+  (checked against GIBS), and the script's header says how that was checked. Over polar ice the
+  clouds are a per-latitude average (white cloud on white ice cannot be measured). Credits:
+  the Earth rows of `IMAGE_CREDITS` and the About sheet.
 - `sites.ts`: `SITES`, the 32 historic landing sites (Moon, Mars, Venus, Titan), each
   coordinate from a primary source named in the file's header. Not for craft that deep.json
   already stands on the ground. Ids are used in share links: do not rename them.
@@ -945,7 +955,7 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
 - **Speed pass** (measured in headless Chrome at 20 Mbit/s, fresh cache): the globe showed at
   1.8 s (phone 2.2 s) and 11 MB had downloaded by 17 s; now 0.7 s on both, ready at 1.8 s, about
   7 MB. How: `clouds.webp` (the 5 MB PNG's alpha as greyscale WebP q88, 1.5 MB, PSNR 41.7 dB
-  against the original; shaders read `.r`), the day map first at 2048 (`earth-blue-marble_m.jpg`,
+  against the original; shaders read `.r`; since Dec 2026 made from NASA's originals, below), the day map first at 2048 (`earth-blue-marble_m.jpg`,
   preloaded) and the 4096 one swapped in at idle on a computer only (`sharpenDay` in globe.ts),
   the water mask greyscale (430 → 200 kB), the Earth's `IMAGERY` base the 2048 copy (4096 as
   `baseHigh`); a `_m` copy shares the full map's `_s` small copy (the regexes in spaceView,
