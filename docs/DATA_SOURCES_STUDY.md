@@ -123,7 +123,16 @@ Recommendations 1–3 fix all of them, with sources that allow commercial use (s
 **Sources covered.** Every outside service Apsis uses today (CLAUDE.md, "Outside services";
 docs/DATA.md), the candidates named in the brief, and others found along the way. Two areas are
 left out because they are covered elsewhere:
-- the Earth's day, night, cloud, terrain and water *textures*, which separate work is replacing;
+- the Earth's day, night, cloud, relief and water *textures*. These are resolved in separate work
+  (branch `claude/nasa-earth-textures`), which replaces them with public-domain NASA and NOAA
+  originals:
+  - day map: NASA Blue Marble Next Generation;
+  - clouds: the Blue Marble 2002 cloud layer;
+  - night lights: NASA Black Marble 2016, via GIBS;
+  - relief: NOAA ETOPO1, via ERDDAP;
+  - water: NASA's MODIS water mask, via GIBS.
+
+  This study did not re-check those sources.
 - the feature study in `docs/FEATURE_STUDY.md`.
 
 Live cloud imagery *is* covered (section 2.8).
@@ -604,7 +613,7 @@ stale (2024 crews) and HTTP-only: avoid.
 
 ### 2.8 Imagery and maps (live and streamed)
 
-The static Earth textures are outside this study (section 1). This section covers the imagery
+The static Earth textures are resolved separately (section 1). This section covers the imagery
 Apsis streams or could stream.
 
 #### NASA GIBS (what Apsis uses now): **keep; add a daily true-colour layer**
@@ -1117,8 +1126,8 @@ hourly build would download them and publish a copy, as it already does for JPL 
 | 12 | **NASA Exoplanet Archive** | Known planets around the real stars in Apsis's sky | acknowledgement required ([acknowledgement](https://exoplanetarchive.ipac.caltech.edu/docs/acknowledge.html)); no explicit licence (**unconfirmed**) | TAP query; snapshot at build | low–medium |
 | 13 | **GFZ Kp index since 1932** (the official Kp producer) | Ninety years of geomagnetic storms, the May 2024 storm in context | file header "LICENSE: CC BY 4.0" ([nowcast file](https://kp.gfz.de/app/files/Kp_ap_nowcast.txt)); use the Kp-only files, because the combined files include SILSO sunspot numbers, which are non-commercial | text and JSON; cache | low |
 
-NASA's Black Marble night-lights image was also found suitable (public domain), but Earth
-textures are left to the separate texture work. The live sources in sections 2.3 and 2.8 (SWPC
+NASA's Black Marble night-lights image was also found suitable (public domain). The separate
+Earth-texture work already uses it, so it is not listed here. The live sources in sections 2.3 and 2.8 (SWPC
 extras, GIBS daily imagery, GMGSI clouds) complete this list.
 
 Later: JPL's DE440 ephemeris (commercial use allowed; a trimmed copy must be renamed and
