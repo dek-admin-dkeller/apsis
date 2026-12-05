@@ -12,6 +12,21 @@ The day-to-day changes visitors see are also listed in the app, under About → 
 Work towards **1.1.0**, planned for the next review at the Culp Planetarium. The scope is in the
 [roadmap](docs/ROADMAP.md#next-release-110).
 
+### Added
+
+- **The real sky.** 15,556 stars to magnitude 7.0 from the HYG database (colour from B−V, proper
+  motion applied, the tracker's sky precessed to the date), the 88 IAU constellation figures,
+  names and boundaries from Stellarium's "Modern (IAU)" sky culture, and the Milky Way from ESA's
+  Gaia EDR3 sky map. A new layer, **Constellation borders**. The sky's Sun, Moon and planets come
+  from the app's own ephemeris. `scripts/check-sky.mjs` (in `npm run check`) compares all of it
+  with Meeus, the U.S. Naval Observatory and JPL Horizons. Credits and accuracy:
+  [docs/DATA.md](docs/DATA.md#the-sky).
+
+### Changed
+
+- The generated faint stars, the hand-entered bright stars and figures, and the painted Milky Way
+  are gone.
+
 ## [1.0.0] - 2026-12-05
 
 The first numbered release. Apsis has been live since November 2026. This release marks the

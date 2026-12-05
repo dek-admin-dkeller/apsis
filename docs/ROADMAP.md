@@ -39,11 +39,10 @@ set). What it should show, in order of priority:
 
 1. **The 4 Dec feedback, worked through.** The staff's and faculty's list, written up as issues
    and closed one by one; anything not done by the review says why.
-2. **A real sky on the dome.** Real stars to about magnitude 7 from a published star catalogue
-   (each colour from its measured colour index, positions carried to the date shown) in place of
-   the generated faint stars; all 88 IAU constellation figures with names and boundaries; and a
-   Milky Way made from a real all-sky image instead of a painted band. Sources and their licences
-   are in the [data-sources study](research/DATA_SOURCES_STUDY.md#3-sky-accuracy).
+2. **The real sky, seen on the dome.** The sky itself is done (real stars to magnitude 7.0, the
+   88 IAU figures with names and boundaries, the Milky Way from ESA's Gaia map, all turned to
+   the date: see [DATA.md](DATA.md#the-sky)). What is left is to look at it on the dome: star
+   sizes and the Milky Way's level were set on a monitor and have never been seen at 50 feet.
 3. **Saved views and a cue list, first version:** save a view under a name, put views in order,
    step through them with the space bar or a presentation clicker, with a calm move or a cut
    between them on the dome. ("Next: the dome", item 1.)
@@ -73,11 +72,10 @@ what it added.
 2. **A frame-exact film renderer:** a fixed time step and numbered PNG frames, at 4K and 30 or
    60 fps, for theatres that play films rather than live input. It can render a recorded
    session (5).
-3. **A real naked-eye sky** *(study)*: in the sky view, real stars to magnitude 6.5 (the Yale
-   Bright Star Catalogue, once its terms are confirmed) in place of the generated faint ones, all
-   88 constellations with names and boundaries (our own stick figures), the horizon, meridian,
-   equator and ecliptic as guides, and satellites dimmed in the Earth's shadow and sized by their
-   estimated brightness.
+3. **The rest of a naked-eye sky** *(study)*: in the sky view, the horizon, meridian, equator
+   and ecliptic as guides, satellites dimmed in the Earth's shadow and sized by their estimated
+   brightness, and refraction near the horizon. (The stars, constellations and Milky Way are
+   real since Dec 2026.)
 4. **A presenter remote** *(study)*: a phone or tablet page (`#remote`), linked with a code like
    the dome display, that sends the next and previous cue, Freeze, Cut and the clock back to the
    operator's page, so the presenter can walk among the audience.
