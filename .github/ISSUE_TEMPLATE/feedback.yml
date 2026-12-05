@@ -1,0 +1,42 @@
+name: Classroom or planetarium feedback
+description: You used Apsis with an audience. Tell us how it went.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Feedback from real sessions shapes what we build next. Short notes are welcome; there are no wrong answers.
+  - type: dropdown
+    id: setting
+    attributes:
+      label: Where did you use it?
+      options:
+        - On a planetarium dome
+        - In a class or lecture
+        - At an outreach event or talk
+        - Somewhere else
+    validations:
+      required: true
+  - type: input
+    id: audience
+    attributes:
+      label: Audience
+      placeholder: e.g. 40 first-year physics students · a public show for families · a high-school club
+  - type: textarea
+    id: worked
+    attributes:
+      label: What worked well?
+  - type: textarea
+    id: didnt
+    attributes:
+      label: What did not work, or got in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: wish
+    attributes:
+      label: What would you want next time?
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your setup
+      description: For a dome, the projection system and how the computers are connected. For a classroom, the screen or projector and the computers used.
