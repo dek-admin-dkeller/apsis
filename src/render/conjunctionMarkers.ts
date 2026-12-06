@@ -44,8 +44,8 @@ export class ConjunctionMarkers {
           float r = length(gl_PointCoord - 0.5) * 2.0;
           if (r > 1.0) discard;
           float ring = 1.0 - smoothstep(0.0, 0.16, abs(r - 0.72));   // pulsing ring
-          float dot = 1.0 - smoothstep(0.05, 0.30, r);               // solid centre
-          float a = max(ring * (0.65 + 0.35 * sin(uTime * 5.0)), dot);
+          float core = 1.0 - smoothstep(0.05, 0.30, r);              // solid centre (not "dot": a built-in)
+          float a = max(ring * (0.65 + 0.35 * sin(uTime * 5.0)), core);
           gl_FragColor = vec4(vec3(1.7, 0.2, 0.26), a);
         }`,
       transparent: true,
