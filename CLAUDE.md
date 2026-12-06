@@ -660,7 +660,8 @@ How the pieces fit:
   (`SpaceView.setCells`). It finds something only now and then: that is the true state of
   things out there, and the panel says so.
 - **Nothing is set up during a change of scene** (the owner noticed frame drops): the solar
-  system is built and drawn once out of sight ~10 s after start-up (`SpaceView.prewarm`: a
+  system is built and drawn once out of sight ~10 s after start-up, and never before loading is
+  done (`Places.started`, called by `boot()`; `SpaceView.prewarm`: a
   render into a 32-pixel buffer compiles shaders and uploads shapes); a world's place is
   built while the camera goes up to its dot (`Places.prepare`), not when the visitor goes
   in; maps are decoded off the main thread (`createImageBitmap`) and uploaded in an idle

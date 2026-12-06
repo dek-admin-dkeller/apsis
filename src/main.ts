@@ -3534,6 +3534,7 @@ async function boot(): Promise<void> {
     landing.ready(first.sats.length);
     warmLater();
     startGlobeIcons(); // the worlds' icons for the grids, held back until now (ui/globeIcon.ts)
+    places.started(); // the solar system is built out of sight from here on
     const home = homeView();
     // Still on the home page: the tracker is that page's picture, the globe held a little
     // closer than the normal whole-Earth view, until the visitor comes in.
