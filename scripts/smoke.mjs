@@ -80,6 +80,16 @@ try {
   let nextId = 1;
   socket.addEventListener('message', (event) => {
     const message = JSON.parse(event.data);
+    // Launch Library allows 15 requests an hour from one address, and they are the visitors': a
+    // script's browser is answered here with an empty list and never asks.
+    if (message.method === 'Fetch.requestPaused') {
+      socket.send(JSON.stringify({ id: nextId++, method: 'Fetch.fulfillRequest', params: {
+        requestId: message.params.requestId, responseCode: 200,
+        responseHeaders: [{ name: 'content-type', value: 'application/json' }, { name: 'access-control-allow-origin', value: '*' }],
+        body: Buffer.from('{"count":0,"next":null,"previous":null,"results":[]}').toString('base64'),
+      } }));
+      return;
+    }
     if (message.method === 'Runtime.exceptionThrown') {
       const d = message.params.exceptionDetails;
       problems.push(`uncaught: ${(d.exception?.description ?? d.text ?? '').split('\n').slice(0, 3).join(' | ')}`);
@@ -102,6 +112,7 @@ try {
   });
   const run = async (expression) => (await send('Runtime.evaluate', { expression: `(async () => { ${expression} })()`, awaitPromise: true, returnByValue: true })).result?.value;
   await send('Page.enable');
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*thespacedevs*' }] });
   await send('Runtime.enable');
 
   /** Open the app at a link and wait for the tracker's interface; true if it came. */
