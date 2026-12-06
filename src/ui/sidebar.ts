@@ -66,6 +66,8 @@ export class Sidebar {
   private readonly sections = [...this.dock.querySelectorAll<HTMLDetailsElement>('details[data-section]')];
   private readonly menus: Menu[] = [];
   private pins: string[] = FIRST_PINS;
+  /** What keeps a pin in step with its tool's pressed state: disconnected before the pins are drawn again. */
+  private pinWatchers: MutationObserver[] = [];
 
   constructor(host: SidebarHost) {
     this.host = host;
@@ -73,6 +75,13 @@ export class Sidebar {
     this.wireEarthOnly();
     this.wirePins();
     for (const field of this.dock.querySelectorAll<HTMLInputElement>('.side-filter input')) this.wireFilter(field);
+    // Explore's plain groups (`.sec.is-flat`) do not fold. They stay <details> for the modules that
+    // listen to them, so their titles must not take the focus or answer Enter and Space either
+    // (the stylesheet only stops the pointer).
+    for (const summary of this.dock.querySelectorAll<HTMLElement>('.sec.is-flat > summary')) {
+      summary.tabIndex = -1;
+      summary.addEventListener('click', (event) => event.preventDefault());
+    }
   }
 
   // ---- a menu: its rows, and the one section shown in place of them ---------------------------
@@ -220,6 +229,8 @@ export class Sidebar {
   private drawPins(): void {
     const bar = $('pins');
     bar.replaceChildren();
+    for (const watcher of this.pinWatchers) watcher.disconnect();
+    this.pinWatchers = [];
     for (const tool of this.dock.querySelectorAll<HTMLElement>('.tool-item[data-tool]')) {
       const name = tool.dataset.tool!, label = tool.dataset.label ?? name;
       const on = this.pins.includes(name);
@@ -245,7 +256,9 @@ export class Sidebar {
       // A tool that can be on (the autopilot, a recording) shows it on its pin too.
       if (row.hasAttribute('aria-pressed')) {
         const mirror = () => button.setAttribute('aria-pressed', row.getAttribute('aria-pressed') ?? 'false');
-        new MutationObserver(mirror).observe(row, { attributes: true, attributeFilter: ['aria-pressed'] });
+        const watcher = new MutationObserver(mirror);
+        watcher.observe(row, { attributes: true, attributeFilter: ['aria-pressed'] });
+        this.pinWatchers.push(watcher);
         mirror();
       }
       bar.append(button);

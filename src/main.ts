@@ -782,14 +782,20 @@ const timeBar = document.querySelector<HTMLElement>('.timebar')!;
   // What the button says is the running speed's own label ("1×", "day/s"); between the listed speeds, the number.
   const label = () => {
     const on = speeds.querySelector<HTMLElement>('button.is-on');
-    speedButton.textContent = on?.textContent ?? `${Math.round(Math.abs(clock.speed))}×`;
+    const text = on?.textContent ?? `${Math.round(Math.abs(clock.speed))}×`;
+    speedButton.textContent = text;
+    // The name says the speed too: a fixed "Speed" hid the button's own changing words from a screen reader.
+    speedButton.setAttribute('aria-label', `Speed ${text}${timeBar.dataset.direction === 'back' ? ', backwards' : ''}`);
   };
   new MutationObserver(label).observe(speeds, { attributes: true, attributeFilter: ['class'], subtree: true });
+  new MutationObserver(label).observe(timeBar, { attributes: true, attributeFilter: ['data-direction'] });
   label();
   new MutationObserver(() => {
     const open = timeBar.classList.contains('is-open');
     document.body.classList.toggle('m-time-open', open);
     if (open) setSpeeds(false);
+    // One thing at a time on a phone: the full time controls are not laid over an open sheet.
+    if (open && isPhone() && openPanelName !== null) openPanel(null);
   }).observe(timeBar, { attributes: true, attributeFilter: ['class'] });
   // The place pill takes what the time pill leaves of the row (its name shortens before the clock does).
   if (typeof ResizeObserver === 'function') {
@@ -2506,6 +2512,9 @@ window.addEventListener('keydown', (event) => {
       else if (shareDialog.isOpen) shareDialog.close();
       else if (fp.mode !== 'off') fp.exit();
       else if (document.body.classList.contains('ui-hidden')) document.body.classList.remove('ui-hidden');
+      // Up to 1000 px wide (and on a phone) an open menu hides the card (menu.css, mobile.css): Escape
+      // closes what can be seen, the menu, and not the card or the selection behind it.
+      else if (openPanelName && window.innerWidth <= 1000) openPanel(null);
       else if (places.elsewhere) {
         // The same order as in the tracker (the owner's rule): the card on the right first, then
         // the panel on the left, and only then a step out. Nothing left to step out of (the whole

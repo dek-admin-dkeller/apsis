@@ -253,7 +253,8 @@ body:not(.away) #sb-sun-wrap { display: none; }
 
 /* The Earth's screening does not run away from the tracker: its count on the Monitor button and
    its timing in the status line were left showing the last Earth figures at Mars. */
-body.away #rail-badge, body.away #stat-pairs, body.away #sb-screen-wrap { display: none; }
+body.away #rail-badge, body.away #stat-pairs, body.away #sb-screen-wrap, body.away #m-monitor-state { display: none; }
+/* (#m-monitor-state: a phone's More → Monitor row, which copies #stat-pairs.) */
 
 /* Constellation names behind the solar system: half as strong as on the Earth's sky, as the
    figures' lines are (sky.ts FAR_GUIDES), so they stay behind the orbits and the planets' names. */

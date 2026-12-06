@@ -10,12 +10,22 @@
 
 const PHONE_MAX_WIDTH = 760;
 const COLLAPSED = 22; // px: tucked away, only the grip shows (matches min-height in mobile.css)
-const DEFAULT_SHARE = 0.56; // of the screen height (matches --sheet in mobile.css)
-const ABOVE = 72; // px: the top capsule and the gap under it (--top in mobile.css)
-const BELOW = 144; // px: the tab bar, the pills and the gaps round them (--dock-bottom in mobile.css)
+/** The numbers mobile.css gives a sheet (its tokens --sheet, --top and --dock-bottom): change them together. */
+interface Fit {
+  share: number; // of the screen height: a sheet's height until it is dragged (--sheet)
+  above: number; // px: the top capsule and the gap under it (--top)
+  below: number; // px: what a sheet rests on (--dock-bottom)
+}
+const UPRIGHT: Fit = { share: 0.56, above: 72, below: 144 }; // below: the tab bar, the pills and the gaps round them
+// A phone held sideways (mobile.css section 3, the same media query): a slim tab bar with the pills
+// beside it, and a sheet as tall as the room allows. With the upright numbers a sheet on a
+// 667 × 375 phone was clamped to 159 px where the stylesheet gives it 251.
+const SIDEWAYS: Fit = { share: 1, above: 60, below: 64 };
+const SIDEWAYS_QUERY = '(max-width: 760px) and (orientation: landscape) and (max-height: 500px)';
+const fit = (): Fit => (window.matchMedia(SIDEWAYS_QUERY).matches ? SIDEWAYS : UPRIGHT);
 
 export class Sheets {
-  private height: number | null = null; // px once dragged; null = the stylesheet's default (DEFAULT_SHARE of the screen)
+  private height: number | null = null; // px once dragged; null = the stylesheet's default (a share of the screen: `fit`)
   private readonly onResize: () => void;
 
   constructor(onResize: () => void) {
@@ -34,11 +44,12 @@ export class Sheets {
 
   /** Height of an open sheet right now, in pixels (what the 3D view should make room for). */
   get current(): number {
-    return this.height ?? Math.min(this.tallest, Math.round(window.innerHeight * DEFAULT_SHARE));
+    return this.height ?? Math.min(this.tallest, Math.round(window.innerHeight * fit().share));
   }
 
   private get tallest(): number {
-    return Math.max(COLLAPSED, window.innerHeight - ABOVE - BELOW); // under the top capsule, above the pills and the tab bar (see mobile.css)
+    const { above, below } = fit();
+    return Math.max(COLLAPSED, window.innerHeight - above - below); // under the top capsule, above the pills and the tab bar (see mobile.css)
   }
 
   /** A sheet that is being opened always starts at its normal height, whatever the last one was dragged to. */
@@ -93,7 +104,7 @@ export class Sheets {
       if (!active) return;
       active = false;
       // A tap (no drag) toggles between tucked away and the default height.
-      if (!moved) this.glide(this.current <= COLLAPSED + 24 ? window.innerHeight * DEFAULT_SHARE : COLLAPSED);
+      if (!moved) this.glide(this.current <= COLLAPSED + 24 ? window.innerHeight * fit().share : COLLAPSED);
       // A quick flick carries on in its direction: down tucks the sheet away, up opens it fully.
       else if (velocity > 0.5) this.glide(COLLAPSED); // 500 px/s counts as a deliberate fling
       else if (velocity < -0.5) this.glide(this.tallest);

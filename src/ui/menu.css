@@ -287,6 +287,7 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
 
 @media (min-width: 761px) {
   #m-more { display: none; } /* a phone's fifth tab (the rule that lays out the column's buttons would show it) */
+  #m-find { display: none; } /* a phone's way to the search, in Explore (`.side-find` would show it; the field is in the top capsule here) */
   /* ---- the top: two capsules, 16 px from the edges ---- */
   #hud > .topbar {
     top: 16px; left: 16px; right: 16px; height: 48px; padding: 0; gap: 16px; justify-content: space-between;

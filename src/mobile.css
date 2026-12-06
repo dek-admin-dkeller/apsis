@@ -19,8 +19,8 @@
  * way. At rest there are three things on the picture (the capsule at the top, the two pills and
  * the tab bar at the thumb), and they fade when it is left alone. Everything else is asked for.
  *
- * The numbers of the layout are tokens (2a). `src/ui/sheet.ts` repeats three of them (COLLAPSED,
- * ABOVE, BELOW) and `updateViewShift` in main.ts one (the 80 px by which a sheet's share of the
+ * The numbers of the layout are tokens (2a, and section 3 for a phone held sideways). `src/ui/sheet.ts`
+ * repeats them (COLLAPSED, and UPRIGHT and SIDEWAYS: the sheet's share, what is above it, what is below) and `updateViewShift` in main.ts one (the 80 px by which a sheet's share of the
  * screen is not centred): change them together.
  */
 
@@ -96,7 +96,7 @@
     --status: calc(76px + var(--safe-bottom)); /* the top edge of the tab bar (12 + 64) */
     --dock-bottom: calc(var(--status) + 68px); /* above the pills too (12 + 48 + 8): where a sheet rests */
     --timebar: 48px;
-    --sheet: 56vh; /* a sheet's height until it is dragged (DEFAULT_SHARE in ui/sheet.ts) */
+    --sheet: 56vh; /* a sheet's height until it is dragged (UPRIGHT.share in ui/sheet.ts) */
     /* Names the other stylesheets use for a phone's surfaces (space.css, firstPerson.css, worldStrip.css). */
     --m-glass: var(--glass);
     --m-solid: rgba(26, 27, 30, 0.97);
@@ -270,15 +270,20 @@
   .timebar[data-direction='back'] #m-speed::before { background: rgba(226, 170, 96, 0.16); }
   .timebar .now { flex: none; display: flex; align-items: center; min-width: 0; height: 44px; padding: 0 8px; border: 0; border-radius: 999px; background: none; color: var(--text); font: 600 15px var(--font-ui); }
   .timebar .now.is-live::before { width: 8px; height: 8px; margin-right: 6px; background: var(--accent); }
-  .timebar .now:not(.is-live) { height: 36px; margin-left: 4px; padding: 0 12px; background: rgba(226, 170, 96, 0.16); color: var(--warm); }
+  /* Not the present: a 36 px chip drawn inside the 44 px target, as the speed is. */
+  .timebar .now:not(.is-live) { position: relative; z-index: 0; margin-left: 4px; padding: 0 12px; color: var(--warm); }
+  .timebar .now:not(.is-live)::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border-radius: 999px; background: rgba(226, 170, 96, 0.16); }
   /* The speeds: a row above the pill, while the speed button asks for it. */
   .timebar.m-speeds-open:not(.is-open) #speeds {
     display: flex; flex-wrap: wrap; position: absolute; left: -1px; bottom: calc(100% + 8px); width: max-content; max-width: calc(100vw - 24px);
-    padding: 4px; gap: 2px; border: 1px solid var(--line); border-radius: 24px; background: var(--m-solid); overflow: visible;
+    padding: 2px 4px; gap: 2px; border: 1px solid var(--line); border-radius: 24px; background: var(--m-solid); overflow: visible;
   }
-  .timebar #speeds button { min-width: 48px; height: 40px; min-height: 0; padding: 0 12px; border-radius: 999px; font: 600 15px var(--font-ui); color: var(--muted); }
-  .timebar #speeds button.is-on { background: var(--lift); color: var(--text); }
-  .timebar[data-direction='back'] #speeds button.is-on { background: rgba(226, 170, 96, 0.16); color: var(--warm); }
+  /* Each speed is a 44 px target; the running one's 40 px chip is drawn inside it. */
+  .timebar #speeds button { position: relative; z-index: 0; min-width: 48px; height: 44px; min-height: 0; padding: 0 12px; border-radius: 999px; background: none; font: 600 15px var(--font-ui); color: var(--muted); }
+  .timebar #speeds button.is-on { background: none; color: var(--text); }
+  .timebar #speeds button.is-on::before { content: ''; position: absolute; z-index: -1; inset: 2px 0; border-radius: 999px; background: var(--lift); }
+  .timebar[data-direction='back'] #speeds button.is-on { background: none; color: var(--warm); }
+  .timebar[data-direction='back'] #speeds button.is-on::before { background: rgba(226, 170, 96, 0.16); }
 
   /* The place: its globe and its name. It opens this place's views and the worlds (#panel-place).
      It takes what the time pill leaves of the row (--m-time, main.ts): its name shortens before the clock does. */
@@ -382,6 +387,14 @@
   .card .insp-body { padding: 12px 16px 28px; }
   .card .insp-hero { height: 138px; }
   .card .act { min-height: 44px; }
+  /* On the picture: Photo / 3D and Ride along are 44 px targets; the 36 px pill (and the chosen
+     picture's 30 px chip) is drawn inside, so they look as they do on a computer. */
+  .hero-switch, .hero-ride { bottom: 4px; height: 44px; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .hero-switch::before, .hero-ride::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border-radius: 999px; background: rgba(26, 27, 30, 0.88); }
+  .hero-switch { padding: 0 3px; }
+  .hero-switch button { position: relative; z-index: 0; min-width: 44px; height: 44px; }
+  .hero-switch button.is-on { background: none; }
+  .hero-switch button.is-on::before { content: ''; position: absolute; z-index: -1; inset: 7px 0; border-radius: 999px; background: var(--text); }
 
   /* Tucked away, the header's words would be cut in half: only the grip stays. */
   :root.sheet-tucked :is(.dock > .panel, #place-card) > :is(.panel-head, .insp-head) > * { visibility: hidden; }
@@ -457,7 +470,7 @@
   .timebar.is-open .tb-right { display: contents; }
   .timebar.is-open .now { grid-area: now; justify-self: end; }
   .timebar.is-open #m-speed { display: none; }
-  .timebar.is-open #speeds { grid-area: speeds; display: flex; justify-content: space-between; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); }
+  .timebar.is-open #speeds { grid-area: speeds; display: flex; justify-content: space-between; padding: 2px 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); }
   .timebar.is-open #speeds button { flex: 1 1 0; min-width: 0; padding: 0 4px; }
   .timebar.is-open .clock { grid-auto-flow: row; height: auto; min-height: 44px; padding: 2px 4px; }
   .timebar.is-open .clock-meta { display: flex; gap: 0; font: 500 12px/1.3 var(--font-ui); color: var(--muted); }
@@ -546,7 +559,7 @@
     --top: calc(60px + var(--safe-top));
     --status: calc(8px + var(--safe-bottom));
     --dock-bottom: calc(64px + var(--safe-bottom));
-    --sheet: 100vh;
+    --sheet: 100vh; /* (SIDEWAYS in ui/sheet.ts repeats these three) */
   }
   #hud > .topbar { top: calc(8px + var(--safe-top)); height: 44px; right: auto; width: min(360px, 50vw); }
   #search { height: 42px; }
