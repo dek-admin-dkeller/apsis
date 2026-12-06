@@ -973,7 +973,7 @@ export class Places {
     this.host.jumpToNow();
     this.here.classList.add('is-hidden');
     this.show(this.spot === 'place' && !this.host.isPhone() ? { kind: 'body', body: BODIES[this.hereBody] } : null);
-    this.view(this.spot).goView('whole', this.host.time());
+    this.view(this.spot).goView(this.spot === 'map' ? 'inner' : 'whole', this.host.time()); // the usual view: the first of the place's views
     this.drawPath();
   }
 

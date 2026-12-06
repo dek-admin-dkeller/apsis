@@ -2134,9 +2134,12 @@ export class SpaceView {
 
   private homeOffset(): THREE.Vector3 {
     const phone = this.host.isPhone();
-    // The whole solar system: from above and to one side, far enough back for Neptune's orbit to
-    // fit whatever shape the screen is (seen at this slant it is 1.72 times wider than tall).
-    if (this.where?.kind === 'system') return new THREE.Vector3(0, 135, 190).normalize().multiplyScalar(this.fit(MAP_WHOLE, 1.72));
+    // The solar system: from above and to one side, far enough back for the four inner planets'
+    // orbits to fit whatever shape the screen is (seen at this slant a circle is 1.72 times wider
+    // than tall). The usual view was the whole of it, out to Neptune, until 1.0.3: at true scale
+    // that is a Sun and eight specks, and the owner asked for the inner planets instead. "Whole"
+    // is still a view (goView), and asks for MAP_WHOLE itself.
+    if (this.where?.kind === 'system') return new THREE.Vector3(0, 135, 190).normalize().multiplyScalar(this.fit(MAP_INNER, 1.72));
     // From the sunlit side, a little above and to one side, so the edge of night is in view.
     // A world with rings is seen from the side of the ring plane the Sun lights: from the other
     // side its rings show their dark face (true, but Saturn looked "off" to the owner: since its
@@ -2252,7 +2255,7 @@ export class SpaceView {
     let offset = this.homeOffset();
     this.zoomWant = 0;
     if (this.where.kind === 'system') {
-      if (name === 'inner') offset.setLength(this.fit(MAP_INNER, 1.72));
+      if (name === 'whole') offset.setLength(this.fit(MAP_WHOLE, 1.72)); // ('inner' is the usual view: homeOffset)
       else if (name === 'above') offset = new THREE.Vector3(0, 1, 0.002).normalize().multiplyScalar(this.fit(MAP_WHOLE, 1));
     } else {
       const side = new THREE.Vector3().crossVectors(UP, this.sunDir);

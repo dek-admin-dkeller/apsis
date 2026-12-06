@@ -2301,7 +2301,7 @@ const cinema = new Cinema({
 let overviewFacts: OverviewFacts | null = null; // worked out once per catalogue
 const spaceTour = new SpaceTour({
   earth: () => places.visit('earth'),
-  system: () => places.visitSystem(),
+  system: () => places.visitSystem().then(() => places.goView('whole')), // the tour's words there are about every planet: the whole of it, not the usual inner view
   moving: () => places.moving || (!places.elsewhere && rig.flying), // (the tracker's camera is not updated while away: its flight would never end)
   earthView: (name) => {
     if (!places.elsewhere) preset(name === 'geo' ? 3 : 1);
@@ -2463,7 +2463,7 @@ window.addEventListener('keydown', (event) => {
   if (places.elsewhere && ['1', '2', '3', '4', 'enter'].includes(event.key.toLowerCase())) {
     // The same keys as the Earth's views, for the views of this place; Enter goes in to the world the camera is beside.
     if (event.key === 'Enter') places.enter();
-    else places.goView(places.atPlace ? (['whole', 'close', 'night', 'moons'] as const)[Number(event.key) - 1] : (['whole', 'inner', 'above', 'whole'] as const)[Number(event.key) - 1]);
+    else places.goView(places.atPlace ? (['whole', 'close', 'night', 'moons'] as const)[Number(event.key) - 1] : (['inner', 'whole', 'above', 'inner'] as const)[Number(event.key) - 1]);
     return;
   }
   if (places.elsewhere && event.key.toLowerCase() === 'g') return setGrid(!gridOn); // the screening cells of any world, and of the solar system
