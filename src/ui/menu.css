@@ -165,7 +165,7 @@ body:not(.away) .foot-note.away-only { display: none; }
 .bell-notify.is-on .bell-switch { background: var(--accent); }
 .bell-notify.is-on .bell-switch::after { transform: translateX(16px); }
 
-/* ---- the dome's page of the Tools menu (features/dome.ts) ---- */
+/* ---- the dome's page, opened by the column's Dome button (features/dome.ts) ---- */
 .dome-panel .dome-head { margin: 0 0 12px; }
 .dome-panel .dome-state { display: flex; align-items: center; gap: 8px; min-height: 0; margin: 0; font: 600 15px/1.35 var(--font-ui); color: var(--muted); }
 .dome-panel .dome-state::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #5d6066; }

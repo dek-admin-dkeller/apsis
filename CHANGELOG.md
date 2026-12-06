@@ -110,6 +110,24 @@ new look, and the same design on a phone and a tablet.
 - How it works, Keyboard shortcuts (now in groups), About, Share, the spacecraft catalogue,
   the contact timeline, the tour, the autopilot's captions, the ride-along banner, the hover
   card, the search suggestions and the notices are all in the new look.
+- **The menu is smaller.** The column, the sidebar, the cards, the capsules and the text in
+  them take less of the picture on a computer (rows are 13 px, nothing under 12). A touch
+  screen keeps its finger-sized buttons.
+- **Live is a bell beside the clock.** It shows a red count only while something unusual is
+  going on, and opens a short list of what is live and coming up, with the notifications
+  switch. "All live lists" there opens the full Live menu. A phone keeps its Live tab.
+- **The dome has its own button** in the menu column, where Live was, and its page opens
+  straight from it. A small dot on the button says a dome is on.
+- **The views of a place are one button** that names the view in use and opens the others
+  under it. The number keys work as before.
+- **The search is small until you want it:** an icon and one word that open into the field
+  when the pointer rests on them, on a click or on "/". Escape closes it and clears it.
+- **The solar system opens on the inner planets,** the Sun and the worlds out to Mars at a
+  readable size. The whole system is the second view (key 2), from above the third.
+- **Things move when they open and close:** the sidebar slides out of the column and back, a
+  card comes in from the right, a menu's list steps aside for its section, popups grow from
+  their button and the day's scrubber rises from the time bar. All of it is short, and all of
+  it is off when the computer asks for reduced motion.
 - The figure on a row of the Live menu says what it counts ("9 in contact", "11 this month").
 
 ### Removed
@@ -119,6 +137,12 @@ new look, and the same design on a phone and a tablet.
 
 ### Fixed
 
+- **The controls fade when left alone, everywhere.** They dimmed only while a whole-Earth view
+  was drifting, so not at Mars, not on the solar system and not after a flight to a place on
+  the ground; the time bar never took part; and the fade was a blink, whatever length was
+  set. Now four seconds without a touch dims them gently, a few seconds more fades them away
+  over ten, and any movement brings them straight back. They stay while a menu, a card, the
+  search or a tour is open.
 - Clicking a spacecraft or rover at Mars, the Moon or another world no longer takes the camera
   into the planet: the craft, its model and the ground under it stay in the picture. A recent
   change had fixed a world's depth range on arrival, so it no longer followed the camera in.
