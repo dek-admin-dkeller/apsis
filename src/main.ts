@@ -325,7 +325,7 @@ places.onWhere = () => {
   viewPlace = key;
   if (first && where.spot === 'tracker') return; // the page opening at the Earth: its usual view is already on the item
   viewMenu.setOpen(false);
-  if (where.spot === 'map' && !where.beside) viewMenu.mark("[data-map-view='inner']");
+  if (where.spot === 'map' && !where.beside) viewMenu.mark(`[data-map-view='${places.mapFraming}']`); // (SpaceView.setFocus has already chosen it: Places.pick draws the path after)
   else viewMenu.clear();
 };
 let viewPlace = '';
@@ -2820,8 +2820,9 @@ function updatePlaceStatus(realSeconds: number): void {
   $('sb-sun').title = farText(read.sunKm).replace(/ \(.*\)$/, '');
   if (read.kind === 'map') {
     $('sb-cam').textContent = 'on the solar system';
-    $('sb-sub-label').textContent = 'Beside';
-    $('sb-sub').textContent = read.beside ? BODIES[read.beside].name : 'the whole of it';
+    // Beside a world's dot, that world; otherwise the views (inner, whole, above) all turn about the Sun.
+    $('sb-sub-label').textContent = read.beside ? 'Beside' : 'Centred on';
+    $('sb-sub').textContent = read.beside ? BODIES[read.beside].name : 'the Sun';
     return;
   }
   $('sb-cam').textContent = `${fmtKm(read.heightKm)} above ${BODIES[read.body].name === 'Sun' ? 'the Sun' : BODIES[read.body].name}`;
@@ -2926,7 +2927,10 @@ function restBlocked(): boolean {
   if (document.querySelector('.dock-right > .panel:not(.is-hidden), #place-card:not(.is-hidden)')) return true;
   // A page over everything, the command bar, or a popup.
   if (document.querySelector('.overlay:not(.is-hidden), .cmd:not(.is-hidden)')) return true;
-  if (body.contains('m-search-open') || body.contains('bell-open') || timeBar.classList.contains('m-speeds-open') || timeBar.classList.contains('is-open')) return true; // the search, the bell's popup, the speeds, the time controls
+  // The search's list, the bell's popup, the speeds, the time controls. (Not the open field by
+  // itself: it stays open while a chosen type's chip shows, and with that filter on for minutes
+  // the menu never rested. A field being typed in is caught just below.)
+  if ($('suggestions').classList.contains('is-open') || body.contains('bell-open') || timeBar.classList.contains('m-speeds-open') || timeBar.classList.contains('is-open')) return true;
   if (document.activeElement?.matches('input:not([type=checkbox], [type=radio], [type=range]), textarea, select')) return true; // something is being typed
   if (tour.isRunning || spaceTour.isPlaying || cinema.isPlaying || fp.mode !== 'off') return true; // a tour, the autopilot, a first-person view
   if (rig.flying || places.flying) return true; // the camera is on its way somewhere

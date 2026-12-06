@@ -325,6 +325,8 @@ export class SpaceView {
   readonly controls: OrbitControls;
   where: Where | null = null;
   focus: Target | null = null;
+  /** On the solar system, which of its standing views the camera was last sent to (for the column's views item). */
+  framing: 'inner' | 'whole' | 'above' = 'inner';
 
   private readonly kit: SceneKit;
   private readonly host: SpaceHost;
@@ -2188,6 +2190,7 @@ export class SpaceView {
   private homeCamera(): void {
     this.controls.target.set(0, 0, 0);
     this.camera.position.copy(this.homeOffset());
+    this.framing = 'inner';
     this.camera.up.copy(UP);
     this.flight = null;
     this.idle = 0;
@@ -2255,6 +2258,7 @@ export class SpaceView {
     let offset = this.homeOffset();
     this.zoomWant = 0;
     if (this.where.kind === 'system') {
+      this.framing = name === 'whole' || name === 'above' ? name : 'inner';
       if (name === 'whole') offset.setLength(this.fit(MAP_WHOLE, 1.72)); // ('inner' is the usual view: homeOffset)
       else if (name === 'above') offset = new THREE.Vector3(0, 1, 0.002).normalize().multiplyScalar(this.fit(MAP_WHOLE, 1));
     } else {
@@ -2343,7 +2347,20 @@ export class SpaceView {
     this.zoomWant = 0;
     const map = this.where.kind === 'system';
     if (!item || item.centre) {
-      if (previous) this.fly(map ? this.homeOffset() : this.camera.position.clone().normalize().multiplyScalar(R / (this.host.isPhone() ? PLACE_REST_PHONE : PLACE_REST)), duration, easeInOut, null, true);
+      if (!previous) return;
+      if (!map) {
+        this.fly(this.camera.position.clone().normalize().multiplyScalar(R / (this.host.isPhone() ? PLACE_REST_PHONE : PLACE_REST)), duration, easeInOut, null, true);
+        return;
+      }
+      // One step out from a world: the usual view (the inner planets), unless the world left is
+      // outside it. From beside Neptune the inner view swept 30 AU in and lost the world being
+      // left, so from there the step out is to the whole solar system, with that world in it.
+      const left = this.item(targetKey(previous));
+      const outer = !!left && left.at.length() > MAP_INNER;
+      const offset = this.homeOffset();
+      if (outer) offset.setLength(this.fit(MAP_WHOLE, 1.72));
+      this.framing = outer ? 'whole' : 'inner';
+      this.fly(offset, duration, easeInOut, null, true);
       return;
     }
     this.sharpen(item);

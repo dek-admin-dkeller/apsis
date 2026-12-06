@@ -525,7 +525,8 @@ everything back in 180 ms. **The timings are four custom properties in ONE block
 changes two of them): the owner's "fade should take longer" never applied before, because a
 second `transition` rule on the same elements won. **What holds it off is one list,
 `restBlocked()`**: the home page, a menu, a card (`.dock-right`, `#place-card`), an overlay,
-the command bar, the search, the bell's popup, the speeds, the time controls, a focused field,
+the command bar, the search's list (not the open field alone: it stays open while a chosen
+type's chip shows, and the menu then never rested), the bell's popup, the speeds, the time controls, a focused field,
 a tour, a film, first person, a flight in progress, and (with a mouse) the pointer resting on
 the top capsules or the column. A world's card opens on arrival on a computer, so the fade at
 a world begins once the card is closed.
@@ -581,7 +582,9 @@ owns the two views and every move between the three.
   upright gently (`moveCamera` eases `camera.up`).
 - **Three steps, in this order.** Out of a world you arrive BESIDE ITS DOT on the solar
   system, not at the whole picture; one step further out (the card's ×, Escape, a click on
-  empty space, zooming out) is the whole system. In: click a planet (the camera goes up to its
+  empty space, zooming out) is the solar system's usual view, the inner planets (since the
+  polish round), or the whole of it when the world left is outside that view (`setFocus`: from
+  beside Neptune the inner view swept 30 AU in and lost it). In: click a planet (the camera goes up to its
   dot), then go on — click it again, zoom in, or the card's button — and the camera carries on
   in while that world's surroundings appear. `Places.travel()` chains these for a search hit
   or a button; `Places.jump()` (share links only) is the one place a scene simply appears.
@@ -1003,7 +1006,7 @@ it is used. So:
   only then does Escape leave full screen. Safari/Firefox keep the browser's own behaviour.
 - **The status bar at every world** (`updatePlaceStatus`, `SpaceView.readout`): height above
   THAT world's surface and the latitude / east longitude under the camera in its turning frame;
-  on the solar system "Beside <world>". The rail no longer runs to the bottom away from the Earth.
+  on the solar system "Beside <world>", or "Centred on the Sun" in its own views. The rail no longer runs to the bottom away from the Earth.
 - **Following an object, the camera's tilt is limited** (`cameraRig.ts`, `POLE_MARGIN` 0.12 rad
   from its vertical, and never so far under it that the camera would be inside the Earth). At
   the vertical the view had no heading and flipped 180° a frame; under the object it fought the
