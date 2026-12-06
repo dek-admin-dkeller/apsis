@@ -144,7 +144,8 @@ export function duration(ms: number): string {
     const minutes = Math.round(s / 60);
     return minutes % 60 === 0 ? `${minutes / 60} h` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
   }
-  return `${fmt(s / 86400, 1)} days`;
+  const days = Math.round(s / 8640) / 10;
+  return `${fmt(days, days % 1 === 0 ? 0 : 1)} days`; // "3 days", not "3.0 days"
 }
 
 export class Inspector {
