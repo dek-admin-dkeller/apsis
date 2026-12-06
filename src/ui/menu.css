@@ -333,9 +333,19 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   .brand:hover { transform: scale(1.03); }
   .brand .logo { width: 22px; height: 22px; }
   .brand h1 { font: 700 15px var(--font-ui); letter-spacing: 0; }
-  .search { flex: none; width: clamp(220px, 25vw, 340px); min-width: 0; }
+  /* The search is small until it is wanted: the icon, one word and its key. It widens into the field
+     (`is-open`, main.ts) when the pointer rests on it, on a click, and on "/"; the path gives way
+     with it, at the same pace, and nothing jumps. */
+  .search { flex: none; width: 104px; min-width: 0; border-radius: 999px; transition: width var(--mid) var(--leave); }
+  .search.is-open { width: clamp(220px, 25vw, 340px); transition-timing-function: var(--enter); }
+  .search-word { position: absolute; left: 34px; top: 50%; transform: translateY(-50%); font: 500 13px var(--font-ui); color: var(--muted); pointer-events: none; transition: opacity var(--fast); }
+  .search.is-open .search-word { opacity: 0; }
+  .search:not(.is-open) #search { background: transparent; cursor: pointer; }
+  .search:not(.is-open) #search::placeholder { color: transparent; }
+  .search:not(.is-open):hover #search { background: var(--lift); }
+  .search:not(.is-open):hover .search-word { color: var(--text); }
   .search-icon { left: 11px; width: 16px; height: 16px; }
-  #search { height: 32px; padding: 0 34px 0 34px; border: 0; border-radius: 999px; background: var(--lift); font: 500 13px var(--font-ui); }
+  #search { height: 32px; padding: 0 34px 0 34px; border: 0; border-radius: 999px; background: var(--lift); font: 500 13px var(--font-ui); transition: background-color var(--fast); }
   #search:focus { box-shadow: inset 0 0 0 1px var(--line-strong); }
   .search-key { right: 8px; }
   .search-filter { right: 5px; height: 26px; border: 0; border-radius: 999px; background: var(--text); color: var(--ink); font-weight: 600; }

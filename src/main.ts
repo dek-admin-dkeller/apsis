@@ -779,7 +779,14 @@ $('mp-about').addEventListener('click', () => {
 {
   const field = $<HTMLInputElement>('search');
   const chip = $('search-filter');
-  const showSearch = (on: boolean) => document.body.classList.toggle('m-search-open', on);
+  const wrap = field.parentElement!;
+  // A computer's field is small until it is wanted too (menu.css, `.search.is-open`): the same
+  // "in use", and a pointer that has rested on it.
+  let rested = false, restTimer = 0, leaveTimer = 0;
+  const showSearch = (on: boolean) => {
+    document.body.classList.toggle('m-search-open', on);
+    wrap.classList.toggle('is-open', on || rested);
+  };
   // The field is in use while it has the focus, holds text, or shows the chip of a chosen type.
   const inUse = () => document.activeElement === field || field.value !== '' || !chip.classList.contains('is-hidden');
   field.addEventListener('focus', () => showSearch(true));
@@ -789,9 +796,30 @@ $('mp-about').addEventListener('click', () => {
   });
   // The chip can go with no blur at all ("Show everything", Explore's reset, the logo): the field
   // steps back then too. It used to stay over the capsule, empty, and the idle dim never returned.
-  new MutationObserver(() => {
-    if (!inUse()) showSearch(false);
-  }).observe(chip, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => showSearch(inUse())).observe(chip, { attributes: true, attributeFilter: ['class'] });
+  // The pointer resting on it opens it (a pointer passing over does not), and leaving it empty closes it.
+  wrap.addEventListener('pointerenter', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    window.clearTimeout(leaveTimer);
+    restTimer = window.setTimeout(() => {
+      rested = true;
+      showSearch(inUse());
+    }, 220);
+  });
+  wrap.addEventListener('pointerleave', () => {
+    window.clearTimeout(restTimer);
+    leaveTimer = window.setTimeout(() => {
+      rested = false;
+      showSearch(inUse());
+    }, 350);
+  });
+  // Escape closes it: what was typed goes too, or the field would stay open over its text. (Before
+  // the field's own handler, which puts the list away and gives up the focus.)
+  field.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.isComposing || field.value === '') return;
+    field.value = '';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  }, { capture: true });
   $('m-search').addEventListener('click', () => {
     showSearch(true);
     search.focus();
