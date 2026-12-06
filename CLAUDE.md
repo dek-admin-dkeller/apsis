@@ -478,7 +478,8 @@ Phones (≤ 760 px, `src/mobile.css` section 2; the 1.0.3 "Sidebar" design's pho
 - two pills above the bar. Left, the time pill: the `.timebar` itself at phone size (play or
   pause, the clock, one speed button `#m-speed` that opens `#speeds` above it, Now with the
   live dot). While the clock is not the present the time is in the warning tone and
-  `#clock-state` says so in words ("Paused, 4 min ahead"); a paused pill drops the speed
+  `#clock-state` says so in words ("Paused, 4 min ahead"; a phone's element only: `style.css`
+  hides it elsewhere, or a computer's clock said "ahead" twice); a paused pill drops the speed
   button to make room. A tap on the clock opens the full time controls (`is-open` on the bar,
   `m-time-open` on `<body>`: scrubber, steps, date, every speed) in place of both pills; a tap
   elsewhere closes them. Right, the place pill (`#m-place`, written by `ui/worldStrip.ts`): the

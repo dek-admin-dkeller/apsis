@@ -1485,6 +1485,10 @@ body.on-rocket #tooltip { display: none; }
 
 /* The clock is not the present: say so in words beside it (also in the resting pill). */
 .clock-behind { align-self: center; margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--warm); white-space: nowrap; }
+/* The same in a word or two under the time is a phone's (mobile.css, section 2). On a computer
+   the time has its date line under it, whose offset is already amber, and the words beside it:
+   shown here as well, the state took the date's place and said "ahead" a second time. */
+.clock-state { display: none; }
 .clock-behind:empty { display: none; }
 /* In the open bar the date beside the clock already says how far off it is ("EST −3.0 d", in
    amber), and there is no room: the words ran over the −10m button (and on a phone the clock). */
