@@ -1465,6 +1465,11 @@ export class SpaceView {
       looks.set([look.haze, look.gain], i * 2);
     });
     const geometry = new THREE.BufferGeometry();
+    // Drawn craft first, then moons and dwarf planets, then planets: where marks fall on one
+    // another, the one that matters more is on top (from the inner planets' view the craft at
+    // the Earth's Lagrange points sit on its globe, and their dots hid it).
+    const layer = (shape: number): number => (shape === 1 ? 2 : shape === 2 ? 1 : 0);
+    geometry.setIndex(this.items.map((_, i) => i).sort((a, b) => layer(shapes[a]) - layer(shapes[b]) || a - b));
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
     geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
     geometry.setAttribute('aShape', new THREE.BufferAttribute(shapes, 1));
@@ -3044,13 +3049,15 @@ export class SpaceView {
     // hold a full map. Not on 'fast', which loads no maps of its own accord; not the one being
     // looked at, nor one made sharp a moment ago (a body is made sharp ahead of the camera's
     // arrival: Places.prepare); and not during a flight, whose frames must stay smooth (the
-    // body flown to was made sharp as the flight began).
+    // body flown to was made sharp as the flight began). The Earth keeps its full map: the
+    // tracker and the solar system dissolve into each other with no flight between in which to
+    // fetch it again, so it is made sharp once, as the solar system is built (warmBody).
     if (this.kit.quality === 'fast' || this.where?.kind !== 'system' || this.flight) return;
     const now = performance.now();
     for (const item of this.items) {
       if (!item.mesh || item.target.kind !== 'body' || !IMAGERY[item.target.body.id]) continue;
       if (!item.sharp && item.shown && item.disc > SHARP_PX) this.sharpen(item);
-      else if (item.sharp && item !== focusItem && item.disc < SOFT_PX && now - item.sharpAt > SHARP_HOLD_MS) this.soften(item);
+      else if (item.sharp && item !== focusItem && item.target.body.id !== 'earth' && item.disc < SOFT_PX && now - item.sharpAt > SHARP_HOLD_MS) this.soften(item);
     }
   }
 
@@ -3101,10 +3108,16 @@ export class SpaceView {
   /**
    * The names. Each goes under its body's disc or marker; where two would overlap, the one of
    * higher rank keeps its place (the Sun, then planets, then craft and dwarf planets, then moons,
-   * then small bodies), and between equals the nearer.
+   * then small bodies), and between equals the nearer. A name does not lie over the marker of a
+   * body of its own rank or higher either (a craft's name over a planet's little globe hid the
+   * planet): it goes above its own marker instead, or without.
    */
   private updateTags(focusItem: Item | null): void {
     const taken: { x: number; y: number; w: number }[] = [];
+    const globes: { item: Item; r: number }[] = [];
+    for (const item of this.items) {
+      if (item.marked && item.target.kind === 'body') globes.push({ item, r: (item.rank <= 1 ? GLOBE_PX : MOON_PX) / 2 + 1 });
+    }
     const map = this.where?.kind === 'system';
     const eye = this.camera.position;
     const order = [...this.items].sort((a, b) => Number(b === focusItem) - Number(a === focusItem) || a.rank - b.rank || eye.distanceToSquared(a.pos) - eye.distanceToSquared(b.pos));
@@ -3133,7 +3146,13 @@ export class SpaceView {
       // the whole solar system); if that is taken too, this one goes without.
       let drop = Math.max(item.disc, item.marked ? this.markReach(item) : 0) + 5;
       const width = item.label.length * 6.5 + 16;
-      const free = (top: number) => !taken.some((box) => Math.abs(box.x - x) < (box.w + width) / 2 && Math.abs(box.y - (y + top)) < 18);
+      // (A name's box is `width` wide and 18 px tall, from `top` below the centre.)
+      const free = (top: number) => !taken.some((box) => Math.abs(box.x - x) < (box.w + width) / 2 && Math.abs(box.y - (y + top)) < 18)
+        && !globes.some(({ item: other, r }) => {
+          if (other === item || other.rank > item.rank) return false;
+          const dx = Math.max(0, Math.abs(other.sx - x) - width / 2), dy = Math.max(0, y + top - other.sy, other.sy - (y + top + 18));
+          return dx * dx + dy * dy < r * r;
+        });
       if (visible && item !== focusItem && !free(drop)) {
         if (free(-drop - 19)) drop = -drop - 19;
         else visible = false;
