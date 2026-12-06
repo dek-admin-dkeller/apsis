@@ -330,7 +330,7 @@ after the old bar-and-rail was called "elementary". On a computer (> 760 px):
   click, on "/" and on anything that focuses `#search` (`app.focusSearch`). It closes when it is
   empty and left, and on Escape (which clears what was typed too); it stays open while it holds
   text or the chip of a chosen type. The path gives way at the same pace.
-- **Left:** one labelled column (`.rail`): Explore (O), Dome, Monitor (C), Tools, Layers (L), a
+- **Left:** one labelled column (`.rail`): Explore (O), Dome, Monitor (C), Tools (T), Layers (L), a
   hairline, the views of the place, then Settings (,) and Help (?) at the foot. **The views are
   ONE item** (`#rail-views`, `ui/viewMenu.ts`): a button (`#view-toggle`) that shows the icon
   and name of the view in use (or "View" once the camera has been moved by hand, or with a

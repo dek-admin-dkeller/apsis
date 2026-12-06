@@ -2555,7 +2555,7 @@ window.addEventListener('keydown', (event) => {
   }
   if (places.elsewhere && event.key.toLowerCase() === 'g') return setGrid(!gridOn); // the screening cells of any world, and of the solar system
   if (places.elsewhere && event.key.toLowerCase() === 'c') return togglePanel('conj'); // the monitor of this place
-  if (places.elsewhere && !['0', 'r', '[', ']', 'n', 'p', 'a', 'm', 'f', 'h', '/', ' ', 'escape', '?', 'o', 'l', ','].includes(event.key.toLowerCase())) return;
+  if (places.elsewhere && !['0', 'r', '[', ']', 'n', 'p', 'a', 'm', 'f', 'h', '/', ' ', 'escape', '?', 'o', 'l', 't', ','].includes(event.key.toLowerCase())) return;
   switch (event.key.toLowerCase()) {
     case '0': goHome(); break;
     case '1': preset(1); break;
@@ -2570,7 +2570,8 @@ window.addEventListener('keydown', (event) => {
     case ',': togglePanel('settings'); break;
     case 'c': setConjunction(!conjunctionOn); break;
     case 'g': setGrid(!gridOn); break;
-    case 't': if (selected) setLock(!rig.follow); break;
+    case 't': togglePanel('tools'); break;
+    case 'k': if (selected) setLock(!rig.follow); break; // K for the camera lock (it was T until T became Tools)
     case 'r': timeControls.flip(); replay = null; screenDirty = true; break;
     case '[': timeControls.step(-1); break;
     case ']': timeControls.step(1); break;

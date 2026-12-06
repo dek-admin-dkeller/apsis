@@ -210,7 +210,7 @@ export const HOW: Record<string, string> = {
   'Designer': 'Tools → Designer',
   'Planetarium dome': 'Dome, in the menu column, at every world (on a computer); while a dome is on, its chip in the time bar',
   'Collision course': 'Designer → Collision course',
-  'Autopilot and recording': 'Tools, or A, P and M; pin them to the time bar',
+  'Autopilot and recording': 'Tools (T), or A, P and M; pin them to the time bar',
   'Share': 'Top right',
   'Visible tonight': 'Live → Visible tonight',
   'Upcoming launches': 'Live → Launches',

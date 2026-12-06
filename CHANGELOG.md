@@ -24,6 +24,9 @@ and a new Cupola aboard the Space Station).
 
 ### Changed
 
+- **T opens Tools**, like O for Explore and L for Layers, at every place. The camera lock moved
+  to K.
+
 ### Fixed
 
 - The search at the top of a computer's screen is a little wider, so its "/" key no longer

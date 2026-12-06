@@ -321,8 +321,8 @@
         <button class="rail-btn" data-panel="conj" title="Close-approach monitor (C switches the screening on and off)">
           <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg></span><span class="rail-name">Monitor</span><span class="rail-sub" id="stat-pairs">Off</span><i class="rail-badge is-hidden" id="rail-badge"></i><kbd class="rail-key" aria-hidden="true">C</kbd>
         </button>
-        <button class="rail-btn" data-panel="tools" title="Tools: show it, study it, build in it">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></span><span class="rail-name">Tools</span>
+        <button class="rail-btn" data-panel="tools" title="Tools: show it, study it, build in it (T)">
+          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></span><span class="rail-name">Tools</span><kbd class="rail-key" aria-hidden="true">T</kbd>
         </button>
         <button class="rail-btn" data-panel="layers" title="Layers: what is drawn at this place (L)">
           <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 9 4.5-9 4.5-9-4.5z"/><path d="m3 13.5 9 4.5 9-4.5"/></svg></span><span class="rail-name">Layers</span><kbd class="rail-key" aria-hidden="true">L</kbd>
@@ -1085,7 +1085,7 @@
               <section class="insp-group">
                 <h3 class="insp-label">Camera</h3>
                 <div class="acts">
-                  <button class="act" id="insp-lock" aria-pressed="true" title="Keep the camera on this object"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Lock on it</button>
+                  <button class="act" id="insp-lock" aria-pressed="true" title="Keep the camera on this object (K)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Lock on it</button>
                   <button class="act" id="insp-ride" title="See what this object sees (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 7 17-7-4-7 4z"/></svg>Ride along</button>
                 </div>
                 <h3 class="insp-label">Drawn</h3>
@@ -1631,6 +1631,7 @@
         <dl class="keys">
           <div><dt><kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Search: an object, a type, a place, a time or an action</dd></div>
           <div><dt><kbd>O</kbd></dt><dd>Explore</dd></div>
+          <div><dt><kbd>T</kbd></dt><dd>Tools</dd></div>
           <div><dt><kbd>L</kbd></dt><dd>Layers</dd></div>
           <div><dt><kbd>C</kbd></dt><dd>Close-approach screening on or off</dd></div>
           <div><dt><kbd>,</kbd></dt><dd>Settings</dd></div>
@@ -1656,7 +1657,7 @@
         </dl>
         <h3 class="keys-group">What is selected</h3>
         <dl class="keys">
-          <div><dt><kbd>T</kbd></dt><dd>Lock the camera on it</dd></div>
+          <div><dt><kbd>K</kbd></dt><dd>Lock the camera on it</dd></div>
           <div><dt><kbd>V</kbd></dt><dd>Ride along with it</dd></div>
           <div><dt><kbd>S</kbd></dt><dd>Add it to or remove it from the watchlist</dd></div>
         </dl>
