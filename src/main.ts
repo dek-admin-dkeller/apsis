@@ -11,7 +11,11 @@
 import '@fontsource-variable/inter/index.css';
 import '@fontsource-variable/space-grotesk/index.css';
 import '@fontsource-variable/jetbrains-mono/index.css';
+import '@fontsource-variable/manrope/index.css';
 import './style.css';
+import './ui/menu.css';
+import './ui/card.css';
+import './ui/windows.css';
 import './mobile.css';
 
 import * as THREE from 'three';
@@ -61,7 +65,7 @@ import { Filters } from './ui/filters.ts';
 import { HashTrace } from './ui/hashTrace.ts';
 import { Gallery } from './ui/gallery.ts';
 import { HowTo } from './ui/howto.ts';
-import { alertDistance, clockStamp, duration, Inspector } from './ui/inspector.ts';
+import { alertDistance, clockStamp, Inspector } from './ui/inspector.ts';
 import { LoadingScreen } from './ui/intro.ts';
 import { Landing } from './ui/landing.ts';
 import { EclipseShadow } from './render/eclipseShadow.ts';
@@ -80,8 +84,10 @@ import { Sheets } from './ui/sheet.ts';
 import { ImpactHud } from './ui/impactHud.ts';
 import { CountryLabels } from './render/countryLabels.ts';
 import { thumbnail } from './ui/thumb.ts';
-import { clockBehind, speedText, TimeControls, type SimClock } from './ui/timeControls.ts';
-import { ObjectTabs } from './ui/objectTabs.ts';
+import { clockBehind, TimeControls, type SimClock } from './ui/timeControls.ts';
+import { Sidebar } from './ui/sidebar.ts';
+import type { PanelName } from './ui/app.ts';
+import { kindGroups } from './data/spacecraft.ts';
 import { Tour } from './ui/tour.ts';
 import { Watchlist } from './ui/watchlist.ts';
 import type { ScreenStats } from './worker/protocol.ts';
@@ -123,6 +129,7 @@ let encModelSize = 0; // scene units
 let encViewDistance = 0; // camera distance that frames both objects
 let encPairDistance = 0; // … before allowing for the screening cells
 let encTogether = false; // the open pair flies together (docked, in formation) rather than crossing
+let openPanelName: PanelName | null = null; // the menu whose panel is open in the sidebar
 let sideCardOpen = false; // a feature's card in the right dock (App.sideCard): the launch card
 let encPairNorads: [number, number] = [0, 0]; // the two objects the close-approach view shows
 let encAutoFrame = false; // the camera keeps both objects in view by itself (until the user zooms)
@@ -238,6 +245,9 @@ const places = new Places({
   drift: () => store.settings.earthDrift || spaceTour.isPlaying, // the autoplay always turns slowly round each world
   hoverCard: () => store.settings.hoverCard,
   cardOpened: () => sheets.reset(),
+  cardChosen: () => {
+    if (isPhone() && openPanelName !== null) openPanel(null); // one sheet at a time on a phone: the card, not the menu it was chosen from
+  },
   figures: () => sky.constellations,
   match: matchScore,
   jumpTo: (timeMs) => jumpTo(timeMs),
@@ -261,16 +271,29 @@ const places = new Places({
   leaving: () => leaveTracker(),
   onAway: (away) => setAway(away),
 });
-// Phones: the pill above the tab bar that moves between worlds, its list, and the two-finger tap
-// up a level (ui/worldStrip.ts). It replaces the path at the top on a phone.
+// Phones: the place pill above the tab bar (it opens this place's views and the worlds), the grid of
+// worlds, and the two-finger tap up a level (ui/worldStrip.ts).
 const worldStrip = new WorldStrip({
   whereNow: () => places.whereNow(),
   go: (id) => places.goWorld(id),
   enter: (id) => places.goBody(id),
   whole: () => void places.visitSystem(),
   up: () => (places.elsewhere ? places.back() : places.openSystem()),
+  chosen: () => openPanel(null),
 });
-places.onWhere = () => worldStrip.update();
+places.onWhere = () => {
+  worldStrip.update();
+  const where = places.whereNow();
+  $('mp-about-name').textContent = `About ${where.spot === 'place' ? BODIES[where.body].name : 'this world'}`;
+  showPanels(); // Explore and Monitor follow the place
+};
+worldStrip.fillGrid($('system-worlds'));
+$('system-worlds-open').addEventListener('click', () => {
+  const grid = $('system-worlds');
+  const open = grid.classList.toggle('is-hidden') === false;
+  $('system-worlds-open').setAttribute('aria-expanded', String(open));
+});
+$('system-find').addEventListener('click', () => search.focus());
 worldStrip.update();
 const model = new SatelliteModel(kit);
 const encModels = [new SatelliteModel(kit, false), new SatelliteModel(kit, false)]; // the two objects of a close approach
@@ -585,25 +608,49 @@ $('locate-top').addEventListener('click', () => locate());
 
 // ---- tool panels (the rail on the left opens one at a time) -------------------------------
 
-type PanelName = 'objects' | 'layers' | 'conj' | 'settings';
-let openPanelName: PanelName | null = null;
+// The menu is the same at every place: Explore, Live, Monitor, Tools, Layers, Settings, Help.
+// Only what Explore and Monitor hold follows the place (showPanels).
 function openPanel(name: PanelName | null): void {
+  if (name !== null && name !== openPanelName) sidebar.arrive(name);
   openPanelName = name;
   if (name !== null) sheets.reset(); // phones: a sheet always opens at its normal height
   document.body.classList.toggle('panel-open', name !== null); // bars stay solid while a tool panel is in use
-  for (const button of document.querySelectorAll<HTMLElement>('.rail-btn')) {
-    const on = button.dataset.panel === name;
-    button.classList.toggle('is-on', on);
-    // At another world "Objects" is the list of what is there, not the Earth's catalogue.
-    // At another world "Objects" is the list of what is there, and "Monitor" screens the craft there.
-    if (button.dataset.panel === 'objects' && places.atPlace) places.toggleHere(on);
-    else if (button.dataset.panel === 'conj' && places.elsewhere) places.toggleWatch(on);
-    else $(`panel-${button.dataset.panel}`).classList.toggle('is-hidden', !on);
-  }
+  showPanels();
+  viewKey = '';
 }
+/**
+ * Show the open menu's panel and hide the others. Explore is the Earth's catalogue in the tracker,
+ * the list of what is there at another world, and the craft round the Sun on the solar system;
+ * Monitor is the tracker's or that place's. Called again whenever the place changes.
+ */
+function showPanels(): void {
+  const away = places.whereNow().spot !== 'tracker';
+  // (More and the place pill's sheet exist only on a phone: a window made wider puts them away.)
+  if (!Sheets.isPhone && (openPanelName === 'more' || openPanelName === 'place')) {
+    openPanelName = null;
+    document.body.classList.remove('panel-open');
+  }
+  for (const button of document.querySelectorAll<HTMLElement>('.rail-btn[data-panel], .m-pill[data-panel]')) {
+    const panel = button.dataset.panel as PanelName;
+    const on = panel === openPanelName;
+    button.classList.toggle('is-on', on);
+    button.setAttribute('aria-expanded', String(on));
+    if (panel === 'objects') places.toggleHere(on && away);
+    else if (panel === 'conj') places.toggleWatch(on && away);
+    $(`panel-${panel}`).classList.toggle('is-hidden', !on || (away && (panel === 'objects' || panel === 'conj')));
+  }
+  // Away from the tracker the views move their own picture clear of the sidebar (and ease it themselves).
+  places.setSide(Sheets.isPhone || openPanelName === null ? 0 : -238 / window.innerWidth);
+}
+window.addEventListener('resize', () => showPanels());
 const togglePanel = (name: PanelName) => openPanel(openPanelName === name ? null : name);
-const objectTabs = new ObjectTabs(); // the Objects panel's Browse / Activity / Tools tabs
-for (const button of document.querySelectorAll<HTMLElement>('.rail-btn')) {
+const sidebar = new Sidebar({
+  away: () => places.elsewhere,
+  toEarth: () => places.visit('earth'),
+  openPanel: (name) => openPanel(name),
+  closePanel: () => openPanel(null),
+});
+for (const button of document.querySelectorAll<HTMLElement>('.rail-btn[data-panel], .m-pill[data-panel]')) {
   button.addEventListener('click', () => togglePanel(button.dataset.panel as PanelName));
 }
 for (const button of document.querySelectorAll<HTMLElement>('[data-close-panel]')) {
@@ -615,6 +662,7 @@ for (const button of document.querySelectorAll<HTMLElement>('[data-close-panel]'
 const isPhone = () => Sheets.isPhone;
 let viewKey = ''; // the view offset last given to the camera (cleared to force it to be set again)
 let heroShift = 0; // 0 … 1: how far the globe is moved aside to sit beside the home page's headline
+let sideShift = 0; // pixels the picture is moved right, to stay in the middle of what the open sidebar leaves free
 const sheets = new Sheets(() => (viewKey = '')); // sheets can be dragged to any height
 window.addEventListener('resize', () => (viewKey = ''));
 /**
@@ -630,12 +678,23 @@ window.addEventListener('resize', () => (viewKey = ''));
 function updateViewShift(dt: number): void {
   const immersive = document.body.classList.contains('sky-immersive'); // every sheet is put away: the sky gets the whole screen
   const sheetOpen = isPhone() && !immersive && (inspector.isOpen || encPanel.isOpen || openPanelName !== null || sideCardOpen);
-  const sheet = sheetOpen ? sheets.current : 0;
+  // A phone's sheet floats above the two pills and the tab bar (144 px), under the top capsule (64 px):
+  // the picture's centre goes to the middle of what is left between the capsule and the sheet.
+  const sheet = sheetOpen ? sheets.current + 80 : 0;
   const target = landing.showing ? 1 : 0;
   heroShift = Math.abs(target - heroShift) < 0.002 ? target : heroShift + (target - heroShift) * Math.min(1, dt * 2.6);
   const width = window.innerWidth, height = window.innerHeight;
   const narrow = width <= 860; // the home page stacks its picture over its words below this width
-  const dx = Math.round(heroShift * (narrow ? 0 : -0.21 * width)); // a negative offset moves the picture right
+  // A computer's sidebar covers the left of the picture (the menu column and the panel, 476 px);
+  // a card on the right covers 396. The picture's centre goes to the middle of what is left.
+  // (Up to 1000 px wide the two do not fit side by side, and the card steps aside for the sidebar: menu.css.)
+  // There a card alone covers half of the picture, so the centre goes to the middle of what the column and the card leave.
+  const anyCard = inspector.isOpen || encPanel.isOpen || sideCardOpen;
+  const cardOpen = width > 1000 && anyCard;
+  const chromeOff = isPhone() || landing.showing || document.body.classList.contains('ui-hidden');
+  const side = chromeOff ? 0 : openPanelName !== null ? (476 - (cardOpen ? 396 : 0)) / 2 : anyCard && width <= 1000 ? (96 - 412) / 2 : 0;
+  sideShift = Math.abs(side - sideShift) < 0.5 ? side : sideShift + (side - sideShift) * Math.min(1, dt * 6);
+  const dx = Math.round(heroShift * (narrow ? 0 : -0.21 * width) - sideShift); // a negative offset moves the picture right
   const dy = Math.round(heroShift * (narrow ? 0.17 * height : 0) + sheet / 2); // a positive one moves it up
   const key = `${width},${height},${dx},${dy}`;
   if (key === viewKey) return;
@@ -644,60 +703,109 @@ function updateViewShift(dt: number): void {
   else kit.camera.setViewOffset(width, height, dx, dy, width, height);
 }
 
-// Phone-only buttons simply press the control they stand in for.
-const viewsMenu = $('m-views');
-const setViewsMenu = (open: boolean) => {
-  viewsMenu.classList.toggle('is-hidden', !open);
-  $('m-views-open').setAttribute('aria-expanded', String(open));
-};
+// A phone's rows that stand in for a control elsewhere simply press it (More's Monitor, Settings, Help).
 for (const button of document.querySelectorAll<HTMLElement>('[data-proxy]')) {
-  button.addEventListener('click', () => {
-    setViewsMenu(false);
-    document.querySelector<HTMLElement>(button.dataset.proxy!)?.click();
+  button.addEventListener('click', () => document.querySelector<HTMLElement>(button.dataset.proxy!)?.click());
+}
+// More's Monitor row says what the column's button says under its name on a computer ("Off", or the count).
+{
+  const from = $('stat-pairs'), into = $('m-monitor-state');
+  const copy = () => (into.textContent = from.textContent);
+  new MutationObserver(copy).observe(from, { childList: true, characterData: true, subtree: true });
+  copy();
+}
+// The place pill's sheet: a view chosen puts the sheet away (the picture is what was asked for); "About
+// Mars" opens that world's card, which a phone does not open by itself on arrival; and the way out.
+for (const button of document.querySelectorAll<HTMLElement>('#panel-place .m-view')) {
+  button.addEventListener('click', () => openPanel(null));
+}
+$('mp-about').addEventListener('click', () => {
+  openPanel(null);
+  places.showWorld();
+});
+
+// A phone's search: one round button in the top capsule; the field opens over the capsule while it
+// is in use (mobile.css, `m-search-open`), and steps back when it is left empty. The field is the
+// same one, with every behaviour it has: anything that focuses it (Explore's "Find an object", a
+// command) opens it.
+{
+  const field = $<HTMLInputElement>('search');
+  const chip = $('search-filter');
+  const showSearch = (on: boolean) => document.body.classList.toggle('m-search-open', on);
+  // The field is in use while it has the focus, holds text, or shows the chip of a chosen type.
+  const inUse = () => document.activeElement === field || field.value !== '' || !chip.classList.contains('is-hidden');
+  field.addEventListener('focus', () => showSearch(true));
+  field.addEventListener('blur', () => {
+    // (A moment later: a tap on a suggestion blurs the field before it lands.)
+    window.setTimeout(() => showSearch(inUse()), 180);
+  });
+  // The chip can go with no blur at all ("Show everything", Explore's reset, the logo): the field
+  // steps back then too. It used to stay over the capsule, empty, and the idle dim never returned.
+  new MutationObserver(() => {
+    if (!inUse()) showSearch(false);
+  }).observe(chip, { attributes: true, attributeFilter: ['class'] });
+  $('m-search').addEventListener('click', () => {
+    showSearch(true);
+    search.focus();
+  });
+  $('m-find').addEventListener('click', () => {
+    showSearch(true);
+    search.focus();
+  });
+  $('m-search-close').addEventListener('click', () => {
+    field.value = '';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.blur();
+    showSearch(false);
   });
 }
-// Whatever a menu item does, choosing it puts the menu away.
-viewsMenu.addEventListener('click', (event) => {
-  if ((event.target as HTMLElement).closest('button')) setViewsMenu(false);
-});
-$('m-views-open').addEventListener('click', (event) => {
-  event.stopPropagation();
-  setViewsMenu(viewsMenu.classList.contains('is-hidden'));
-});
-document.addEventListener('pointerdown', (event) => {
-  // a tap anywhere else closes the views menu
-  if (!viewsMenu.classList.contains('is-hidden') && !(event.target as HTMLElement).closest('#m-views, #m-views-open')) setViewsMenu(false);
-});
-// Phones: the time bar is not on the screen at all (the globe gets the room). It opens from the
-// menu, closes again with a tap anywhere else (the bar's own rule), and a small chip beside
-// the menu button says so whenever time is NOT running live, so a paused or fast-forwarded
-// clock is never a mystery.
+
+// A phone's time pill (mobile.css): play, the clock, the running speed, Now. The speed button opens
+// the speeds as a row above the pill; a tap on the clock opens the full controls (timeControls.ts
+// puts `is-open` on the bar, and <body> follows with `m-time-open`). A speed chosen, or a tap
+// anywhere else, puts the row away.
 const timeBar = document.querySelector<HTMLElement>('.timebar')!;
-const timeChip = $('m-time-chip');
-const openPhoneTime = () => {
-  setViewsMenu(false);
-  openPanel(null); // one thing at a time
-  timeBar.classList.add('is-open');
-};
-$('m-time-open').addEventListener('click', openPhoneTime);
-timeChip.addEventListener('click', openPhoneTime);
-// Whatever opens or closes the bar (the menu, the tour, its own tap-elsewhere rule), the page
-// follows: mobile.css shows the bar only while <body> carries `m-time-open`.
-new MutationObserver(() => {
-  document.body.classList.toggle('m-time-open', timeBar.classList.contains('is-open'));
-}).observe(timeBar, { attributes: true, attributeFilter: ['class'] });
-let timeChipText = '';
-function updateTimeChip(): void {
-  if (!isPhone()) return;
-  const offset = clock.time - Date.now();
-  const text = clock.paused ? 'Paused'
-    : clock.speed !== 1 ? (Math.abs(clock.speed) < 1 ? 'Slow motion' : `${clock.speed < 0 ? '−' : ''}${speedText(Math.abs(clock.speed)).replace(' a second', '/s')}`)
-    : Math.abs(offset) >= 5000 ? `${offset > 0 ? '+' : '−'}${duration(offset)}`
-    : '';
-  if (text === timeChipText) return;
-  timeChipText = text;
-  timeChip.textContent = text;
-  timeChip.classList.toggle('is-hidden', text === '');
+{
+  const speedButton = $('m-speed'), speeds = $('speeds');
+  const setSpeeds = (open: boolean) => {
+    timeBar.classList.toggle('m-speeds-open', open);
+    speedButton.setAttribute('aria-expanded', String(open));
+  };
+  speedButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    setSpeeds(!timeBar.classList.contains('m-speeds-open'));
+  });
+  speeds.addEventListener('click', () => setSpeeds(false));
+  document.addEventListener('pointerdown', (event) => {
+    if (timeBar.classList.contains('m-speeds-open') && !(event.target as HTMLElement).closest('#speeds, #m-speed')) setSpeeds(false);
+  });
+  // What the button says is the running speed's own label ("1×", "day/s"); between the listed speeds, the number.
+  const label = () => {
+    const on = speeds.querySelector<HTMLElement>('button.is-on');
+    const text = on?.textContent ?? `${Math.round(Math.abs(clock.speed))}×`;
+    speedButton.textContent = text;
+    // The name says the speed too: a fixed "Speed" hid the button's own changing words from a screen reader.
+    speedButton.setAttribute('aria-label', `Speed ${text}${timeBar.dataset.direction === 'back' ? ', backwards' : ''}`);
+  };
+  new MutationObserver(label).observe(speeds, { attributes: true, attributeFilter: ['class'], subtree: true });
+  new MutationObserver(label).observe(timeBar, { attributes: true, attributeFilter: ['data-direction'] });
+  label();
+  new MutationObserver(() => {
+    const open = timeBar.classList.contains('is-open');
+    document.body.classList.toggle('m-time-open', open);
+    if (open) setSpeeds(false);
+    // One thing at a time on a phone: the full time controls are not laid over an open sheet.
+    if (open && isPhone() && openPanelName !== null) openPanel(null);
+  }).observe(timeBar, { attributes: true, attributeFilter: ['class'] });
+  // The place pill takes what the time pill leaves of the row (its name shortens before the clock does).
+  if (typeof ResizeObserver === 'function') {
+    // The place pill takes what the time pill leaves of the row; with too little left for a name it keeps its globe only.
+    new ResizeObserver(() => {
+      const width = Math.round(timeBar.getBoundingClientRect().width);
+      $('hud').style.setProperty('--m-time', `${width}px`);
+      $('m-place').classList.toggle('is-tight', window.innerWidth - 32 - width < 112);
+    }).observe(timeBar);
+  }
 }
 
 const fitLabelsToScreen = () => (labels.nearby = Sheets.isPhone ? 14 : 70); // a phone screen fits fewer name tags
@@ -818,7 +926,6 @@ function skyFromPhone(): void {
   if (fp.mode === 'ground') return fp.exit();
   const motion = fp.askMotionPermission();
   const enter = (note: string | null) => {
-    setViewsMenu(false);
     openPanel(null);
     if (encPanel.isOpen) closeEncounter(true);
     document.body.classList.add('sky-immersive');
@@ -973,7 +1080,6 @@ function setConjunction(on: boolean, showPanel = true): void {
   conjunctionOn = on;
   monitor.setEnabled(on);
   markers.setVisible(on && !encPanel.isOpen);
-  $('readout-pairs').classList.toggle('is-on', on);
   $('sb-screen-wrap').classList.toggle('is-hidden', !on);
   if (on) {
     screenDirty = true;
@@ -1664,7 +1770,8 @@ function showDataAge(): void {
   const minutes = Math.floor(age / 60000), hours = Math.floor(minutes / 60), days = Math.floor(hours / 24);
   const old = minutes < 2 ? 'new' : minutes < 60 ? `${minutes} min old` : hours < 48 ? `${hours} h ${minutes % 60} min old` : `${days} days old`;
   $('data-age').textContent = catalog.live ? 'just downloaded' : old;
-  $('readout-data').title = `Orbital elements downloaded from CelesTrak at ${clockStamp(at)}${catalog.live ? ' (by you)' : '; the site refreshes them every 3 hours'}`;
+  $('data-age-set').textContent = $('data-age').textContent;
+  $('readout-data-set').title = $('readout-data').title = `Orbital elements downloaded from CelesTrak at ${clockStamp(at)}${catalog.live ? ' (by you)' : '; the site refreshes them every 3 hours'}`;
 }
 window.setInterval(() => {
   if (!document.hidden) showDataAge();
@@ -1895,18 +2002,8 @@ function updateHover(): void {
 let wantShot = false;
 $('shot').addEventListener('click', () => (wantShot = true));
 
-// Picture and video live in a small menu behind one button: two deliberate clicks, so a
-// stray click on the toolbar can no longer start a recording or drop a file in Downloads.
-const captureMenu = $('capture-menu');
-const setCaptureMenu = (open: boolean) => {
-  captureMenu.classList.toggle('is-hidden', !open);
-  $('capture-open').setAttribute('aria-expanded', String(open));
-};
-$('capture-open').addEventListener('click', () => setCaptureMenu(captureMenu.classList.contains('is-hidden')));
-captureMenu.addEventListener('click', () => setCaptureMenu(false)); // a choice was made
-document.addEventListener('pointerdown', (event) => {
-  if (!$('capture').contains(event.target as Node)) setCaptureMenu(false);
-});
+// (Picture and video are rows of the Tools menu, and pins in the time bar for whoever wants them
+// one click away: they used to sit in a small menu of the top bar.)
 function saveShot(): void {
   // Called right after a frame was drawn, while the picture is still in the canvas.
   canvas.toBlob((blob) => {
@@ -1950,6 +2047,7 @@ const setKeys = (open: boolean) => {
   if (open) renderCrewSummary($('crew-summary'));
 };
 $('keys-open').addEventListener('click', () => setKeys(true));
+$('help-how').addEventListener('click', () => howto.open());
 $('keys-close').addEventListener('click', () => setKeys(false));
 keysOverlay.addEventListener('pointerdown', (event) => {
   if (event.target === keysOverlay) setKeys(false);
@@ -2103,10 +2201,15 @@ const gallery = new Gallery({
     const asked = byKind.asked.get(kind) ?? 0; // asked again, it shows the next one
     byKind.asked.set(kind, asked + 1);
     if (landing.showing) landing.enter();
-    select(list[asked % list.length]);
+    const sat = list[asked % list.length];
+    // An object of the Earth's catalogue is shown at the Earth: from another world, go there first
+    // (away from it the tracker's card is not on the page, and nothing appeared to happen).
+    if (places.elsewhere) void places.visit('earth').then(() => { if (!places.elsewhere) select(sat); });
+    else select(sat);
   },
 });
-$('gallery-open').addEventListener('click', () => setAbout(false)); // the button is in the About sheet
+// The Tools menu's row says how many models there are (the real number).
+$('gallery-count').textContent = `${kindGroups().reduce((sum, [, kinds]) => sum + kinds.length, 0)} models`;
 
 const tour = new Tour({
   selectByName: (name) => {
@@ -2137,7 +2240,10 @@ tour.onStop = () => {
 };
 $('tour-start').addEventListener('click', () => {
   setKeys(false);
-  tour.start();
+  openPanel(null);
+  // The tour is of the Earth's tracker: from anywhere else it starts on arrival there.
+  if (places.elsewhere) void places.visit('earth').then(() => { if (!places.elsewhere) tour.start(); });
+  else tour.start();
 });
 
 // ---- autopilot + video recording -------------------------------------------------------------
@@ -2249,10 +2355,19 @@ function leaveTracker(): void {
   if (fp.mode !== 'off') fp.exit();
   closeEncounter(true);
   if (selected) select(null);
-  openPanel(null);
-  setViewsMenu(false);
+  closePlacePanel();
   sheets.reset();
   setResting(false);
+}
+/**
+ * The place is changing between the Earth and somewhere else. Live, Tools, Layers, Settings and
+ * Help are the same everywhere and stay open; Explore and Monitor belong to the place being left,
+ * and so does an Earth-only section. A phone's sheet is always put away.
+ */
+function closePlacePanel(): void {
+  sidebar.leaveEarth();
+  if (isPhone() || openPanelName === 'objects' || openPanelName === 'conj') openPanel(null);
+  else showPanels();
 }
 
 /**
@@ -2273,7 +2388,7 @@ function setAway(away: boolean): void {
       toast('Time slowed to 1000× for the satellites', 3500);
     }
   }
-  openPanel(null);
+  closePlacePanel();
   setResting(false);
 }
 
@@ -2295,6 +2410,7 @@ function goHome(): void {
     setAbout(false);
     shareDialog.close();
     openPanel(null);
+    sidebar.reset();
     places.resetView();
     return;
   }
@@ -2303,7 +2419,7 @@ function goHome(): void {
   closeEncounter(true);
   if (selected) select(null);
   openPanel(null);
-  setViewsMenu(false);
+  sidebar.reset();
   setKeys(false);
   setAbout(false);
   shareDialog.close();
@@ -2351,7 +2467,8 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (places.elsewhere && event.key.toLowerCase() === 'g') return setGrid(!gridOn); // the screening cells of any world, and of the solar system
-  if (places.elsewhere && !['0', 'r', '[', ']', 'n', 'p', 'a', 'm', 'f', 'h', '/', ' ', 'escape', '?'].includes(event.key.toLowerCase())) return;
+  if (places.elsewhere && event.key.toLowerCase() === 'c') return togglePanel('conj'); // the monitor of this place
+  if (places.elsewhere && !['0', 'r', '[', ']', 'n', 'p', 'a', 'm', 'f', 'h', '/', ' ', 'escape', '?', 'o', 'l', ','].includes(event.key.toLowerCase())) return;
   switch (event.key.toLowerCase()) {
     case '0': goHome(); break;
     case '1': preset(1); break;
@@ -2395,6 +2512,9 @@ window.addEventListener('keydown', (event) => {
       else if (shareDialog.isOpen) shareDialog.close();
       else if (fp.mode !== 'off') fp.exit();
       else if (document.body.classList.contains('ui-hidden')) document.body.classList.remove('ui-hidden');
+      // Up to 1000 px wide (and on a phone) an open menu hides the card (menu.css, mobile.css): Escape
+      // closes what can be seen, the menu, and not the card or the selection behind it.
+      else if (openPanelName && window.innerWidth <= 1000) openPanel(null);
       else if (places.elsewhere) {
         // The same order as in the tracker (the owner's rule): the card on the right first, then
         // the panel on the left, and only then a step out. Nothing left to step out of (the whole
@@ -2412,7 +2532,7 @@ window.addEventListener('keydown', (event) => {
       // Escape does at every other world (the owner asked for the Earth to behave the same).
       else if (!rig.flying) places.openSystem();
       break;
-    case '?': setKeys(keysOverlay.classList.contains('is-hidden')); break;
+    case '?': togglePanel('help'); break;
   }
 });
 
@@ -2686,7 +2806,7 @@ function watchFrameRate(now: number): void {
 // ---- the interface steps back while the globe turns by itself ----
 // Left alone in a whole-Earth view the globe starts its slow drift (cameraRig). The bars around
 // the picture then dim (`ui-rest` on <body>): a little on a computer (style.css), nearly away
-// on a phone, where the screen is small (mobile.css section 11). Any touch, key or movement
+// on a phone, where the screen is small (mobile.css, "the controls step back"). Any touch, key or movement
 // of the pointer brings them straight back; nothing is switched off, a dimmed button still works.
 let lastTouchMs = performance.now();
 let resting = false;
@@ -2713,20 +2833,22 @@ function updateRest(now: number): void {
   updateCalm(now);
   if (resting && now - restingSince > GONE_AFTER_MS && !document.body.classList.contains('ui-gone')) document.body.classList.add('ui-gone');
 }
+/** A phone's search field or its row of speeds is open: something is in use. */
+const restBlocked = (): boolean => document.body.classList.contains('m-search-open') || timeBar.classList.contains('m-speeds-open');
 function updateCalm(now: number): void {
   if (places.elsewhere) {
     const calm = places.drifting && now - lastTouchMs > 4000 && !landing.showing && openPanelName === null && !timeBar.classList.contains('is-open') &&
-      viewsMenu.classList.contains('is-hidden') && document.activeElement?.id !== 'search' &&
-      !document.querySelector('.overlay:not(.is-hidden), .tool-menu:not(.is-hidden), .bell-menu:not(.is-hidden)');
+      !restBlocked() && document.activeElement?.id !== 'search' &&
+      !document.querySelector('.overlay:not(.is-hidden)');
     if (calm !== resting) setResting(calm);
     return;
   }
   const rest =
     rig.drifting && now - lastTouchMs > 4000 && fp.mode === 'off' && !landing.showing && !tour.isRunning &&
     openPanelName === null && !inspector.isOpen && !encPanel.isOpen && // something is being read
-    viewsMenu.classList.contains('is-hidden') && !timeBar.classList.contains('is-open') &&
+    !restBlocked() && !timeBar.classList.contains('is-open') &&
     document.activeElement?.id !== 'search' &&
-    !document.querySelector('.overlay:not(.is-hidden), .tool-menu:not(.is-hidden), .bell-menu:not(.is-hidden), .cmd:not(.is-hidden)'); // a page, a menu (the bell's too) or the command bar is open
+    !document.querySelector('.overlay:not(.is-hidden), .cmd:not(.is-hidden)'); // a page, a menu (the bell's too) or the command bar is open
   if (rest !== resting) setResting(rest);
 }
 
@@ -2776,7 +2898,6 @@ function step(now: number): void {
     if (!uiHidden) updatePlaceStatus(realSeconds);
     updateRest(now);
     timeControls.render();
-    updateTimeChip();
     frameCount++;
     kit.render();
     if (wantShot) {
@@ -2824,7 +2945,6 @@ function step(now: number): void {
   if (!uiHidden) updateStatus(realSeconds);
   requestScreening(realSeconds);
   timeControls.render();
-  updateTimeChip();
   if (frameHooks.length > 0) {
     const info: FrameInfo = { timeMs: clock.time, realSeconds, dt, uiHidden };
     for (const run of frameHooks) run(info);
@@ -2966,12 +3086,11 @@ const app: App = {
   openSection: (name) => {
     if (isPhone() && name === 'tonight') {
       // On a phone that list belongs to the full-screen sky view, where you can hold the phone up to it.
-      toast('Tonight’s passes are in the sky view: tap the sky button, then the eye beside the cross.', 6000);
+      toast('Tonight’s passes are in the sky view: open Sky from the place button above the tab bar, then tap the eye beside the cross.', 6000);
       return;
     }
     if (isPhone() && inspector.isOpen) select(null); // one sheet at a time on a phone
-    openPanel('objects');
-    objectTabs.open(name);
+    sidebar.open(name);
   },
   toast: (text) => toast(text),
   ready: () => !landing.showing && !$('hud').classList.contains('hud-hidden'),

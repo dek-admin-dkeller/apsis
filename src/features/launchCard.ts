@@ -14,7 +14,7 @@
  *            the drawing was estimated (the owner asked for "the goal, and the time left that it
  *            would be considered live")
  *   Mission  the service's description, type, orbit, customer, rocket, provider, window, weather
- *   Record   the provider's, the pad's and the world's launch counts, and every link there is
+ *   Facts    (data-tab "record") the provider's, the pad's and the world's launch counts, and every link there is
  *
  * Everything comes from Launch Library 2 (The Space Devs), read once an hour by data/launches.ts;
  * the photo is theirs too (their image store), else the rocket's own 3D model.
@@ -159,12 +159,12 @@ export class LaunchCard {
     this.kind = kind;
     if (!same) this.tab = 'live';
     $('lc-name').textContent = launch.mission;
-    $('lc-sub').textContent = [launch.rocket, launch.provider].filter(Boolean).join(' · ');
+    $('lc-sub').textContent = [launch.rocket, launch.provider].filter(Boolean).join(', ');
     const page = $('lc-page') as HTMLAnchorElement;
     page.classList.toggle('is-hidden', !launch.pageUrl);
     if (launch.pageUrl) {
       page.href = launch.pageUrl;
-      page.textContent = 'Launch page';
+      page.querySelector('span')!.textContent = 'Launch page';
       page.title = 'This launch on Space Launch Now (The Space Devs), the source of this card';
     }
     $('lc-rocket').textContent = launch.info?.rocketFull || launch.rocket;
@@ -180,7 +180,7 @@ export class LaunchCard {
     this.cast.classList.toggle('is-hidden', !launch.webcast);
     if (launch.webcast) {
       this.cast.href = launch.webcast;
-      this.cast.textContent = launch.netMs < Date.now() - 2 * 3600000 ? 'Recording ↗' : 'Webcast ↗';
+      this.cast.textContent = launch.netMs < Date.now() - 2 * 3600000 ? 'Recording' : 'Webcast';
     }
     this.setLocked(state.locked);
     this.setPath(state.path);

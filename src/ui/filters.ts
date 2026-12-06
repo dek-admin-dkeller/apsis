@@ -262,6 +262,8 @@ export class Filters {
       if (this.categoryOn.get(category)) shown += count;
     }
     $('visible-count').textContent = fmtInt(shown);
+    // The same count heads the Explore menu: "19,572 objects", "1,204 of 19,572" while a filter hides some.
+    $('explore-count').textContent = shown === total ? `${fmtInt(total)} objects` : `${fmtInt(shown)} of ${fmtInt(total)}`;
     $('readout-objects').classList.toggle('is-all', shown === total); // "of 19,572" only while something is hidden
     const hiding = shown < total;
     this.banner.classList.toggle('is-hidden', !hiding);

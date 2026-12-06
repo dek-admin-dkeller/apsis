@@ -31,11 +31,11 @@ import { $, fmtInt } from '../ui/dom.ts';
 
 const FIRST_YEAR = 1957; // Sputnik 1
 const STEP_MS = 330; // "Play" moves about three years a second
-const AMBER = '#ffb454';
-const TEXT = '#dce8f6';
-const MUTED = '#8296ae';
-const LINE = 'rgba(150, 185, 230, 0.26)';
-const MONO = '10px "JetBrains Mono Variable", ui-monospace, monospace';
+const AMBER = '#5aa2ff'; // (the name is historical: the chosen year is marked in the one accent)
+const TEXT = '#f5f6f7';
+const MUTED = '#aeb1b7';
+const LINE = 'rgba(255, 255, 255, 0.16)';
+const MONO = '500 11px "Manrope Variable", system-ui, sans-serif';
 
 // Three kinds keep the bars readable at four pixels a year; the colours are the globe's own.
 const KINDS = [

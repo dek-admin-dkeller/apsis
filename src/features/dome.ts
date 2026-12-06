@@ -161,30 +161,27 @@ export function installDome(app: App): void {
         <div class="field-head"><span>${s.label}</span><output data-out="${s.key}"></output></div>
         <input type="range" data-key="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" aria-label="${s.label}" />
       </div>`).join('');
+  // The controls are two tabs. Show: what is used during a show (motion, aboard a spacecraft, what is
+  // drawn on the dome). Setup: what is set once for a room (a dome on another computer, the output,
+  // the pace, the dome's own geometry).
   host.innerHTML = `
-    <div class="dome-open-row">
-      <button class="btn btn-primary dome-open" type="button" title="A second window for the dome's display: everything you do here is drawn there">Open dome window</button>
+    <div class="dome-head">
+      <p class="dome-state" aria-live="polite"></p>
+      <p class="dome-out" aria-live="off"></p>
+    </div>
+    <button class="btn btn-primary dome-open" type="button" title="A second window for the dome's display: everything you do here is drawn there">Open dome window</button>
+    <div class="dome-open-row dome-pair">
       <button class="btn dome-here-btn" type="button" title="The dome picture over this window (one display, or trying the settings)">View here</button>
       <button class="btn dome-rec" type="button" disabled title="Save the dome picture as a video (a domemaster) to convert and play on the dome">Record</button>
     </div>
-    <p class="dome-status note"></p>
+    <div class="segmented dome-tabs" role="tablist"><button type="button" role="tab" data-dome-tab="show" class="is-on" aria-selected="true">Show</button><button type="button" role="tab" data-dome-tab="setup" aria-selected="false">Setup</button></div>
 
-    <div class="group-label">A dome on another computer</div>
-    <p class="note">On the computer that feeds the dome, open <b class="dome-link-url"></b> and make that window fill its screen. It shows a code. Type it here: that computer then draws the dome by itself, at its own full speed, and follows everything you do on this one.</p>
-    <div class="dome-open-row dome-link-row">
-      <input class="dome-link-code" type="text" maxlength="5" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="The dome display’s code" />
-      <button class="btn dome-link-go" type="button">Link</button>
-      <button class="btn dome-link-reload" type="button" hidden title="Reload the Apsis page on the dome’s computer, as pressing F5 there would, without a remote-desktop window. The dome goes dark for a few seconds, then links again by itself and comes back to your view.">Reload the dome</button>
-    </div>
-    <div class="dome-status dome-link-state" aria-live="polite"></div>
-
+    <div class="dome-tab" data-dome-tab="show">
     <div class="group-label">Motion</div>
     <label class="row-toggle" title="The dome has a camera of its own: it follows your view gently instead of copying every move. Off: the dome moves exactly as your screen does."><span>Calm camera</span><input type="checkbox" data-flag="calm" /></label>
-    ${sliders('motion')}
-    <div class="dome-open-row">
-      <button class="btn dome-hold" type="button" title="The dome keeps the picture it has, whatever you do on this screen: choose things, change world, go aboard, move the clock. Release it and the dome fades through black to your view.">Freeze the dome</button>
-      <button class="btn dome-cut" type="button" title="Take the dome to your view at once, through a short fade to black: the planetarium’s way of making a big jump.">Cut to my view</button>
-    </div>
+    <label class="row-toggle dome-freeze" title="The dome keeps the picture it has, whatever you do on this screen: choose things, change world, go aboard, move the clock. Switch it off and the dome fades through black to your view."><span>Freeze the dome<small class="dome-hold-note"></small></span><button class="switch dome-hold" type="button" role="switch" aria-checked="false" aria-label="Freeze the dome"><i></i></button></label>
+    <button class="btn dome-cut" type="button" title="Take the dome to your view at once, through a short fade to black: the planetarium’s way of making a big jump.">Cut to my view</button>
+
 
     <div class="group-label">Aboard a spacecraft</div>
 <p class="note">The audience is on board, looking out of its windows. Drag on your own screen to turn.</p>
@@ -199,25 +196,45 @@ export function installDome(app: App): void {
       <div class="segmented dome-cabin"><button data-value="cupola">Cupola</button><button data-value="deck">Flight deck</button><button data-value="none">Open</button></div>
     </div>
 
-    <div class="group-label">Picture</div>
+
+    <div class="group-label">On the dome</div>
     <label class="row-toggle" title="Names of satellites, worlds, spacecraft and (with their figures on) constellations, drawn in the dome’s picture"><span>Names</span><input type="checkbox" data-flag="labels" /></label>
     <label class="row-toggle" title="Orbit lines and screening cells stay on your screen but are left off the dome"><span>Hide orbit lines</span><input type="checkbox" data-flag="clean" /></label>
-    ${sliders('picture')}
+    </div>
+
+    <div class="dome-tab" data-dome-tab="setup" hidden>
+    <div class="group-label">A dome on another computer</div>
+    <p class="note">On the computer that feeds the dome, open <b class="dome-link-url"></b> and make that window fill its screen. It shows a code. Type it here: that computer then draws the dome by itself, at its own full speed, and follows everything you do on this one.</p>
+    <div class="dome-open-row dome-link-row">
+      <input class="dome-link-code" type="text" maxlength="5" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="The dome display’s code" />
+      <button class="btn dome-link-go" type="button">Link</button>
+      <button class="btn dome-link-reload" type="button" hidden title="Reload the Apsis page on the dome’s computer, as pressing F5 there would, without a remote-desktop window. The dome goes dark for a few seconds, then links again by itself and comes back to your view.">Reload the dome</button>
+    </div>
+    <div class="dome-status dome-link-state" aria-live="polite"></div>
+
+
+    <div class="group-label">Picture</div>
     <div class="set-row" title="Window: every pixel of the screen the dome window is on (best while showing live: on a 4K output that is a 4K dome). 2K and 4K: a square of that size, for recording. A linked dome display always uses its whole screen."><span>Output</span>
       <div class="segmented dome-size"><button data-value="window">Window</button><button data-value="2048">2K</button><button data-value="4096">4K</button></div>
     </div>
     <label class="row-toggle" title="When the frame rate drops, the picture is drawn a little less sharp until it is smooth again. Off: always full sharpness, however slow. A linked dome display follows this switch."><span>Keep it smooth</span><input type="checkbox" data-flag="auto" /></label>
+
+    ${sliders('picture')}
+
+    <div class="group-label">Pace</div>
+    ${sliders('motion')}
 
     <div class="group-label">The dome</div>
     ${sliders('dome')}
     <label class="row-toggle" title="Which way up names are drawn. Off: every seat faces the front (a tilted dome), so names read upright from there, all the way overhead. On: seats in a circle, each name’s top towards the top of the dome."><span>Seats in a circle</span><input type="checkbox" data-flag="ring" /></label>
     <label class="row-toggle" title="In the sky view the dome becomes the sky over the ground station, level with the real horizon, whichever way the camera tilts"><span>Level horizon in the sky view</span><input type="checkbox" class="dome-level" /></label>
     <label class="row-toggle" title="Rings every 10° of height, spokes every 30°, the rim in cyan, the front in orange. G in the dome window."><span>Calibration grid</span><input type="checkbox" class="dome-grid" /></label>
-    <button class="dome-link dome-reset" type="button">Reset the dome settings</button>`;
+    <button class="dome-link dome-reset" type="button">Reset the dome settings</button>
+    </div>`;
 
-  // Everything above sits in one element that can be lifted out of the Objects panel into a
-  // window of its own on the operator's screen ("All controls" on the dome strip): the Objects
-  // panel does not exist at another world, and the dome's picture itself never carries a control.
+  // Everything above sits in one element that can be lifted out of the sidebar into a window of
+  // its own on the operator's screen ("All controls" on the dome chip, while "View here" hides the
+  // whole interface): the dome's picture itself never carries a control.
   const panel = document.createElement('div');
   panel.className = 'dome-panel';
   while (host.firstChild) panel.appendChild(host.firstChild);
@@ -227,7 +244,16 @@ export function installDome(app: App): void {
   const openButton = panel.querySelector<HTMLButtonElement>('.dome-open')!;
   const recButton = panel.querySelector<HTMLButtonElement>('.dome-rec')!;
   const hereButton = panel.querySelector<HTMLButtonElement>('.dome-here-btn')!;
-  const status = panel.querySelector<HTMLElement>('.dome-status')!;
+  const status = panel.querySelector<HTMLElement>('.dome-state')!;
+  const outLine = panel.querySelector<HTMLElement>('.dome-out')!;
+  const holdNote = panel.querySelector<HTMLElement>('.dome-hold-note')!;
+  for (const tab of panel.querySelectorAll<HTMLElement>('.dome-tabs button')) tab.addEventListener('click', () => {
+    for (const other of panel.querySelectorAll<HTMLElement>('.dome-tabs button')) {
+      other.classList.toggle('is-on', other === tab);
+      other.setAttribute('aria-selected', String(other === tab));
+    }
+    for (const page of panel.querySelectorAll<HTMLElement>('.dome-tab')) page.hidden = page.dataset.domeTab !== tab.dataset.domeTab;
+  });
   const sizeButtons = [...panel.querySelectorAll<HTMLButtonElement>('.dome-size button')];
   const cabinButtons = [...panel.querySelectorAll<HTMLButtonElement>('.dome-cabin button')];
   const ranges = [...panel.querySelectorAll<HTMLInputElement>('input[type=range]')];
@@ -238,10 +264,9 @@ export function installDome(app: App): void {
   const level = panel.querySelector<HTMLInputElement>('.dome-level')!;
   const gridBox = panel.querySelector<HTMLInputElement>('.dome-grid')!;
 
-  // The dome remote: what steers the dome's own camera, on screen wherever the operator is while
-  // a dome is on. The panel above is a section of the tracker's Objects panel, which the rail
-  // at another world does not have, and "View here" hides the whole interface: Freeze and Cut
-  // were out of reach at Mars and on the solar system, exactly where they are wanted.
+  // The dome chip: what steers the dome's own camera, on screen wherever the operator is while a
+  // dome is on. It sits in the time bar (#dome-chip) beside the pinned tools; while "View here"
+  // hides the whole interface it moves to the corner of the window instead (placeRemote).
   const remote = document.createElement('div');
   remote.className = 'dome-remote';
   remote.hidden = true;
@@ -249,12 +274,19 @@ export function installDome(app: App): void {
     <button type="button" class="dome-remote-hold" title="The dome keeps the picture it has, whatever you do on this screen. Release it and the dome fades through black to your view.">Freeze</button>
     <button type="button" class="dome-remote-cut" title="Take the dome to your view at once, through a short fade to black">Cut</button>
     <button type="button" class="dome-remote-all" aria-expanded="false" title="Every dome setting, in a window on this screen: motion, names, orbit lines, aboard a spacecraft, calibration">All controls</button>`;
-  document.body.appendChild(remote);
+  const chipHome = $('dome-chip');
+  /** The chip belongs in the time bar; with the interface hidden under the dome's picture it floats in the corner. */
+  const placeRemote = () => {
+    const floating = document.body.classList.contains('dome-here-on');
+    const home = floating ? document.body : chipHome;
+    if (remote.parentElement !== home) home.appendChild(remote);
+    if (!floating) setDesk(false);
+  };
   const desk = document.createElement('section');
   desk.className = 'dome-desk panel';
   desk.hidden = true;
   desk.setAttribute('aria-label', 'Dome controls');
-  desk.innerHTML = `<header class="dome-desk-head"><span>Dome controls</span><button type="button" class="dome-desk-close" aria-label="Close the dome controls">×</button></header><div class="dome-desk-body"></div>`;
+  desk.innerHTML = `<header class="dome-desk-head"><span>Planetarium dome</span><button type="button" class="dome-desk-close" aria-label="Close the dome controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="dome-desk-body"></div>`;
   document.body.appendChild(desk);
   const deskBody = desk.querySelector<HTMLElement>('.dome-desk-body')!;
   const remoteAll = remote.querySelector<HTMLButtonElement>('.dome-remote-all')!;
@@ -267,9 +299,12 @@ export function installDome(app: App): void {
     document.body.classList.toggle('dome-desk-open', open);
   };
   remoteAll.addEventListener('click', () => {
-    setDesk(!!desk.hidden);
     remoteAll.blur();
+    // The controls are the Tools menu's dome page; under "View here" there is no menu, so a window of their own.
+    if (document.body.classList.contains('dome-here-on')) setDesk(!!desk.hidden);
+    else app.openSection('dome');
   });
+  placeRemote();
   desk.querySelector('.dome-desk-close')!.addEventListener('click', () => setDesk(false));
   const remoteState = remote.querySelector<HTMLElement>('.dome-remote-state')!;
   const remoteHold = remote.querySelector<HTMLButtonElement>('.dome-remote-hold')!;
@@ -413,7 +448,7 @@ export function installDome(app: App): void {
   function sharpness(width: number, height: number, part: number): string {
     const circle = Math.min(width, height);
     const grade = circle >= 3800 ? ' (4K)' : circle >= 1900 ? ' (2K)' : '';
-    return `${fmtInt(width)} × ${fmtInt(height)}, the dome ${fmtInt(circle)} pixels across${grade} · ${part < 0.99 ? `detail ${Math.round(part * 100)} % (Keep it smooth)` : 'full detail'}`;
+    return `${fmtInt(width)} × ${fmtInt(height)}, the dome ${fmtInt(circle)} pixels across${grade}, ${part < 0.99 ? `detail ${Math.round(part * 100)} % (Keep it smooth)` : 'full detail'}`;
   }
 
   /** Slow the app's own idle turning and autoplay while a dome is being driven; put them back after. */
@@ -423,13 +458,41 @@ export function installDome(app: App): void {
   }
   function setHold(on: boolean): void {
     hold = on;
-    holdButton.textContent = hold ? 'Release the dome' : 'Freeze the dome';
+    // A switch, so its state is plain in the dark: on is frozen.
     holdButton.classList.toggle('is-on', hold);
-    holdButton.setAttribute('aria-pressed', String(hold));
-    remoteHold.textContent = hold ? 'Release' : 'Freeze';
+    holdButton.setAttribute('aria-checked', String(hold));
+    holdNote.textContent = hold ? 'Frozen: the dome keeps its picture' : '';
+    remoteHold.textContent = hold ? 'Frozen' : 'Freeze';
     remoteHold.classList.toggle('is-on', hold);
     remoteHold.setAttribute('aria-pressed', String(hold));
     if (!dome) remoteState.textContent = hold ? 'frozen' : linkOpen ? 'with your view' : '';
+    writeHead();
+  }
+
+  // The header of the controls: what is being driven ("Dome window open", "Linked to dome display
+  // G9U8D") and one short line about its picture ("4K, 60 frames a second"), both from the real state.
+  let ownOut = ''; // this page's own dome picture
+  let farOut = ''; // a linked display's, as it last reported
+  let farFull = '';
+  let ownFull = '';
+  let linkCode = '';
+  /** A dome picture in a few words: its size (4K, 2K or the circle's pixels), the frame rate, and whatever else matters now. */
+  function outWords(width: number, height: number, part: number, fps: number, ...more: string[]): string {
+    const circle = Math.min(width, height);
+    const size = circle >= 3800 ? '4K' : circle >= 1900 ? '2K' : `${fmtInt(circle)} pixels across`;
+    return [size + (part < 0.99 ? ` at ${Math.round(part * 100)} % detail` : ''), `${Math.round(fps)} frames a second`, ...more.filter(Boolean)].join(', ');
+  }
+  function writeHead(): void {
+    const linked = role === 'operator' && linkOpen;
+    const line = dome ? (overlay ? 'Showing the dome here' : 'Dome window open') + (linked ? `, and linked to ${linkCode}` : '')
+      : linked ? `Linked to dome display ${linkCode}`
+      : role === 'operator' ? `Looking for dome display ${linkCode}`
+      : 'The dome is off';
+    if (status.textContent !== line) status.textContent = line;
+    status.classList.toggle('is-on', !!dome || linked);
+    const out = dome ? ownOut : linked ? farOut : '';
+    if (outLine.textContent !== out) outLine.textContent = out;
+    outLine.title = dome ? ownFull : linked ? farFull : '';
   }
   const cutNow = () => {
     if (role === 'operator' && linkOpen) cutCount++; // the linked display carries it out
@@ -443,6 +506,7 @@ export function installDome(app: App): void {
     cut = 'out';
   };
   holdButton.addEventListener('click', () => setHold(!hold));
+  writeHead();
   cutButton.addEventListener('click', cutNow);
   remoteHold.addEventListener('click', () => setHold(!hold));
   remoteCut.addEventListener('click', cutNow);
@@ -493,6 +557,7 @@ export function installDome(app: App): void {
     if (overlay) {
       overlay.remove();
       document.body.classList.remove('dome-here-on', 'dome-rest');
+      placeRemote();
       window.removeEventListener('resize', layout);
       window.removeEventListener('pointermove', wake);
       window.clearTimeout(restTimer);
@@ -504,7 +569,8 @@ export function installDome(app: App): void {
     hereButton.disabled = false;
     openButton.disabled = false;
     recButton.disabled = true;
-    status.textContent = '';
+    ownOut = ownFull = '';
+    writeHead();
     remote.hidden = !driving();
     if (!driving()) setDesk(false);
     sectionNote(host, '');
@@ -706,8 +772,10 @@ export function installDome(app: App): void {
         }
       }
       const { width, height } = dome.size;
-      const behind = frozen ? ' · frozen' : saved.calm && eye.lagDeg > 2 ? ` · the dome is ${Math.round(eye.lagDeg)}° behind your view` : '';
-      status.textContent = `${sharpness(width, height, detail)} · ${Math.round(fps)} frames a second${behind}${recorder ? ' · recording ' + clock(now - recordStart) : ''}`;
+      const behind = frozen ? 'frozen' : saved.calm && eye.lagDeg > 2 ? `${Math.round(eye.lagDeg)}° behind your view` : '';
+      ownOut = outWords(width, height, detail, fps, behind, recorder ? `recording ${clock(now - recordStart)}` : '');
+      ownFull = sharpness(width, height, detail);
+      writeHead();
       sectionNote(host, recorder ? 'Recording' : 'On');
       if (role === 'display' && linkOpen && win) {
         // Does this window fill its screen? A dome display in a window with the browser's bars
@@ -754,7 +822,9 @@ export function installDome(app: App): void {
     // to the dome (at 4K that is half the work of a frame).
     app.onRendered(draw, !!overlay);
     recButton.disabled = false;
-    status.textContent = 'Starting…';
+    ownOut = 'Starting';
+    ownFull = '';
+    writeHead();
     remoteState.textContent = '';
     remote.hidden = false;
     return true;
@@ -848,6 +918,7 @@ export function installDome(app: App): void {
     overlay.append(target, back);
     document.body.appendChild(overlay);
     document.body.classList.add('dome-here-on');
+    placeRemote();
     win = window;
     window.addEventListener('resize', layout);
     window.addEventListener('pointermove', wake);
@@ -1055,6 +1126,8 @@ export function installDome(app: App): void {
     linkGo.textContent = 'Link';
     linkInput.disabled = false;
     linkState.textContent = '';
+    farOut = farFull = linkCode = '';
+    writeHead();
     showReload();
     remote.hidden = !dome;
     if (!dome) setDesk(false);
@@ -1067,6 +1140,9 @@ export function installDome(app: App): void {
     linkGo.textContent = 'Unlink';
     linkInput.disabled = true;
     linkState.textContent = `Looking for dome display ${code}…`;
+    linkCode = code;
+    farOut = farFull = '';
+    writeHead();
     try {
       localStorage.setItem(LAST_CODE, code);
     } catch {
@@ -1081,6 +1157,7 @@ export function installDome(app: App): void {
         showReload();
         remote.hidden = false;
         if (!dome) remoteState.textContent = 'linked';
+        writeHead();
         pace();
       },
       message: (data) => {
@@ -1088,8 +1165,11 @@ export function installDome(app: App): void {
         if (performance.now() - reloadAt < 4000) return; // the display is about to go: keep saying so
         const lag = Number(data.lag) > 2 ? `${data.lag}° behind` : '';
         // An older display sends no `fills`: say nothing then.
-        const short = data.fills === false ? ` · its window does not fill its screen (${fmtInt(Number(data.sw))} × ${fmtInt(Number(data.sh))}): double-click the dome display, or press F11 there` : '';
-        linkState.textContent = `Linked to dome display ${code} · ${sharpness(Number(data.w), Number(data.h), Number(data.detail ?? 1))} · ${data.fps} frames a second${lag ? ` · ${lag}` : ''}${short}`;
+        const short = data.fills === false ? ` Its window does not fill its screen (${fmtInt(Number(data.sw))} × ${fmtInt(Number(data.sh))}): double-click the dome display, or press F11 there.` : '';
+        farFull = sharpness(Number(data.w), Number(data.h), Number(data.detail ?? 1));
+        linkState.textContent = `Linked to dome display ${code}. ${farFull}, ${data.fps} frames a second${lag ? `, ${lag}` : ''}.${short}`;
+        farOut = outWords(Number(data.w), Number(data.h), Number(data.detail ?? 1), Number(data.fps), hold ? 'frozen' : lag, data.fills === false ? 'window not full screen' : '');
+        writeHead();
         if (!dome) remoteState.textContent = hold ? 'frozen' : lag || 'with your view';
       },
       lost: () => {
@@ -1097,6 +1177,7 @@ export function installDome(app: App): void {
         linkState.textContent = reloadingNow()
           ? `Dome display ${code} is reloading. It links again by itself…`
           : `Dome display ${code} has gone quiet. Looking for it…`;
+        writeHead();
         showReload();
         remote.hidden = !dome;
         pace();

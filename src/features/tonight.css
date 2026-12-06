@@ -19,16 +19,16 @@
 .tonight-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .tonight-bright { display: flex; align-items: baseline; gap: 8px; font-size: 12px; color: var(--text); }
 .tonight-bright > :first-child { flex: 1; min-width: 0; }
-.tonight-bright small { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.tonight-bright small { font-size: 12px; color: var(--muted); white-space: nowrap; }
 /* Where to look: a two-column table of "Rises / Highest / Sets" against the place in the sky. */
-.tonight-path { display: grid; grid-template-columns: max-content 1fr; gap: 1px 9px; font-size: 11.5px; line-height: 1.4; color: var(--muted); }
+.tonight-path { display: grid; grid-template-columns: max-content 1fr; gap: 1px 9px; font-size: 12px; line-height: 1.4; color: var(--muted); }
 .tonight-path b { font-weight: 400; }
 .tonight-path span { color: var(--text); opacity: 0.86; }
 .tonight-watch { display: block; margin: 0 6px 2px 21px; }
 
 /* Phone sheets and touch screens: larger type, and the second control becomes a full touch target. */
 @media (max-width: 760px) {
-  .tonight-bright { font-size: 13.5px; }
+  .tonight-bright { font-size: 15px; }
   .tonight-bright small { font-size: 12px; }
   .tonight-path { font-size: 13px; }
   .tonight-pick .dot { margin-top: 8px; }
@@ -76,11 +76,11 @@
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
 }
 .tonight-sheet-head { flex: none; display: flex; align-items: center; padding: 12px 10px 6px 18px; }
-.tonight-sheet-head h2 { flex: 1; margin: 0; font: 600 16px var(--font-display); }
+.tonight-sheet-head h2 { flex: 1; margin: 0; font: 600 17px var(--font-display); }
 .tonight-sheet-head .icon-btn { width: 36px; height: 36px; font-size: 20px; }
 .tonight-sheet-body { overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 16px; -webkit-overflow-scrolling: touch; }
 .tonight-sheet .tonight-watch { display: none; } /* here a tap on the pass already means "watch it" */
-/* On a phone the section is reached only from the sky view, not from the Objects panel. */
+/* On a phone the section is reached only from the sky view, not from the Live menu. */
 @media (max-width: 760px) {
-  .obj-tile[data-section='tonight'] { display: none; }
+  .row[data-open='tonight'] { display: none; }
 }

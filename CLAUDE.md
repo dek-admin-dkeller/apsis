@@ -89,7 +89,7 @@ Node ≥ 22.18 (the bench imports `.ts` files directly; `erasableSyntaxOnly` kee
 - A UI module owns its DOM ids and exposes a small class; `src/main.ts` creates every module
   and wires them with callbacks ("host"/"handlers" objects). Modules do not import `main.ts`.
 - CSS: `src/style.css` (desktop, design tokens on `:root`), `src/mobile.css` (≤ 760 px and
-  touch; later sections override earlier ones — section 6 is the current phone look), and a
+  touch; rewritten for 1.0.3, its header lists the sections), and a
   few feature stylesheets imported by their own module (`tour.css`, `cinema.css`,
   `designer.css`, `constellations.css`, `contacts.css`, `crew.css`, `firstPerson.css`,
   `launch.css`, `gallery.css`).
@@ -130,7 +130,7 @@ worker/lookahead.worker.ts: started on demand for the "Coming hours" scan (hashi
   now puts the clock back to the present when it stops (it used to leave it hours ahead, and
   the owner read that as "the time is still off"); whenever the clock is not the present its
   figures are amber (`.timebar.is-shifted`) and `#clock-behind` says it in words ("paused · 2 h 53 min
-  behind"), even in the resting pill; coming back to a tab after 10 min with the clock not live
+  behind"; "paused, 2 h 53 min behind" since 1.0.3); coming back to a tab after 10 min with the clock not live
   gives a toast (the owner read a paused clock's "12:11" as the time of day at 3 pm). At normal speed `advanceClock()` follows the
   COMPUTER'S clock rather than summing frame times: a background tab or a locked phone draws
   no frames, and the sum used to come back minutes behind the present (the owner saw the clock
@@ -199,8 +199,8 @@ src/features/               optional modules installed through the App interface
                             flybys, fireballs, showers, dsn (the four share beyond.css), dome (the planetarium dome)
 src/ui/                     places (+ space.css: the moves between the tracker, another world and the solar system; see "Places"),
                             placeWatch (the close-approach monitor of another world), globeIcon (a world drawn as a lit globe, for icons),
-                            app (the App interface), featureList (every feature, drawn on the home page), objectTabs (the
-                            Objects panel's three tabs), inspector (+ charts), monitor (live pairs), ahead (prediction), encounterPanel, howto
+                            app (the App interface), featureList (every feature, drawn on the home page), sidebar (+ menu.css:
+                            the menus of the sidebar, pins, filters; see "UI structure"), inspector (+ charts), monitor (live pairs), ahead (prediction), encounterPanel, howto
                             (walkthrough), howSlides (the eight scenes), hashTrace, filters, search (+ searchMatch, searchIndex,
                             searchObjects, searchBrowse: see "The search field"), settings, timeControls, labels,
                             watchlist, feed (launches, trains, lowest), designer, constellations, contacts, crew,
@@ -209,7 +209,7 @@ src/ui/                     places (+ space.css: the moves between the tracker, 
 index.html                  all static markup; ids are the contract between HTML and the ui modules
 scripts/                    fetch-data.mjs, fetch-radio.mjs, fetch-deep.mjs (+ deep-craft.mjs, horizons.mjs), diff-elements.mjs
                             (writes changes.json), carry-over.mjs (push builds keep the published data), build-borders.mjs,
-                            bench.mjs, shots.mjs, make-deep-fixture.mjs, build-space-maps.py, build-earth-maps.py and build-sky.py (all four
+                            bench.mjs, shots.mjs, smoke.mjs (both use browser.mjs: find a browser, stop all of it), make-deep-fixture.mjs, build-space-maps.py, build-earth-maps.py and build-sky.py (all four
                             run by hand), and the
                             checks behind `npm run check`: check-changes, check-visibility, check-report, decay-check,
                             test-command (the search: grammar, matching, keyword index), check-groups, check-deep (fixtures/ holds its two reference files), check-sky (fixtures/usno-celnav.json), check-scale (the solar system is drawn at true scale)
@@ -269,6 +269,9 @@ it (the owner found a text-only page bland):
 - **Showcase:** real screens in `public/shots/*.webp`, listed in `SHOTS` (`featureList.ts`).
   Retake them with `npm run shots` (`scripts/shots.mjs`: headless Chrome driven over the
   DevTools protocol against the running dev server) whenever the interface changes visibly.
+  Each picture is taken by a browser of its own and after a move of the pointer (the idle fade
+  would hide the menu). Open every one afterwards: the new menu, a drawn globe, no specks
+  (`--only <name>` retakes one; `SHOTS_ANGLE=swiftshader` draws in software).
   The tabs advance by themselves every 5 s like a slideshow. The timer IS the thin progress
   line on the active tab (a CSS animation, `ld-tab-progress`; its `animationend` moves on), so
   pausing is one class: it runs only while the picture is on screen and the page visible,
@@ -302,97 +305,201 @@ it (the owner found a text-only page bland):
   keep them that way when either half changes.
 Navigation inside the page uses buttons, never `#anchor` links: any `#hash` in the address
 means "share link" (an inline script in `index.html` then skips the page on arrival, as it
-does when `Settings.landing` is off). "About" in the top bar (`#landing-open`, the round **i**
-on phones) brings the page back with `landing.open()`. There is no "How it works" button in
-the tracker: the walkthrough (`#howto`, drawn above the page) opens from the home page, the
-monitor panel and the About sheet.
+does when `Settings.landing` is off). Help → "Home page" (`#landing-open`; on a phone the
+menu's "Help and about") brings the page back with `landing.open()`. The walkthrough (`#howto`,
+drawn above the page) opens from the home page, the monitor panel, the About sheet and Help →
+"How it works" (`#help-how`).
 
 **Keeping the feature list current (a standing rule from the owner):** every user-visible
 feature has an entry in `src/ui/featureList.ts`, and the home page's "What it does" section
 is drawn from that file. Whenever a feature is added, changed or removed, update its entry in
 the same change (and its row in `docs/USER_GUIDE.md`).
 
-Top bar (logo = home/reset, search, readouts, tools; picture and video sit in the
-`#capture` menu so they cannot be hit by accident) · left tool rail opening ONE panel at a
-time (`panel-objects`, `panel-layers`, `panel-conj`, `panel-settings`) · right dock holding
-`#inspector` or `#encounter` · bottom time bar (rests as a small pill, opens on hover) ·
-status line. Overlays: `#howto`, `#keys`, `#about`, `#share-dialog`, `#contacts`, `#gallery`.
+**The menu of 1.0.3 (the "Sidebar" layout; `src/ui/menu.css`, `src/ui/sidebar.ts`).** The owner
+chose it from design rounds in Dec 2026 (the brief and boards are kept outside the repository)
+after the old bar-and-rail was called "elementary". On a computer (> 760 px):
 
-The Objects panel has three tabs (`src/ui/objectTabs.ts`). **Browse** is a page of controls
-(watchlist, notable objects, type / orbit filters, appearance). **Activity** and **Tools** are
-grids of TILES, one per feature: an icon, a short name and a live figure where the feature
-has one. A tile opens its section in place of the grid, and the section's title is the way
-back. The owner rejected two earlier versions of this panel: one long scroll of fourteen
-sections ("features get lost") and then tabs holding lists of collapsed sections with a line
-of description each ("just a list, a lot of text, an AI feel"). Do not go back to prose lists.
-- Every section is still one `<details class="sec">` in `index.html`, filled by the same
-  module as before. `data-tab` says which tab, `data-section` the name code opens it by
-  (`app.openSection(name)`, used by the search field's actions), `data-tile` its tile's label and
-  `data-hint` the tile's tooltip. "Open" still means the `<details>` is open, so modules that
-  listen for `toggle` did not change. Sections in one tab share a `name`: one open at a time.
-- A module puts a figure on its tile with `sectionNote(element, text)` (`dom.ts`): it keeps a
-  `.sum-note` in the section's `<summary>`, and the tile copies whatever is there.
-- Tiles that are not sections (spacecraft catalogue, contact timeline, walkthrough, tour)
-  are in `SHORTCUTS` in `objectTabs.ts`; each presses a button that already exists.
-- A new feature gets a section in the right tab plus an icon in `ICONS`. Never a fourth tab.
+- **Top:** two floating capsules 16 px from the edges. Left (`.top-main`): the logo (home/reset),
+  the search, the path (`#path`) and the Esc hint. Right (`.top-actions`): the "yours" chip, share,
+  full screen. Nothing else lives up there: the readouts went to the status line, the bell to
+  Live, picture / video / autopilot to Tools, About and shortcuts to Help.
+- **Left:** one labelled column (`.rail`): Explore (O), Live, Monitor (C), Tools, Layers (L), a
+  hairline, the views of the place (1–5), then Settings (,) and Help (?) at the foot. Each menu
+  opens ONE panel in `.dock-left`, a sidebar 380 px wide, joined to the column and as tall as it
+  (`openPanel` / `showPanels` in `main.ts`; `PanelName` in `ui/app.ts`). **The column and its
+  menus are the same at the Earth, at every world and on the solar system**: the owner's first
+  complaint was that the dome, the tools and the settings could only be reached at the Earth.
+  Only what Explore, Monitor and Layers HOLD follows the place, and so do the views and speeds.
+- **Right:** `.dock-right` holds `#inspector`, `#encounter` or `#launch-card`; `#place-card` away
+  from the Earth. **All four are one kind of card** (`.card`, `ui/card.css`, 380 px wide; the
+  constants 396 in `updateViewShift` and `--tb-right: 412px` in `menu.css` follow that width):
+  a fixed header (`.insp-top`: the short-name chip `#insp-short`, the kind, the operator's logo,
+  the star, close; the name; `.insp-sub`: a `.insp-state` dot and word, NORAD number,
+  designator), fixed pill tabs, and ONE scrolling `.insp-body` that holds everything else, the
+  picture and the controls included (they were fixed parts above the tabs before 1.0.3). A
+  satellite's tabs are Live / Orbit / Passes / **Facts** (it was "Record"; `data-tab="record"`
+  and `Tab` in `inspector.ts` keep the old value). Its Live tab, in order: picture (`.insp-hero`
+  with Photo / 3D and Ride along, `#insp-ride-hero`), three large figures (`.bigs`: altitude,
+  speed with km/h under it via `fmtPerHour`, period), sunlight and what it is over
+  (`.insp-where`), the ground track with its legend, "From <ground station>" (range, azimuth /
+  elevation with "below your horizon", the next pass from the cache `refreshPasses` shares with
+  the Passes tab), "Aboard now" (`#tm-aboard-row`, stations only, opens Facts), the radio card
+  (`#insp-heard`), Camera (`#insp-lock`, `#insp-ride`) and Drawn (the three `data-setting`
+  checkboxes), `#insp-aim`, `#insp-fresh`, the altitude chart, and the Wikipedia link
+  (`#insp-wiki`) at the foot. Charts (`ui/charts.ts`) use the interface's colours: the accent
+  for the thing itself, white for "now", grey for the rest, red for the alert distance; the
+  ground map is two flat tones made once from `textures/earth-water.png` (`calmWorld`).
+  Every other window (How it works, keys, About, Share, the catalogue, the contact timeline,
+  the tour, captions, the first-person banner, the hover card, suggestions, the toast) takes
+  the same look from `ui/windows.css`, which only restyles (selectors start at `body` to win
+  over the feature stylesheets that load later; a computer only).
+- **Bottom:** the time capsule (`.timebar`: a transparent wrapper between the sidebar and the
+  card; `.tb-row` is the capsule) with transport, clock, speeds, Now, the pinned tools (`#pins`)
+  and, while a dome is on, the dome chip (`#dome-chip`). The day-long scrubber (`.tl`) is a
+  capsule of its own above it while the bar is pointed at (`.is-open`), or always with "Quiet
+  time bar" off. When the room is tight (`@container`) only the running speed shows; the others
+  come back under the pointer. Tighter still (the sidebar and a card both open at 1440 px) the
+  date and the step buttons go, the time and the transport stay whole, and a dome's chip rides
+  above the capsule as one of its own.
+- **Status line:** plain words on the picture, no bar: camera and ground point on the left; on
+  the right ONE object count ("of 19,572" only while a filter hides something), the AGE of the
+  tracking data ("Tracking data 2 h 57 min old", `showDataAge`; never a bare download time:
+  "Elements from 12:11" was read as a slow clock; also in Settings → Data), the screening while
+  it is on, the frame rate.
+- Overlays: `#howto`, `#keys`, `#about`, `#share-dialog`, `#contacts`, `#gallery`.
+- With a sidebar open the picture's centre moves to the middle of what is left
+  (`updateViewShift` for the tracker, `Places.setSide` for the other scenes).
 
-The Layers panel is two columns of small toggle tiles (`.layer-tile`, lit amber while on) in
-plain groups (`.group-label`, not accordions): each is still a `<label>` around a checkbox with
-`data-setting`, the checkbox stretched over the tile and drawn as its box, so nothing in
-`settings.ts` changed. The Settings panel is flat groups with one line per setting (`.set-row`
-for a two-way choice, `.row-toggle` for a switch); anything longer than a name goes in the
-`title`. Camera habits (drift round the Earth, circle a selected object) are in Settings, not
-Layers, and name tags are set in Layers only. Controls that mean nothing on a phone carry
-`d-only`.
+**Every item has ONE home:**
 
-The top bar says "Apsis" as the home page writes it (plain, not spaced capitals; no tagline),
-shows the orbital data's AGE as "Tracking data · 2 h 57 min old" (`showDataAge`; never a bare
-download time: "Elements from 12:11" was read as a slow clock), and shows ONE object count: "of 19,572" appears only while a filter is hiding something.
+| Menu | What it holds |
+| --- | --- |
+| Explore (`objects`) | At the Earth `#panel-objects`: Find (notable objects, My location), Your watchlist, the type / orbit / height filters, Colour by; its header carries the object count (`#explore-count`). At another world `#panel-here` (what is there: `Places.toggleHere`). On the solar system `#panel-system`: a way to the search, the craft round the Sun, and the worlds as a grid of globes opened only when asked (never a list of planets: see "Places") |
+| Live (`live`) | The old bell (`features/bell.ts` draws Now and Coming up into `#bell-list`; its count is the badge on the Live button, `#bell-dot`; the notifications switch is the panel's foot, `#live-foot`), then every "activity" section as a row in three groups: Over you, Around the Earth, Deep space |
+| Monitor (`conj`) | `#panel-conj` at the Earth, `#panel-watch` elsewhere |
+| Tools (`tools`) | Present: Planetarium dome, Autopilot tour (`#autopilot`), Save a picture (`#shot`), Record a video (`#record`). Study: Constellations, Growth by year, Contact timeline (`#contacts-open`), Spacecraft catalogue (`#gallery-open`). Build: Designer. Each has a pin |
+| Layers (`layers`) | Rows with switches in plain groups, and a filter field |
+| Settings (`settings`) | Flat groups; Data has the data's age and the download |
+| Help (`help`) | How it works, Take the tour, Keyboard shortcuts, About and credits, Home page |
+
+How Live and Tools work (`ui/sidebar.ts`; it replaced `ui/objectTabs.ts` and the Objects panel's
+three tabs of tiles). The owner had rejected one long scroll of fourteen sections ("features get
+lost") and tabs of collapsed sections with a line of description each ("just a list, a lot of
+text, an AI feel"): keep a row to an icon, a name and a short figure.
+- Every section is still one `<details class="sec" data-section="name">` in `index.html`, filled
+  by the same module as before, inside its menu's panel (`section[data-menu]`). "Open" still means
+  the `<details>` is open, so modules that listen for `toggle` did not change. Sections in one
+  menu share a `name`: one open at a time.
+- A row (`.row[data-open="name"]`) opens its section in place of the list; the panel's heading
+  becomes the section's title with the menu's name above it as the way back (`.side-back`).
+  `app.openSection(name)` (the search's actions, the dome chip) goes through `Sidebar.open`.
+- A module puts a figure on its row with `sectionNote(element, text)` (`dom.ts`): it keeps a
+  `.sum-note` in the section's `<summary>`, and the row's `.row-v` copies whatever is there.
+- A row that is not a section IS the button that does the thing, with the id other code already
+  presses (`#autopilot`, `#shot`, `#record`, `#contacts-open`, `#gallery-open`, `#keys-open`,
+  `#about-open`, `#landing-open`, `#tour-start`). Ids are the contract: move an element, never
+  duplicate it.
+- **Earth-only items** (`data-earth` on the row) stay listed and enabled everywhere. Away from the
+  Earth they carry a small "Earth" tag, and choosing one goes to the Earth
+  (`places.visit('earth')`) and opens it on arrival. Leaving the Earth closes an Earth-only
+  section (`Sidebar.leaveEarth`) and the place's own Explore / Monitor; Live, Tools, Layers,
+  Settings and Help stay open across the move.
+- **Pins** (`.pin` on each `.tool-item`; `apsis.pins`, to begin with the dome and Save a picture):
+  a pinned tool is a button in the time capsule that presses the tool's own row.
+- The filter fields (`.side-filter`) of Tools and Layers hide what does not match (`is-filtered-out`;
+  NOT `is-filtered`, which `filters.ts` puts on `<body>` while a catalogue filter hides objects: a
+  shared name once set the whole page to `display: none`). Escape empties the field; a second one
+  closes the menu (the field does it itself: the window's key handler ignores text fields).
+- A new feature gets a row and a section in the right menu. Never an eighth menu.
+
+The look (tokens on `:root` in `style.css`; the computer's chrome in `menu.css`): graphite
+surfaces (`--glass`), raised controls `--lift`, the selected thing white with dark text, ONE
+accent (`--accent`) for state only, red for alerts, one warm tone (`--warm`) for "the clock is
+not the present". Manrope (the home page and loading screen keep Inter / Space Grotesk: `#landing,
+#loading` reset the tokens); JetBrains Mono only for raw text (`--font-raw`). Sizes 12 / 13 / 15 /
+17 / 22 / 32. Sentence case; no capitals-and-tracking labels, no middle dots in new text, no
+arrows on buttons. Panels 20–24 px round, controls fully round, stroke icons 1.7 px. **A control
+under the pointer grows a little (scale 1.03–1.05); nothing glows and nothing has a ring** (the
+owner's rule, as for the markers).
+
+The Layers panel is rows with a switch (`.layer-tile`) in plain groups (`.group-label`, not
+accordions): each is still a `<label>` around a checkbox with `data-setting`, the checkbox drawn
+as the switch (on a phone still the two columns of tiles), so nothing in `settings.ts` changed.
+The Settings panel is flat groups with one line per setting (`.set-row` for a two-way choice,
+`.row-toggle` for a switch); anything longer than a name goes in the `title`. Camera habits
+(drift round the Earth, circle a selected object) are in Settings, not Layers, and name tags are
+set in Layers only. Controls that mean nothing on a phone carry `d-only`.
+
+The top says "Apsis" as the home page writes it (plain, not spaced capitals; no tagline).
 
 Settings are generic: any control with `data-setting="name"` edits `Settings[name]`
 (`src/ui/settings.ts`), persisted in `localStorage`. To add a toggle: add the field + default
 in `settings.ts`, a control in `index.html` (a `.layer-tile` with an icon if it is a layer, a
 `.row-toggle` in Settings otherwise), and apply it in `applySettings()` in `main.ts`.
 
-Phones (≤ 760 px, `src/mobile.css`): floating search pill, round buttons on the right edge
-(location, views menu, share), a floating 4-item tab bar (the rail), panels as rounded bottom
-sheets draggable by their header (`src/ui/sheet.ts` sets `--sheet`). `main.ts` shifts the
-camera's view offset up while a sheet is open. Section 7 of `mobile.css` is the current
-phone look (short, narrow tab bar; smaller round buttons); in the object sheet `#inspector`
-itself is the scroller there — the name and the tabs are `position: sticky`, the photo and
-switches scroll away. Section 8 joins an open sheet to the tab bar (the sheet rests on the
-bar, one outline, one glass); dragged fully down the sheet is "tucked" (22 px: only its grip,
-class `sheet-tucked` on `<html>`), leaving the tab bar. `sheet.ts`'s `COLLAPSED` and
-`tallest` must match the `min-height` and offsets in `mobile.css`.
+Phones (≤ 760 px, `src/mobile.css` section 2; the 1.0.3 "Sidebar" design's phone board,
+`c2-phone`). At rest the picture carries three things:
+- the top capsule (`.topbar`): the mark, the path, and two round icons, search (`#m-search`)
+  and share. Search opens the ordinary field over the capsule (`m-search-open` on `<body>`,
+  `#m-search-close` puts it away); Explore's "Find an object" (`#m-find`) opens the same field.
+- the tab bar (`#hud > .rail`): Explore, Live (with the badge), Tools, Layers, More. More
+  (`#m-more`, `#panel-more`) is a short sheet with Monitor (its state copied from `#stat-pairs`
+  into `#m-monitor-state`), Settings and Help; its rows are `data-proxy` buttons that click the
+  column's own (hidden) buttons, so there is one handler for each.
+- two pills above the bar. Left, the time pill: the `.timebar` itself at phone size (play or
+  pause, the clock, one speed button `#m-speed` that opens `#speeds` above it, Now with the
+  live dot). While the clock is not the present the time is in the warning tone and
+  `#clock-state` says so in words ("Paused, 4 min ahead"); a paused pill drops the speed
+  button to make room. A tap on the clock opens the full time controls (`is-open` on the bar,
+  `m-time-open` on `<body>`: scrubber, steps, date, every speed) in place of both pills; a tap
+  elsewhere closes them. Right, the place pill (`#m-place`, written by `ui/worldStrip.ts`): the
+  place's globe and name. It opens `#panel-place`: this place's views (the same `data-view`,
+  `data-place-view` and `data-map-view` buttons; Sky view is `#m-sky` there), "About Mars"
+  (`#mp-about` → `places.showWorld()`: a world's own card is not opened on arrival on a phone,
+  deliberately, so this is where it is asked for) and every world (`#mp-worlds`). When the time
+  pill leaves less than 112 px the place pill keeps its globe only (`is-tight`, main.ts).
+The owner first asked for no time bar on a phone, then chose this design, which has the pill:
+keep it small, and keep the rest of the time controls out of sight until asked for.
 
-Phone chrome is deliberately minimal (the owner's rule: the globe is the feature, the
-interface stays out of its way): search pill, two round buttons (sky view, menu), the tab
-bar. There is NO time bar on a phone: `mobile.css` section 10 hides `.timebar` unless `<body>`
-has `m-time-open`, which follows the bar's own `is-open` class (menu → "Time and speed", the
-tour, tap elsewhere to close); `#m-time-chip` appears only while time is not live.
+Sheets (section 2e; `src/ui/sheet.ts` sets `--sheet`): every menu panel and every card floats
+above the pills, under the top capsule, draggable by its header, "tucked" to its grip when
+dragged down (class `sheet-tucked` on `<html>`). One sheet at a time: a menu's sheet hides a card
+(`body.panel-open`), so whatever opens a card closes the menu first (`select()` at the Earth;
+`PlacesHost.cardChosen`, called by `Places.pick` and `showCraft`, everywhere else), and so do the
+full time controls. A sheet is a column: its
+head (and a card's tabs) fixed, ONE body scrolling under them (`.panel-body`, `.insp-body`);
+nothing in it is `position: sticky` (the sticky tabs let text show through behind them).
+`main.ts` (`updateViewShift`) moves the camera's view offset up while a sheet is open.
+`sheet.ts`'s `COLLAPSED`, `UPRIGHT` and `SIDEWAYS` repeat the tokens of section 2a and, for a phone
+held sideways, section 3 (`--top`, `--dock-bottom`, `--sheet`): change them together. Every target
+is at least 44 px (a smaller chip is drawn inside it with `::before`: the speed, Now, Photo / 3D);
+key hints, pins, and the picture and video tools are hidden (no keyboard, nothing to pin to).
+
+Tablets and touch laptops (over 760 px, `pointer: coarse`; `mobile.css` section 1) get the
+computer's layout at a finger's size, with the key hints hidden. `menu.css` makes it fit: the
+column tightens under 860 px of height; the time capsule has a smallest form (container under
+400 px: play, clock, speed, Now); and up to 1000 px wide a card steps aside while the sidebar
+is open, and with a card alone the picture is centred in what the column and the card leave
+(`updateViewShift`). A phone held sideways is wider than 760 px and gets this layout too.
 
 Idle fade: while the globe drifts by itself (`rig.drifting`) and nothing has been touched,
 pressed or moved for 4 s, `updateRest()` in `main.ts` puts `ui-rest` on `<body>`. On a computer
-the top bar, rail and status line dim slightly (0.62, `style.css`; the owner asked for it to be
-subtle there); on a phone the search pill, round buttons and tab bar dim to 0.28 (`mobile.css`
-section 11; the owner asked for it fainter than half). Any `pointerdown`, `pointermove`, wheel
-or key removes it at once. Never while a panel, a menu, an overlay, the command bar, the time
-controls or the tour is open. Second step (the owner asked for it): `GONE_AFTER_MS` (the 2.6 s
-dim plus 5 s) after it began, `ui-gone` fades those bars (and the phone's path capsule) to nothing
+the top capsules, the menu column and the status line dim slightly (0.62, `style.css`; the owner asked for it to be
+subtle there); on a phone the top capsule, the tab bar and both pills dim to 0.28 (`mobile.css`
+section 2i; the owner asked for it fainter than half). Any `pointerdown`, `pointermove`, wheel
+or key removes it at once. Never while a panel, a menu, an overlay, the command bar, the
+search, the speeds, the time controls or the tour is open. Second step (the owner asked for it): `GONE_AFTER_MS` (the 2.6 s
+dim plus 5 s) after it began, `ui-gone` fades them to nothing
 over ten seconds, then `visibility: hidden`, so an invisible button cannot be hit by accident;
 the same input brings everything back at once.
 
-Phone menu (`#m-views`, `mobile.css` section 12): the four views side by side as icons, then
-four actions as an icon list. It was nine equal lines of text. (There is no "search" or
-"command" entry: the search pill is always on screen.)
-
-"Visible tonight" on a phone is NOT in the Objects panel (its tile is hidden at phone width).
+"Visible tonight" on a phone is NOT in the Live menu (its row is hidden at phone width).
 It belongs to the full-screen sky view: `features/tonight.ts` adds a small faded eye button
 beside that view's cross (`app.onSkyView`) and shows the same list as a sheet over the sky.
 Tapping a pass there closes the sheet and moves the clock to just before the pass. On every
 screen the search first calls `app.useMyLocation()`, so the list is for where the visitor is.
 
-Phone sky view: the `#m-sky` button calls `skyFromPhone()` in `main.ts`, which asks for the
+Phone sky view: the `#m-sky` button (in the place pill's sheet, with the Earth's views) calls `skyFromPhone()` in `main.ts`, which asks for the
 location (and, on iOS, the motion sensors) straight from the tap, then enters the sky view
 with `sky-immersive` on `<body>`: `firstPerson.css` hides the whole interface and leaves only
 a faint close button (the banner's own Exit button, restyled), any message, and "Set north"
@@ -427,11 +534,14 @@ owns the two views and every move between the three.
   dot), then go on — click it again, zoom in, or the card's button — and the camera carries on
   in while that world's surroundings appear. `Places.travel()` chains these for a search hit
   or a button; `Places.jump()` (share links only) is the one place a scene simply appears.
-- **No menu of planets.** The picture is the menu on the solar system (no rail there at all;
-  a list of planets down the side was built and rejected). Every moon is on the solar system
-  at its true place, a marker until the camera is close. At another world the ORDINARY tool rail is shown with what applies
-  there: Objects (the list of what is at that world, `#panel-here`), Layers (only the sky
-  tiles, marked `data-everywhere`), Settings, and the way out. `space.css` hides the rest with
+- **No menu of planets.** The picture is the menu on the solar system (a list of planets down
+  the side was built and rejected). Every moon is on the solar system at its true place, a marker
+  until the camera is close. Since 1.0.3 the menu column is THE SAME at every place (Explore,
+  Live, Monitor, Tools, Layers, Settings, Help); only what some of them hold follows the place:
+  Explore (the list of what is at that world, `#panel-here`; on the solar system the craft round
+  the Sun and, only when asked for, the worlds as a grid of globes, `#panel-system`: still not a
+  list of planets), Monitor (`#panel-watch`), Layers (`data-everywhere`, `data-place`,
+  `data-away`), the views and the speeds. `space.css` hides what does not apply with
   `body.away` / `body.on-map`.
 
 How the pieces fit:
@@ -461,7 +571,7 @@ How the pieces fit:
 - **The solar system is the tool; the Earth is the place in it with the most going on.** The
   owner's words, and the test for every piece of interface here: nothing may read as a
   separate "mode" or make the Earth the "main" view ("Back to Earth" was removed for that
-  reason). Every world has the same top bar, the same rail (with what applies there), the
+  reason). Every world has the same top bar, the same menu column and menus, the
   same kind of card as a satellite's inspector, the same Layers, Settings, views and monitor.
   When data for another world gets richer, it is added INTO these same parts.
 - **Where you are is a path in the top bar** (`#path`, drawn by `Places.drawPath`): "Solar
@@ -478,7 +588,7 @@ How the pieces fit:
   which the owner called "super AI and elementary". Keep it words in the picture: no box.
 - **Everything else gets the card, built from the inspector's own parts** (`#place-card`
   uses `.insp-head`, `.insp-hero`, `.acts`, `.tabs`, `.telemetry`, `.kv`): a craft has Live /
-  Orbit / Record, a world Now / Facts / About, a landing site Site / About. The switches
+  Orbit / Facts, a world Now / Facts / About, a landing site Site / About. The switches
   (`#pc-acts`) are the tracker's own settings (`orbitPath`, `groundTrack`, `footprint`,
   `model`); `SpaceView` draws the ground track in the body's turning frame (a child of its
   mesh) and the footprint as the circle acos(R / r) from the point under the craft.
@@ -570,11 +680,11 @@ How the pieces fit:
   solar system), and a group that exists only out here (`data-away`): Planet orbits, Craft orbits, Names,
   Spacecraft, Landing sites, Every craft on the solar system (`spaceOrbits` for planets and moons, `spaceCraftOrbits` for craft, separate at the owner's request; `spaceNames`,
   `spaceCraft`, `spaceMoons`, `landingSites`, `spaceAllCraft`). The solar system has no menu of planets, but
-  it does keep the rail's Layers and Settings: the owner asked to be able to turn the orbits
-  off there.
+  it has every menu of the column: the owner asked to be able to turn the orbits off there, and
+  then for the dome and the tools everywhere.
 - **Landing sites** (`space/sites.ts`, `Site`) are given to the views as craft that stand on
   the ground (`siteCraft`, `Craft.site`), like passing asteroids: a dot, a name once the
-  camera comes down to it, a card. Listed under "Landing sites" in a place's Objects panel.
+  camera comes down to it, a card. Listed under "Landing sites" in a place's Explore panel.
 - **Constellation names** away from the tracker are the tracker's own (`host.figures()`,
   the same `.sky-label` style), behind the same "Sky names" switch.
 - **Zooming past the edge of a view** carries on into the next: the wheel, and on a phone a
@@ -726,11 +836,11 @@ tracker. Each module draws inside an empty element reserved for it in `index.htm
 | `showers.ts` | `#showers-body` | Meteor showers active / next on the SIMULATED clock (`space/showers.ts`); rebuilt when the simulated day changes |
 | `dsn.ts` | `#dsn-body` | Live Deep Space Network links (`space/dsn.ts`): one read 4 s after start for the tile, then once a minute only while on screen |
 | `ascent.ts` | `.ascent-tags` (its own layer), objects in `app.eciGroup` | Estimated climbs of launches (`data/ascent.ts`) on the simulated clock; `watchLaunch()` is used by `launches.ts` and `bell.ts` |
-| `bell.ts` | `#bell`, `#bell-menu` (top bar; phones: the menu's "Live and coming up") | Three kinds of row on the REAL clock: alerts (a launch in flight or within 20 min, a shower within a day of its peak, an asteroid within 6 h; counted on the bell), ongoing (DSN contacts, a shower in its active weeks: routine, never counted, the owner's rule) and coming up (next launches, asteroid, shower peak); each row goes there (`app.showDeepCraft`, `app.goEarth`). Launch list through `loadLaunches()` (its hour-old copy, so at most one request an hour), DSN feed once every 5 min while the tab is visible |
-| `dome.ts` | `#dome-body` (Objects → Tools, computers only) | The planetarium dome: a second window drawn as a domemaster fisheye (`render/dome.ts`) from a calm camera of its own, with names, "View here" over this window, recording, calibration, and a display on another computer that the operator can reload. See "The planetarium dome" |
+| `bell.ts` | `#bell-list`, `#live-foot` and the badge `#bell-dot` (the Live menu; phones: the menu's "Live and coming up") | Three kinds of row on the REAL clock: alerts (a launch in flight or within 20 min, a shower within a day of its peak, an asteroid within 6 h; counted on the Live button's badge), ongoing (DSN contacts, a shower in its active weeks: routine, never counted, the owner's rule) and coming up (next launches, asteroid, shower peak); each row goes there (`app.showDeepCraft`, `app.goEarth`). Launch list through `loadLaunches()` (its hour-old copy, so at most one request an hour), DSN feed once every 5 min while the tab is visible |
+| `dome.ts` | `#dome-body` (Tools → Planetarium dome, at every world, computers only), `#dome-chip` (the time capsule) | The planetarium dome: a second window drawn as a domemaster fisheye (`render/dome.ts`) from a calm camera of its own, with names, "View here" over this window, recording, calibration, and a display on another computer that the operator can reload. See "The planetarium dome" |
 
-To add a feature: write the module, reserve an element if it needs one (in the Objects panel:
-a `<details class="sec" data-tab data-section>` in the right tab), add one import and one name
+To add a feature: write the module, reserve an element if it needs one (in the Live or Tools
+menu: a row `.row[data-open]` and a `<details class="sec" data-section>` in that panel), add one import and one name
 to the installer list in `main.ts`, extend `App` only if the module needs something new, and
 add its entry to `featureList.ts`.
 
@@ -831,8 +941,8 @@ it is used. So:
   not the model's name.
 - **"In contact" links to its source**, NASA DSN Now (`DSN_NOW_URL` in `space/dsn.ts`): on a craft's
   card and in the bell's heading.
-- **Phones** (`ui/worldStrip.ts` + `worldStrip.css`): see "Third polish pass": one pill and a
-  sheet replaced the strip of worlds and `#m-system`. Tap targets in the space views are larger
+- **Phones** (`ui/worldStrip.ts` + `worldStrip.css`): one pill and a sheet replaced the strip of
+  worlds and `#m-system` (since 1.0.3 the place pill, see "Phones"). Tap targets in the space views are larger
   on phones (34 px; bodies 5 % grace).
 - **Sky view taps** (`skyTap` in `main.ts`): in `body.sky-immersive` a tap shows `.sky-card` beside
   what was tapped (a satellite within 26 px, else the Sun / Moon / a planet, else the nearest
@@ -853,7 +963,7 @@ it is used. So:
 ## The designer: an orbit lab and a collision course (Nov 2026)
 
 The owner's brief: deep and nerdy, but a side tool, not a game ("every time I show this to
-someone they say I wish I could crash them"). It stays in Objects → Tools → Designer, worded
+someone they say I wish I could crash them"). It stays in Tools → Designer, worded
 like the rest of the product, with no scores or game screens.
 
 - **The physics is `data/orbitLab.ts`** (no DOM; `scripts/check-orbitlab.mjs` tests it against
@@ -885,7 +995,7 @@ like the rest of the product, with no scores or game screens.
   one came out as skewed slabs: "it looks bugged".)
 - **The top bar's "yours" chip** (`#yours`, `updateYoursChip` in main.ts): only while the designer's
   spacecraft or a collision's fragments exist; its name and state, a click to go to it, × to remove
-  everything. On a phone it sits under the search pill.
+  everything. On a phone it sits under the top capsule.
 - **Rewind replays it**: going back across the moment (rewind, a step back, a jump) brings the pair
   back, hides the fragments and reopens the close-approach view on them (`Designer.rewound`);
   going forward across it fires the flash again. After an impact the button reads "Watch it again".
@@ -923,7 +1033,7 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
   the GEO ring → the solar system → MRO → Webb → the question the scenes answer. Captions read
   live figures (`OverviewFacts`); → / ← move between stops, any other input stops it. The
   menus fade out as the Earth's autopilot's do (`body.touring`, through `host.hideMenus`: top
-  bar, rail, time bar, status line, the left dock, the phone's round buttons, `#place-hud`), but
+  bar, rail, time bar, status line, the left dock, the phone's pills, `#place-hud`), but
   the CARDS stay (the inspector, `#place-card`): the debris, MRO and Webb stops are about what a
   card says. On a touch screen the hints of both tours say "tap anywhere to stop" (no keys there).
   `moving()` must not count the tracker's camera while away (it is not updated there and its
@@ -937,7 +1047,7 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
 - **Scrolling** uses CSS scroll-driven animations (`animation-timeline: view()` / `scroll()`):
   the headline sinks back into the globe, headings rise, the screenshots tilt up, the big pieces
   lift in. Compositor only; nothing at all where unsupported or with reduce motion.
-- **Trains** (Objects → Activity) are lit, framed whole and followed (`showTrain` in main.ts),
+- **Trains** (Live → Satellite trains) are lit, framed whole and followed (`showTrain` in main.ts),
   not reduced to selecting their first satellite; `#train-banner` (the filter banner's shape, in
   cyan) says which and is the way out: Done, Escape (`escapeHooks`), Home, or selecting any object.
 - **Grounded objects at other worlds**: the camera's turn to a lander's own vertical waits for the
@@ -960,21 +1070,19 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
 
 - **Phones move between worlds with ONE pill** (`ui/worldStrip.ts`, `worldStrip.css`; the class is
   still `WorldStrip`). The owner found the path at the top ("tap Solar system, tap again") and the
-  90 px strip of planet chips fiddly and in the way, and asked for a modern app feel with gestures
-  and as little on screen as possible; a research pass over Apple Maps, Google Earth, NASA Eyes and
-  Sky Guide gave the design. On a phone `#path` is hidden and the pill (`#m-worlds`) is the MIDDLE
-  ITEM OF THE TAB BAR (moved into `#hud > .rail`, CSS `order` puts Objects · Layers · pill ·
-  Monitor · Settings; it first floated above the bar and the owner asked for one bar), everywhere
-  including the tracker, and says where you are: tap = the WHOLE solar system
-  in one move (`places.visitSystem`); on the solar system tap = go in to the world beside you, or
-  open the sheet; swipe it or ‹ › = next / previous world outwards (`ORDER`); swipe up or hold =
-  the sheet of worlds (grid of `_s` globes, the current planet's moons in a row; swipe down,
-  the scrim or Escape closes it; a choice goes all the way in via `places.goBody`). A two-finger
+  90 px strip of planet chips fiddly and in the way, and asked for a modern app feel and as little
+  on screen as possible. Since 1.0.3 it is the place pill at the right above the tab bar
+  (`#m-place`; before that `#m-worlds`, the middle item of the tab bar, with swipes and ‹ ›, which
+  the Sidebar design dropped): it says where you are, and a tap opens the place's sheet
+  (`#panel-place`): the views, the place's card, and a grid of every world as an `_s` globe with
+  the moons of the planet you are at (`#mp-worlds`; a choice closes the sheet and goes all the
+  way in via `places.goBody`, the first tile is the whole solar system). The path is back in the
+  top capsule on a phone as well. A two-finger
   tap on the canvas (both fingers up within 260 ms, moved < 12 px) = up a level (Escape). Every
   gesture has a visible equivalent: do not add gestures that have none, and never claim
   full-screen sideways swipes or the screen edges (the one-finger drag turns the camera; the
-  edges belong to the browser and the OS). It hides for a panel, an object's or craft's card, a
-  close approach, the time controls, the sky view, and while browsing a search.
+  edges belong to the browser and the OS). It hides for the full time controls, the sky view,
+  and while browsing a search.
 - **Journeys queue** (`Places.travel`): a journey asked for while another is under way is kept
   (latest wins) and run when the camera is free, instead of being dropped. **The Earth as a place**
   is reached straight from the solar system (`fromMap(body, farEarth)`): searching Wind or Webb
@@ -1005,13 +1113,13 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
   rocket on the pad.
 - **`App.onEscape(run)`**: a feature's own window closes on Escape before the tracker's panels
   and selection, and before Escape leaves the Earth. Return true when you closed something.
-- **The bell's menu** (`render()` in `features/bell.ts`): a header with the state in words and the
-  notification switch; "Now" with the dish contacts folded into ONE row that opens into chips
-  (with "Source: NASA DSN Now"); "Coming up" as a timeline with a date column; one line per note.
-  The menu is inside the top bar, so `updateRest()` must treat it as open (it faded with the idle
-  dimming, to 0.28 on a phone).
+- **The Live list** (`render()` in `features/bell.ts`; a menu under the top bar's bell until 1.0.3, now the top
+  of the Live menu): "Now" with a count of what is unusual and the dish contacts folded into ONE row that
+  opens into chips (with "Source: NASA DSN Now"); "Coming up" as a timeline with a date column; one line
+  per note. The notifications switch is the panel's foot. The list is drawn only while the panel is on
+  screen (a MutationObserver on the panel's class).
 - **Browsing a searched type** (`ui/searchBrowse.ts`): choosing a Types row also opens a bar at the
-  bottom, just above the resting time pill (raised over the open bar; under the search pill on a
+  bottom, just above the resting time pill (raised over the open bar; under the top capsule on a
   phone), stepping through the objects (working craft first, then oldest first):
   ‹ ›, ← →, a swipe on the bar. "Done" / Escape clears the filter and keeps the object selected.
 - **The screening grid away from the Earth** was never on screen: `SpatialHash.forEachCell` hands
@@ -1103,8 +1211,8 @@ Enter always runs the best match overall.
   inspector's title, the hover card. Lists, name tags and the simulation keep `sat.name`.
 - `app.focusSearch(text?)` puts the cursor in the field (with text already typed, if given).
 - With nothing typed the field lists `EXAMPLES`, one of each kind; choosing one types it.
-- On a phone a row is two lines and the round buttons step aside while the list is open
-  (`mobile.css` section 14).
+- On a phone the field opens over the top capsule from its search icon (`mobile.css` section 2b)
+  and a row of the list is two lines.
 - `scripts/test-command.mjs` checks the grammar, the scorer, the index and the finder against
   the real catalogue. "james webber telescope" must keep finding "James Webb Space Telescope".
 
@@ -1114,7 +1222,8 @@ Enter always runs the best match overall.
 `apsis.tour.seen`, `apsis.location.consent`, `apsis.weather` (NOAA readings, 3 h),
 `apsis.launches` (launch list, 1 h), `apsis.reloads` (the one-reload guard after a lost
 graphics context), `apsis.dome` (the planetarium dome's calibration: field of view, aim, tilt …), `apsis.link.code`
-(a dome display's own code), `apsis.link.last` (the code an operator last linked to).
+(a dome display's own code), `apsis.link.last` (the code an operator last linked to),
+`apsis.pins` (the tools pinned to the time capsule: a list of names, `ui/sidebar.ts`).
 
 ## Outside services (all optional at run time; the app works offline without them)
 
@@ -1346,7 +1455,7 @@ addresses, never a third party) whether a file has been published again, and tak
   every kind in groups and, in place of the grid, one model large: a `ModelPreview` made with
   `fit = true`, dragged round with `turn()` / `hold()`, with its label, its `KIND_FACT`
   sentence and, when the Earth catalogue has objects of that kind, "Show one in orbit".
-- It opens when anything presses **`#gallery-open`** (a link in the About sheet). The Tools
+- It opens when anything presses **`#gallery-open`** (the Tools menu's "Spacecraft catalogue" row). The Tools
   tab's "Spacecraft" tile and the home page press that button; `gallery.open(kind?)` is the
   call. It lies above the home page (`z-index: 210`, like `#howto`).
 - `main.ts` gives it a host: `count(kind)` and `show(kind)`, from `ofKind()`, which sorts the
@@ -1358,7 +1467,7 @@ addresses, never a third party) whether a file has been published again, and tak
   handler is switched off anyway. Escape steps back (model → grid → closed), arrows step
   between models, Tab stays inside.
 - Thumbnails are drawn one per idle moment while it is open, into squares that already have
-  their size. In the head, the title is the way back from a model (as in the Objects panel).
+  their size. In the head, the title is the way back from a model.
 - The owner's rule for it: very little text, no card template look. Tiles are a hairline grid
   on `--cell`; the only prose is one sentence per model.
 
@@ -1367,12 +1476,11 @@ addresses, never a third party) whether a file has been published again, and tak
 - `modelThumbnail(kind)` (in `satModels.ts`) renders a model once per kind: it tries eight
   headings and two diagonal leans with an orthographic camera cropped to the model's real
   outline and keeps the pose that covers most of the square with the most light and colour.
-- The inspector always has a Wikipedia link under the name (`#insp-wiki`): the article from
+- The inspector always has a Wikipedia link at the foot of its card (`#insp-wiki`; under the name until 1.0.3): the article from
   `articleFor` (`data/wiki.ts`), else the object's own name tried once as a title
   (`wikiGuess`, through Wikipedia's query API so that a missing page is not an error in the
   console; accepted only if the article reads like one about something in space), else
-  "Search Wikipedia". On a phone the sheet's tabs pin under the name at `--insp-head`, which
-  `inspector.ts` keeps equal to the name block's real height.
+  "Search Wikipedia".
 - `ui/thumb.ts` shows a Wikipedia photo when the article's lead image is a photograph, else
   that render. A lead image is treated as a logo (never used as the photo) when more than
   12 % of its pixels are transparent, or, if its pixels cannot be read, when it is an `.svg`.
@@ -1476,7 +1584,7 @@ so the site works from any sub-path.
   alt, look)`): looking straight down from 9° away, as first written, put the whole event off
   the picture. Fly-bys: the closest 24 within 0.05 AU get a Horizons path (marked 3D). A shower
   moves the clock to its peak and pours streaks from the radiant (directions real, numbers not).
-- **The Browse tab** is plain groups (Find, Your watchlist, Show, Orbits, Look); types and orbits
+- **Explore at the Earth** (it was the Objects panel's Browse tab) is plain groups (Find, Your watchlist, Show, Orbits, Look); types and orbits
   in plain words with a line each (`TYPE_NAME`, `ORBIT_NAME`, `ORBIT_HINT` in filters.ts), one
   line under the colour choice saying what the colours mean (`COLOR_HELP` in main.ts,
   `#color-help`), and "Show everything" (`#browse-reset`).
@@ -1511,7 +1619,7 @@ so the site works from any sub-path.
   lock / Path / Webcast, and Live (the mission's GOAL in a line, mission time, height, speed, "In
   orbit" counting down to engine cut-off then up since it, a track of the climb's milestones with
   the next one, "Shown live until" = two orbits after orbit), Mission (description, type, orbit,
-  customer, rocket, provider, window, weather) and Record (the provider's, the pad's and the
+  customer, rocket, provider, window, weather) and Facts (the provider's, the pad's and the
   world's launch counts; every link). It opens from a click or tap on the rocket, the preview's
   "Details", the bell (which also locks the camera) or "Watch it climb". `App.sideCard(open)` makes
   it one card among the others: opening it closes a satellite's card and a close approach; a
@@ -1572,14 +1680,19 @@ so the site works from any sub-path.
   ring, Earth and Moon: `app.view`) travel to the Earth first instead of doing nothing.
 - **Phones: the card of a world or craft is a sheet** like a satellite's (space.css, phones):
   dragged by its header (`#place-card > .insp-head` in `sheet.ts`), tucked to its grip, opened at
-  the normal height (`PlacesHost.cardOpened` → `sheets.reset()`), and one scrolling page with the
-  name and the tabs pinned (`--pc-head`, measured in places.ts). It was a fixed 46 % box whose
-  photo never scrolled away.
+  the normal height (`PlacesHost.cardOpened` → `sheets.reset()`), with the name and the tabs
+  fixed and the rest scrolling (`mobile.css` section 2e). It was a fixed 46 % box whose
+  photo never scrolled away. A world's and a craft's figures use the satellite card's parts
+  (`bigs()` and `rows()` in places.ts: `.bigs` for the large figures with the second unit small
+  underneath, `dl.rows` for the rest).
 - **Phones: How it works** has no full-screen button (it covered the next arrow), and the code
   scenes wrap their lines (hanging indent, a right gutter for the numbered markers).
 - **Headless Chrome leaves profiles behind**: `smoke.mjs` and `shots.mjs` delete theirs when
   they finish. Any test script that starts Chrome with `--user-data-dir` must do the same: one
-  afternoon of runs without it filled the owner's disk.
+  afternoon of runs without it filled the owner's disk. **And browser processes**: on Windows
+  Edge hands over to a second process as it starts, so killing the process a script spawned
+  (even `taskkill /T`) stops nothing. `scripts/browser.mjs` (`stopBrowser`) finds the browser by
+  its profile folder's name instead; use it, and count `msedge.exe` after a session of runs.
 
 - **The share window is made for presenting** (`ui/share.ts`, `#share-dialog`): the QR code
   large, the site's address to TYPE in large mono type (no "https://", no trailing slash: GitHub
@@ -1727,11 +1840,21 @@ dome, and a view from the Sun (built, then taken out in 1.0.2: the owner did not
 
 - **The dome's picture never carries a control** (the owner's rule: "there shouldnt be any buttons
   in the dome view"). The pop-up dome window has none. Everything is on the operator's screen:
-  the section in Objects → Tools, and, while a dome is on, `.dome-remote` (a strip beside the
-  rail, appended to `<body>` so it shows at every world: Freeze, Cut, how far behind
-  the dome is, All controls) and `.dome-desk` (a window the SAME controls element is moved into:
-  `setDesk()` reparents `.dome-panel`, so there is one set of controls and one set of listeners).
-  In "View here" the strip and "Leave the dome view" fade out 2.5 s after the pointer rests
+  the dome's page of the Tools menu (reachable at every world since 1.0.3; two tabs: Show for
+  what is used during a show, Setup for what is set once for a room), and, while a dome is on,
+  `.dome-remote`, the dome chip in the time capsule (`#dome-chip`: Freeze, Cut, how far behind the
+  dome is, All controls, which opens that page). "View here" hides the whole interface, so there
+  the chip moves to the corner of the window (`placeRemote()`) and All controls opens
+  `.dome-desk` (a window the SAME controls element is moved into: `setDesk()` reparents
+  `.dome-panel`, so there is one set of controls and one set of listeners).
+  The controls open with a header written from the real state by `writeHead()`: what is driven
+  (`.dome-state`: "Dome window open", "Showing the dome here", "Linked to dome display G9U8D",
+  "The dome is off") and one short line about its picture (`.dome-out`, `outWords()`: "4K, 60
+  frames a second", plus "frozen", how far behind, "recording 0:12"; the full figures are its
+  tooltip and the link line on Setup). **Freeze is a switch** (`.dome-hold`, `role="switch"`,
+  with "Frozen: the dome keeps its picture" under its name) so its state is plain in the dark;
+  the chip's button reads "Frozen" on white while it is on. Cut is the one button under it.
+  In "View here" the chip and "Leave the dome view" fade out 2.5 s after the pointer rests
   (`body.dome-rest`) unless the desk is open. A dome-only switch is a setting in `DomeSaved`
   read by `drawFrame()`; what the operator's own Layers show is never changed for the dome.
 - **Autoplay cuts** (`App.autoplaying()`): with the calm camera on, a tour's change of scene left

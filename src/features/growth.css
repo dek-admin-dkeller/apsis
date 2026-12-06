@@ -12,7 +12,7 @@
 .growth-play:hover { background: rgba(255, 255, 255, 0.09); }
 /* a triangle; two bars while playing */
 .growth-play::before { content: ''; position: absolute; left: 14px; top: 11px; border-style: solid; border-width: 8px 0 8px 12px; border-color: transparent transparent transparent currentColor; }
-.growth-play[aria-pressed='true'] { border-color: var(--amber); color: var(--amber); background: rgba(255, 180, 84, 0.1); }
+.growth-play[aria-pressed='true'] { border-color: var(--amber); color: var(--amber); background: rgba(90, 162, 255, 0.1); }
 .growth-play[aria-pressed='true']::before { left: 13px; top: 12px; width: 4px; height: 13px; border: 0; border-left: 4px solid currentColor; border-right: 4px solid currentColor; box-sizing: content-box; width: 3px; }
 .growth-year { flex: 1; min-width: 0; font: 600 32px/1 var(--font-display); letter-spacing: -0.025em; color: var(--text); font-variant-numeric: tabular-nums; }
 .growth-count { flex: none; font: 12px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -26,16 +26,16 @@
 .growth-chart:has(.growth-slider:focus-visible) { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 /* what is on the globe, by kind (or, pointing at a bar, what dates from that year) */
-.growth-kinds { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--muted); }
+.growth-kinds { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
 .growth-kinds span { display: inline-flex; align-items: center; gap: 6px; }
 .growth-kinds i { width: 7px; height: 7px; border-radius: 50%; }
 .growth-kinds b { font: 600 12px var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums; }
 .growth.is-pointing .growth-kinds b { color: var(--cyan); }
 
 .growth-foot { display: flex; align-items: center; gap: 10px; min-height: 26px; }
-.growth-all { flex: none; padding: 4px 10px; border: 1px solid rgba(255, 180, 84, 0.55); border-radius: 999px; background: rgba(255, 180, 84, 0.1); color: var(--amber); font: 600 11.5px var(--font-ui); white-space: pre; cursor: pointer; }
-.growth-all:hover { background: rgba(255, 180, 84, 0.2); }
-.growth-honest { margin: 0; min-width: 0; font-size: 11px; line-height: 1.4; color: var(--muted); opacity: 0.85; }
+.growth-all { flex: none; padding: 4px 10px; border: 1px solid rgba(90, 162, 255, 0.55); border-radius: 999px; background: rgba(90, 162, 255, 0.1); color: var(--amber); font: 600 12px var(--font-ui); white-space: pre; cursor: pointer; }
+.growth-all:hover { background: rgba(90, 162, 255, 0.2); }
+.growth-honest { margin: 0; min-width: 0; font-size: 12px; line-height: 1.4; color: var(--muted); opacity: 0.85; }
 
 /* the section's heading says so when a year is in force, so a folded section cannot hide it */
 .growth-badge { color: var(--amber); }

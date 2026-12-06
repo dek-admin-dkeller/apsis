@@ -45,12 +45,14 @@ export interface FrameInfo {
 /** Things that can be switched on or off (or just opened) by name. */
 export type Toggle = 'monitor' | 'cells' | 'autopilot' | 'sky' | 'ride' | 'fullscreen' | 'howto' | 'keys' | 'share';
 export type ViewName = 'home' | 'earth' | 'leo' | 'geo' | 'moon';
-export type PanelName = 'objects' | 'layers' | 'conj' | 'settings';
-/** The sections of the Objects panel, by the name each carries in index.html (`data-section`). */
+/** The menus of the sidebar, by the name on each one's button in the rail (`data-panel`). 'objects' is Explore, 'conj' the Monitor. */
+/** The menus. `more` and `place` are sheets only a phone has (More in its tab bar; the place pill's views and worlds). */
+export type PanelName = 'objects' | 'live' | 'conj' | 'tools' | 'layers' | 'settings' | 'help' | 'more' | 'place';
+/** The sections of the menus, by the name each carries in index.html (`data-section`). */
 export type SectionName =
-  | 'watchlist' | 'notable' | 'type' | 'orbit' | 'appearance' // Browse
-  | 'tonight' | 'launches' | 'changes' | 'newest' | 'trains' | 'lowest' // Activity
-  | 'flybys' | 'fireballs' | 'showers' | 'dsn' // Activity, beyond Earth orbit
+  | 'watchlist' | 'notable' | 'type' | 'orbit' | 'appearance' // Explore, at the Earth
+  | 'tonight' | 'launches' | 'changes' | 'newest' | 'trains' | 'lowest' // Live
+  | 'flybys' | 'fireballs' | 'showers' | 'dsn' // Live, beyond Earth orbit
   | 'constellations' | 'growth' | 'designer' | 'dome'; // Tools
 
 /**
@@ -178,9 +180,9 @@ export interface App {
   /** Light up one launch's objects (indices) and select the first. */
   showLaunchGroup(members: number[]): void;
   view(which: ViewName): void;
-  /** Open one of the left-hand panels (or close them all with null). */
+  /** Open one of the sidebar's menus (or close it with null). */
   openPanel(name: PanelName | null): void;
-  /** Open the Objects panel at one of its sections (whichever tab that section is in). */
+  /** Open a section in whichever menu holds it (an Earth-only one, asked for away from the Earth, goes there first). */
   openSection(name: SectionName): void;
   /** Switch something on or off; without `on`, flip it (or simply open it). */
   toggle(what: Toggle, on?: boolean): void;

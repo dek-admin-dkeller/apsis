@@ -55,7 +55,7 @@ export function installDsn(app: App): void {
   function render(): void {
     const { readAt, failed } = dsnStatus();
     const inContact = new Set(links.filter((l) => l.up || l.down).map((l) => l.craft)).size;
-    sectionNote(body, readAt > 0 && Date.now() - readAt < STALE_MS ? String(inContact) : '');
+    sectionNote(body, readAt > 0 && Date.now() - readAt < STALE_MS ? `${inContact} in contact` : '');
     if (readAt === 0) {
       note.textContent = failed ? 'The network\'s live feed could not be reached. It is tried again each minute while this is open.' : 'Asking the network…';
       box.replaceChildren();

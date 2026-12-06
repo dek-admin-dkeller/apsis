@@ -69,12 +69,12 @@ const STATION_H = 22;
 const LANE_H = 17;
 const BLOCK_GAP = 10;
 const BAR_H = 9;
-const MUTED = '#8296ae';
-const TEXT = '#dce8f6';
-const GRID = 'rgba(150, 185, 230, 0.10)';
-const GRID_STRONG = 'rgba(150, 185, 230, 0.22)';
-const MONO = '10.5px "JetBrains Mono Variable", ui-monospace, monospace';
-const UI = '11.5px "Inter Variable", system-ui, sans-serif';
+const MUTED = '#aeb1b7';
+const TEXT = '#f5f6f7';
+const GRID = 'rgba(255, 255, 255, 0.07)';
+const GRID_STRONG = 'rgba(255, 255, 255, 0.16)';
+const MONO = '500 11px "Manrope Variable", system-ui, sans-serif'; // figures: the interface's own face
+const UI = '600 12px "Manrope Variable", system-ui, sans-serif';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -480,7 +480,7 @@ export class Contacts {
       const hour = new Date(t + clockShiftMs(t)).getUTCHours();
       const x = Math.round(X(t)) + 0.5;
       const major = hour % 3 === 0;
-      ctx.strokeStyle = hour === 0 ? GRID_STRONG : major ? GRID : 'rgba(150, 185, 230, 0.05)';
+      ctx.strokeStyle = hour === 0 ? GRID_STRONG : major ? GRID : 'rgba(255, 255, 255, 0.04)';
       ctx.beginPath();
       ctx.moveTo(x, AXIS_H - (major ? 6 : 3));
       ctx.lineTo(x, height - 4);
@@ -497,7 +497,7 @@ export class Contacts {
     // ---- one block per station
     let y = AXIS_H;
     this.stations.forEach((station, s) => {
-      ctx.fillStyle = 'rgba(150, 185, 230, 0.06)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
       ctx.fillRect(0, y, width, STATION_H - 3);
       ctx.font = `600 ${UI}`;
       ctx.fillStyle = TEXT;
@@ -515,7 +515,7 @@ export class Contacts {
         const colour = CATEGORY_COLORS[sat.category];
 
         // lane rule + the object's name
-        ctx.strokeStyle = 'rgba(150, 185, 230, 0.06)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
         ctx.beginPath();
         ctx.moveTo(left, Math.round(y + LANE_H) + 0.5);
         ctx.lineTo(right, Math.round(y + LANE_H) + 0.5);
@@ -567,13 +567,13 @@ export class Contacts {
     // ---- where the clock is now
     const nowX = X(this.host.now());
     if (nowX >= left - 0.5 && nowX <= right) {
-      ctx.strokeStyle = '#5be3a4';
+      ctx.strokeStyle = '#5aa2ff';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(Math.round(nowX) + 0.5, AXIS_H - 6);
       ctx.lineTo(Math.round(nowX) + 0.5, height - 4);
       ctx.stroke();
-      ctx.fillStyle = '#5be3a4';
+      ctx.fillStyle = '#5aa2ff';
       ctx.beginPath();
       ctx.arc(Math.round(nowX) + 0.5, AXIS_H - 6, 2.5, 0, Math.PI * 2);
       ctx.fill();

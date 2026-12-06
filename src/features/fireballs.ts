@@ -198,7 +198,7 @@ export function installFireballs(app: App): void {
       render(listBox);
       markers?.set(balls);
       markers?.emphasise(picked);
-      sectionNote(body, recent > 0 ? String(recent) : '');
+      sectionNote(body, recent > 0 ? `${recent} this year` : '');
     };
     show(deep);
     onDeepRefresh((newer) => {

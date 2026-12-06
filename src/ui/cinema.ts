@@ -42,8 +42,8 @@ interface Scene {
 const MAX_RECORDING_S = 180; // a video is kept in memory until it is saved, so bound it
 const MAX_VIDEO_WIDTH = 1920;
 const INPUT_GRACE_MS = 400; // the click or key that STARTED the autopilot must not also stop it
-const DISPLAY_FONT = '"Space Grotesk Variable", "Inter Variable", system-ui, sans-serif';
-const UI_FONT = '"Inter Variable", system-ui, sans-serif';
+const DISPLAY_FONT = '"Manrope Variable", system-ui, sans-serif';
+const UI_FONT = '"Manrope Variable", system-ui, sans-serif';
 
 export class Cinema {
   /** Called whenever isPlaying / isRecording changes (so buttons can follow). */
@@ -470,9 +470,11 @@ export class Cinema {
       const lines = wrapText(ctx, caption.text, maxWidth);
       let y = h - Math.max(h * 0.07, 40 * unit) - (lines.length - 1) * 22 * unit;
       const titleY = y - 26 * unit;
-      ctx.fillStyle = '#7fe3ff';
-      ctx.fillRect(left, titleY - 40 * unit, 28 * unit, 2 * unit);
-      ctx.fillStyle = '#dce8f6';
+      ctx.fillStyle = '#5aa2ff';
+      ctx.beginPath();
+      ctx.arc(left + 4 * unit, titleY - 40 * unit, 4 * unit, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f5f6f7';
       ctx.font = `600 ${27 * unit}px ${DISPLAY_FONT}`;
       ctx.fillText(caption.title, left, titleY);
       ctx.font = `400 ${15 * unit}px ${UI_FONT}`;

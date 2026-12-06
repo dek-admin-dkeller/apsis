@@ -11,14 +11,14 @@ import './tour.css';
 export interface TourActions {
   selectByName(name: string): void; // e.g. 'ISS (ZARYA)': selects it and flies the camera there
   deselect(): void;
-  openPanel(name: 'objects' | 'layers' | 'conj' | 'settings' | null): void;
+  openPanel(name: 'objects' | 'layers' | 'conj' | 'settings' | 'help' | null): void;
   setMonitor(on: boolean): void; // close-approach monitor on/off
   preset(which: 1 | 2 | 3): void; // whole Earth / low orbit / GEO ring
   locate(): void; // asks the browser for the user's location and marks it on the globe
   openHowTo(): void; // opens the "How it works" page
 }
 
-type PanelName = 'objects' | 'layers' | 'conj' | 'settings' | null;
+type PanelName = 'objects' | 'layers' | 'conj' | 'settings' | 'help' | null;
 
 interface Step {
   title: string;
@@ -114,7 +114,7 @@ export class Tour {
       },
       {
         title: 'Layers and views',
-        body: 'Switch on borders, ground tracks, planets and more. The three buttons at the foot of the rail jump to the whole Earth, low orbit and the geostationary ring.',
+        body: 'Switch on borders, ground tracks, planets and more. The view buttons under the menu jump to the whole Earth, low orbit and the geostationary ring.',
         target: '#panel-layers',
         enter: () => this.ensurePanel('layers'),
       },
@@ -123,12 +123,12 @@ export class Tour {
         body: 'Share your location and it is marked on the globe, and passes are worked out for where you are. This is optional, and nothing leaves your browser.',
         target: '#locate-top',
         extra: { label: 'Show where I am', run: () => this.actions.locate() },
-        enter: () => this.ensurePanel(null),
+        enter: () => this.ensurePanel('objects'), // "My location" is in Explore
       },
       {
         title: 'That is the tour',
-        body: '“About” opens the home page: everything Apsis can do, and how the close-approach screening is done. Press ? at any time for all the controls.',
-        target: '#landing-open',
+        body: 'Help has the rest: how the close-approach screening is done, the keyboard shortcuts, the credits and the home page with everything Apsis can do. Press ? at any time to open it.',
+        target: '#panel-help',
         next: 'Finish',
         extra: {
           label: 'Read how it works',
@@ -137,7 +137,7 @@ export class Tour {
             this.actions.openHowTo();
           },
         },
-        enter: () => this.ensurePanel(null),
+        enter: () => this.ensurePanel('help'),
       },
     ];
   }

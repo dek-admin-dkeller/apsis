@@ -22,6 +22,9 @@ export interface SimClock {
 const STEP_MS = 10 * 60 * 1000;
 const HALF_WINDOW_MS = 12 * 3600 * 1000; // the timeline shows 12 hours either side of its centre
 
+/** A phone (mobile.css): the bar rests as a small pill whose buttons all work at once. */
+const onPhone = (): boolean => window.innerWidth <= 760;
+
 export class TimeControls {
   private readonly play = $('play');
   private readonly reverse = $('reverse');
@@ -80,6 +83,9 @@ export class TimeControls {
 
     // Clicking the clock swaps it for a date-time field, on the same clock (UTC or local) as the display.
     $('clock-btn').addEventListener('click', () => {
+      // A phone's pill: the first tap on the clock opens the full controls; the date field is in there.
+      const whole = this.play.closest<HTMLElement>('.timebar')!;
+      if (onPhone() && !whole.classList.contains('is-open')) return void whole.classList.add('is-open');
       this.input.value = wallIso(clock.time).slice(0, 19);
       this.input.setAttribute('aria-label', `Simulation date and time, ${zoneLabel(clock.time)}`);
       this.input.classList.remove('is-hidden');
@@ -119,31 +125,28 @@ export class TimeControls {
         else bar.classList.remove('is-open');
       }, 900);
     };
-    bar.addEventListener('pointerenter', (event) => {
-      // Touch: the first tap only opens the bar — it must not also press whichever button
-      // ends up under the finger once the bar has grown.
-      if (event.pointerType === 'touch' && !bar.classList.contains('is-open')) {
-        const swallow = (click: Event) => {
-          click.stopPropagation();
-          click.preventDefault();
-        };
-        bar.addEventListener('click', swallow, { capture: true, once: true });
-        setTimeout(() => bar.removeEventListener('click', swallow, { capture: true }), 350);
-      }
+    bar.addEventListener('pointerenter', () => {
+      // A phone's pill is small on purpose and each of its buttons works at once; only a tap on
+      // the clock opens the rest (above).
+      if (onPhone()) return;
       open();
     });
     // Touch has no "pointer left": tapping anywhere else closes the bar.
     document.addEventListener('pointerdown', (event) => {
-      if (event.pointerType === 'touch' && !bar.contains(event.target as Node) && this.input.classList.contains('is-hidden')) {
+      if ((event.pointerType === 'touch' || onPhone()) && !bar.contains(event.target as Node) && this.input.classList.contains('is-hidden')) {
         clearTimeout(closing);
         bar.classList.remove('is-open');
       }
     });
-    bar.addEventListener('pointerleave', close);
+    bar.addEventListener('pointerleave', () => {
+      if (!onPhone()) close();
+    });
     bar.addEventListener('focusin', (event) => {
       if ((event.target as HTMLElement).matches(':focus-visible')) open(); // keyboard users
     });
-    bar.addEventListener('focusout', close);
+    bar.addEventListener('focusout', () => {
+      if (!onPhone()) close();
+    });
   }
 
   private windowCentre(): number {
@@ -169,8 +172,6 @@ export class TimeControls {
     this.reverse.setAttribute('aria-pressed', String(clock.speed < 0));
     this.play.closest<HTMLElement>('.timebar')!.dataset.direction = clock.speed < 0 ? 'back' : 'forward';
     for (const button of this.speeds) button.classList.toggle('is-on', Number(button.dataset.speed) === Math.abs(clock.speed));
-    const rate = speedText(Math.abs(clock.speed));
-    $('sb-rate').textContent = clock.paused ? 'paused' : (clock.speed < 0 ? '−' : '') + rate;
     this.shownSecond = -1;
   }
 
@@ -183,7 +184,9 @@ export class TimeControls {
     this.shownZone = getClockZone();
     if (this.zoneText?.nodeType === Node.TEXT_NODE) this.zoneText.nodeValue = `${zoneLabel(second * 1000)} `;
     const iso = wallIso(second * 1000); // 2026-11-16T21:03:11.000Z
-    $('clock-date').textContent = iso.slice(0, 10);
+    // "Sat 5 Dec 2026": the day in words, so a date can never be read as the wrong month.
+    const day = new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))));
+    $('clock-date').textContent = `${DAYS[day.getUTCDay()]} ${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]} ${day.getUTCFullYear()}`;
     $('clock-time').textContent = iso.slice(11, 19);
     // How far the simulation is from the real present.
     const offset = this.clock.time - Date.now();
@@ -198,6 +201,7 @@ export class TimeControls {
     // In words, so a clock that is not the present can never be read as the time of day: the
     // owner once read a paused clock, 3 hours old, as the app showing the wrong time.
     $('clock-behind').textContent = live ? '' : clockBehind(offset, this.clock.paused, this.clock.speed);
+    $('clock-state').textContent = live ? '' : clockState(offset, this.clock.paused, this.clock.speed);
 
     // Timeline: normally centred on the real present; if the clock is taken more than
     // 12 hours away (a typed date, a long fast-forward) the window re-centres on the clock.
@@ -219,6 +223,9 @@ export class TimeControls {
   }
 }
 
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 /** A speed in words: "1000×", and for the solar system's speeds "1 day a second", "1 year a second". */
 export function speedText(speed: number): string {
   const named: [number, string][] = [[31557600, '1 year'], [2629800, '1 month'], [604800, '1 week'], [86400, '1 day']];
@@ -227,13 +234,26 @@ export function speedText(speed: number): string {
   return speed >= 1 ? `${Math.round(speed)}×` : `${speed.toFixed(2)}× slow motion`;
 }
 
-/** "paused · 2 h 53 min behind", "3 d ahead", "100× · 4 min ahead": what the clock is doing, when it is not the present. */
+/** "paused, 2 h 53 min behind", "3 d ahead", "100× · 4 min ahead": what the clock is doing, when it is not the present. */
 export function clockBehind(offset: number, paused: boolean, speed: number): string {
   const parts: string[] = [];
   if (paused) parts.push('paused');
   else if (speed !== 1) parts.push(speed < 0 ? 'running backwards' : speedText(Math.abs(speed)).replace(' a second', '/s'));
   if (Math.abs(offset) >= 5000) parts.push(`${spanWords(offset)} ${offset < 0 ? 'behind' : 'ahead'}`);
-  return parts.join(' · ');
+  return parts.join(', ');
+}
+
+/**
+ * The same in a word or two, for the line under the time in a phone's pill: "Paused", "2.9 h
+ * behind", "Paused, 3.0 d ahead". (The speed is on the button beside it.)
+ */
+function clockState(offset: number, paused: boolean, speed: number): string {
+  const parts: string[] = [];
+  if (paused) parts.push('Paused');
+  else if (speed < 0) parts.push('Backwards');
+  if (Math.abs(offset) >= 5000) parts.push(`${shortSpan(offset)} ${offset < 0 ? 'behind' : 'ahead'}`);
+  else if (parts.length === 0) parts.push(`${speedText(Math.abs(speed)).replace(' a second', '/s')}`);
+  return parts.join(', ');
 }
 
 /** A time span in at most about six characters, for the clock's offset from the present. */

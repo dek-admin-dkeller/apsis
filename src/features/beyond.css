@@ -15,12 +15,12 @@
 .bx-list { margin-top: 6px; }
 .bx-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 10px; padding: 8px 6px; width: 100%; }
 div.bx-row { flex: 1; min-width: 0; }
-.bx-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 12.5px; font-weight: 550; }
+.bx-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 13px; font-weight: 550; }
 /* Figures in the monospace face with tabular digits, so a column of them lines up. */
-.bx-fig { justify-self: end; font: 11px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--amber); white-space: nowrap; }
+.bx-fig { justify-self: end; font: 12px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--amber); white-space: nowrap; }
 .bx-fig.is-quiet { color: var(--muted); }
-.bx-sub { grid-column: 1 / -1; min-width: 0; font-size: 11.5px; line-height: 1.35; color: var(--muted); }
-.bx-when { min-width: 0; font-size: 11.5px; color: var(--text); opacity: 0.86; }
+.bx-sub { grid-column: 1 / -1; min-width: 0; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.bx-when { min-width: 0; font-size: 12px; color: var(--text); opacity: 0.86; }
 .bx-when.is-wide { grid-column: 1 / -1; } /* a third line with no figure beside it */
 /* Something that has already happened (a fly-by earlier this week) steps back. */
 .bx-list li.is-past .bx-name, .bx-list li.is-past .bx-when { opacity: 0.55; }
@@ -28,7 +28,7 @@ div.bx-row { flex: 1; min-width: 0; }
 
 /* A small heading between two groups of rows ("Active now", "Coming next"; a network site). */
 /* Plain words, like the group headings in the other panels (.group-label); not spaced capitals. */
-.bx-head { margin: 14px 0 3px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.bx-head { margin: 14px 0 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .bx-head:first-child { margin-top: 2px; }
 .bx-credit { margin-top: 8px; }
 
@@ -36,14 +36,14 @@ div.bx-row { flex: 1; min-width: 0; }
 .bx-arrows { justify-self: end; display: inline-flex; gap: 3px; font: 12px var(--font-mono); color: var(--line-strong); }
 .bx-arrows .is-live { color: var(--ok); }
 
-/* Phones: the same sizes as the other rows inside a sheet (see section 6 of mobile.css). */
+/* Phones: the same sizes as the other rows inside a sheet (mobile.css, "inside a sheet"). */
 @media (max-width: 760px) {
   .bx-row { gap: 3px 10px; padding: 10px 6px; }
-  .bx-name { font-size: 14.5px; }
+  .bx-name { font-size: 15px; }
   .bx-sub, .bx-when { font-size: 13px; }
-  .bx-fig { font-size: 12.5px; }
-  .bx-arrows { font-size: 14px; }
-  .bx-head { font-size: 11.5px; }
+  .bx-fig { font-size: 13px; }
+  .bx-arrows { font-size: 15px; }
+  .bx-head { font-size: 12px; }
 }
 
 /* A fireball, shown (features/fireballs.ts): what it was, in plain words, under the top bar. */
@@ -58,13 +58,13 @@ div.bx-row { flex: 1; min-width: 0; }
 .fb-card-text { display: grid; gap: 5px; min-width: 0; }
 .fb-card-text b { font: 600 13px var(--font-ui); color: #ffd0a8; }
 .fb-card-text span { font-size: 13px; line-height: 1.5; color: var(--text); }
-.fb-card-text small { font-size: 11px; line-height: 1.4; color: var(--muted); }
-.fb-card-close { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.06); color: var(--muted); font: 16px/1 var(--font-ui); cursor: pointer; }
+.fb-card-text small { font-size: 12px; line-height: 1.4; color: var(--muted); }
+.fb-card-close { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.06); color: var(--muted); font: 17px/1 var(--font-ui); cursor: pointer; }
 .fb-card-close:hover { color: var(--text); }
-@media (max-width: 760px) { .fb-card { top: calc(60px + env(safe-area-inset-top, 0px)); } }
+@media (max-width: 760px) { .fb-card { top: var(--top); } }
 @media (prefers-reduced-motion: reduce) { .fb-card { animation: none; } }
 /* A fly-by that can be watched going past (features/flybys.ts). */
-.bx-3d { display: inline-block; margin-left: 7px; padding: 0 5px; border-radius: 4px; background: rgba(127, 227, 255, 0.14); color: var(--cyan); font: 600 9.5px/16px var(--font-ui); letter-spacing: 0.04em; vertical-align: 1px; }
+.bx-3d { display: inline-block; margin-left: 7px; padding: 0 5px; border-radius: 4px; background: rgba(90, 162, 255, 0.14); color: var(--cyan); font: 600 12px/16px var(--font-ui); letter-spacing: 0.04em; vertical-align: 1px; }
 /* The shower card's colour: the meteors' violet-white. */
 .fb-card.is-shower { border-color: rgba(190, 170, 255, 0.45); background: rgba(14, 10, 26, 0.92); }
 .fb-card.is-shower .fb-card-text b { color: #d9ccff; }

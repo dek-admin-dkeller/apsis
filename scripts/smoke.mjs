@@ -18,19 +18,14 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { BROWSER, stopBrowser } from './browser.mjs';
 
 const PORT = 4199;
 const DEBUG_PORT = 9399;
 const APP = `http://localhost:${PORT}`;
 const LOAD_LIMIT_MS = 180000;
-const CHROME = [
-  process.env.CHROME,
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/google-chrome',
-  '/usr/bin/google-chrome-stable',
-  '/usr/bin/chromium',
-  '/usr/bin/chromium-browser',
-].find((path) => path && existsSync(path));
+const CHROME = BROWSER;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 if (!existsSync(new URL('../dist/index.html', import.meta.url))) {
@@ -42,7 +37,7 @@ if (!CHROME) {
   process.exit(1);
 }
 
-const server = spawn(process.execPath, [new URL('../node_modules/vite/bin/vite.js', import.meta.url).pathname, 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+const server = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url)), 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 const profile = mkdtempSync(join(tmpdir(), 'apsis-smoke-')); // removed at the end: a run's profile is tens of MB
 const chrome = spawn(CHROME, [
   '--headless=new', `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${profile}`,
@@ -111,8 +106,10 @@ try {
 
   /** Open the app at a link and wait for the tracker's interface; true if it came. */
   const open = async (hash) => {
-    await send('Page.navigate', { url: 'about:blank' });
-    await send('Page.navigate', { url: `${APP}/${hash}` });
+    // A new query string makes it a full page load (a change of hash alone would not be). A
+    // detour through about:blank did that before, but headless Edge on Windows never answered
+    // the second navigation after it, and the test waited for ever.
+    await send('Page.navigate', { url: `${APP}/?visit=${Date.now()}${hash}` });
     const start = Date.now();
     while (Date.now() - start < LOAD_LIMIT_MS) {
       await sleep(1000);
@@ -132,9 +129,9 @@ try {
 
   const started = Date.now();
   check(await open('#smoke'), 'the tracker starts', `${Math.round((Date.now() - started) / 1000)} s`);
-  check(await run(`return !!document.getElementById('bell') && document.querySelectorAll('.bell-dot').length > 0;`), 'the bell is there');
+  check(await run(`return !!document.querySelector('.rail-btn[data-panel=live]') && !!document.getElementById('bell-dot') && !!document.getElementById('bell-list');`), 'the Live menu is there');
   check(await run(`return document.querySelectorAll('.layer-tile').length > 20;`), 'the Layers panel is filled');
-  check(await run(`document.getElementById('bell').click(); await new Promise((r) => setTimeout(r, 800)); const ok = !document.getElementById('bell-menu').classList.contains('is-hidden'); document.getElementById('bell').click(); return ok;`), 'the bell opens');
+  check(await run(`const live = document.querySelector('.rail-btn[data-panel=live]'); live.click(); await new Promise((r) => setTimeout(r, 800)); const ok = !document.getElementById('panel-live').classList.contains('is-hidden'); live.click(); return ok;`), 'the Live menu opens');
 
   for (const [hash, expect] of [['#place=system', 'Solar system'], ['#place=mars', 'Mars'], ['#craft=roadster', 'Solar system']]) {
     const came = await open(hash);
@@ -146,7 +143,7 @@ try {
 } catch (error) {
   problems.push(`smoke test itself: ${error instanceof Error ? error.message : String(error)}`);
 } finally {
-  chrome.kill();
+  stopBrowser(chrome, profile); // every process of it (see browser.mjs: on Windows kill() is not enough)
   server.kill();
   await sleep(600);
   try {

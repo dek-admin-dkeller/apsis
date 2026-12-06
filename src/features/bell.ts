@@ -1,5 +1,8 @@
 /**
- * The bell in the top bar: what is happening now, and what is coming up.
+ * The top of the Live menu (the bell of the old top bar): what is happening now, and what is
+ * coming up. The list is #bell-list in the sidebar's Live panel; the count that used to sit on
+ * the bell is the badge on the menu's Live button (#bell-dot), and the notifications switch is
+ * the panel's foot (#live-foot).
  *
  * One list gathered from data the app already reads, never a new source:
  *   live now     spacecraft a Deep Space Network dish is talking to this minute (space/dsn.ts),
@@ -10,10 +13,10 @@
  * Three kinds of row (the owner's rule: only what is out of the ordinary raises an alert):
  *   'alert'    happening now and not routine: a rocket lifting off or in flight, a meteor
  *              shower within a day of its peak, an asteroid within six hours of passing.
- *              These are counted on the bell, with a pulsing ring.
+ *              These are counted on the Live button's badge.
  *   'ongoing'  live but routine: a spacecraft talking to a dish (some dish is talking to some
  *              craft nearly all the time), a shower in the weeks it is active. Listed, marked
- *              live in a quieter way, and never counted: alone they give the bell a still dot.
+ *              live in a quieter way, and never counted: alone they give the button a plain dot.
  *   'coming'   what is next, soonest first. Every row is a way to go and see it: the craft at its world,
  * the launch pad on the globe, the asteroid on its path, the shower's section.
  *
@@ -34,7 +37,7 @@ import { eclipses, jupiterEvents, planetTransits, type SkyEvent } from '../space
 import type { DsnLink, Flyby } from '../space/types.ts';
 import type { App } from '../ui/app.ts';
 import { $ } from '../ui/dom.ts';
-import { clockStamp, duration, utcStamp } from '../ui/inspector.ts';
+import { clockShiftMs, clockStamp, duration, utcStamp } from '../ui/inspector.ts';
 import { watchLaunch } from './ascent.ts';
 
 /** A launch counts as "now" from this long before lift-off (if its time is known to the minute)… */
@@ -89,12 +92,14 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
 const fromNow = (ms: number): string => (ms >= 0 ? `in ${duration(ms)}` : `${duration(-ms)} ago`);
 
 export function installBell(app: App): void {
-  const button = $('bell');
-  const menu = $('bell-menu');
+  const button = document.querySelector<HTMLElement>(".rail-btn[data-panel='live']");
+  const panel = $('panel-live');
+  const foot = $('live-foot');
   const list = $('bell-list');
   const dot = $('bell-dot');
-  const phoneDot = document.getElementById('m-live-dot');
-  if (!button || !menu || !list) return;
+  if (!button || !panel || !list) return;
+  /** A phone shows one sheet at a time: going to see something puts the Live sheet away. */
+  const isPhone = (): boolean => window.matchMedia('(max-width: 760px)').matches;
 
   let links: DsnLink[] = latestDsn();
   let launches: Launch[] = [];
@@ -170,7 +175,8 @@ export function installBell(app: App): void {
     button.type = 'button';
     button.setAttribute('role', 'switch');
     button.setAttribute('aria-checked', String(on));
-    button.append(el('span', 'bell-switch'), el('span', '', 'Notify me'));
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></svg>';
+    button.append(el('span', '', 'Notifications'), el('span', 'bell-switch'));
     button.title = 'A browser notification for alerts only (a launch, an eclipse, a close asteroid, the Station overhead), never for routine things';
     button.addEventListener('click', () => {
       if (notifyWanted()) {
@@ -205,7 +211,7 @@ export function installBell(app: App): void {
       const dishes = links.filter((other) => other.craft === link.craft && (other.up || other.down)).map((other) => other.site);
       out.push({
         kind: 'ongoing', icon: 'dish', title: link.name, at: now,
-        note: `In contact with ${[...new Set(dishes)].join(' and ')}${link.roundTripS ? ` · ${duration(link.roundTripS * 500)} each way` : ''}`,
+        note: `In contact with ${[...new Set(dishes)].join(' and ')}${link.roundTripS ? `, ${duration(link.roundTripS * 500)} each way` : ''}`,
         run: () => {
           if (!app.showDeepCraft(link.craft)) app.openSection('dsn');
         },
@@ -223,10 +229,10 @@ export function installBell(app: App): void {
       out.push({
         kind: climbing || imminent ? 'alert' : flying ? 'ongoing' : 'coming', id: `launch-${launch.id}`,
         icon: 'rocket',
-        title: `${launch.rocket} · ${launch.mission}`,
-        note: flying ? (climbing ? `${until < 0 ? `Lifted off ${duration(-until)} ago` : 'In flight'} from ${launch.place}` : `In orbit · lifted off ${duration(-until)} ago, awaiting confirmation`)
-          : until > 0 ? `${imminent ? 'Lift-off' : clockStamp(launch.netMs)} ${fromNow(until)} · ${launch.place}`
-          : `Lift-off was due ${fromNow(until)} · ${launch.place}`,
+        title: `${launch.rocket}, ${launch.mission}`,
+        note: flying ? (climbing ? `${until < 0 ? `Lifted off ${duration(-until)} ago` : 'In flight'} from ${launch.place}` : `In orbit, lifted off ${duration(-until)} ago, awaiting confirmation`)
+          : until > 0 ? `${imminent ? 'Lift-off' : clockStamp(launch.netMs)} ${fromNow(until)}, ${launch.place}`
+          : `Lift-off was due ${fromNow(until)}, ${launch.place}`,
         at: launch.netMs,
         run: () => {
           // Lifting off or flying: watch its (estimated) climb. Otherwise show the pad.
@@ -243,7 +249,7 @@ export function installBell(app: App): void {
       const toPeak = time.peakMs - now;
       out.push({
         kind: Math.abs(toPeak) < PEAK_NEWS_MS ? 'alert' : 'ongoing', id: `shower-${time.shower.code}-${new Date(time.peakMs).getUTCFullYear()}`, icon: 'shower', title: `${time.shower.name} meteor shower`, at: now,
-        note: Math.abs(toPeak) < 36 * 3600000 ? `Active now · peak ${fromNow(toPeak)}` : `Active now · ${toPeak < 0 ? 'peaked' : 'peak'} ${clockStamp(time.peakMs)}`,
+        note: Math.abs(toPeak) < 36 * 3600000 ? `Active now, peak ${fromNow(toPeak)}` : `Active now, ${toPeak < 0 ? 'peaked' : 'peak'} ${clockStamp(time.peakMs)}`,
         run: () => app.openSection('showers'),
       });
     }
@@ -251,7 +257,7 @@ export function installBell(app: App): void {
     if (next && !activeShowers(now).some((time) => time.shower.code === next.shower.code)) {
       out.push({
         kind: 'coming', icon: 'shower', title: `${next.shower.name} meteor shower`, at: next.peakMs,
-        note: `Peak ${fromNow(next.peakMs - now)} · up to ${next.shower.rate} an hour`,
+        note: `Peak ${fromNow(next.peakMs - now)}, up to ${next.shower.rate} an hour`,
         run: () => app.openSection('showers'),
       });
     }
@@ -262,11 +268,11 @@ export function installBell(app: App): void {
     for (const pass of issPasses) {
       const live = now >= pass.startMs - 10 * 60000 && now <= pass.endMs && pass.peakElDeg >= 20;
       if (!live && (pass.startMs < now || out.some((row) => row.icon === 'station' && row.kind === 'coming'))) continue;
-      const eye = pass.sunlit && pass.dark ? ' · bright to the eye' : '';
+      const eye = pass.sunlit && pass.dark ? ', bright to the eye' : '';
       out.push({
         kind: live ? 'alert' : 'coming', icon: 'station', id: `iss-${pass.startMs}`, at: pass.startMs,
         title: 'Space Station over you',
-        note: `${now >= pass.startMs ? 'Up now' : live ? `Rises ${fromNow(pass.startMs - now)}` : clockStamp(pass.startMs)} · up to ${Math.round(pass.peakElDeg)}° high${eye}`,
+        note: `${now >= pass.startMs ? 'Up now' : live ? `Rises ${fromNow(pass.startMs - now)}` : clockStamp(pass.startMs)}, up to ${Math.round(pass.peakElDeg)}° high${eye}`,
         run: () => void app.goEarth().then(() => {
           if (pass.startMs > Date.now() + 120000) app.jumpTo(pass.startMs - 30000); // to just before it rises
           const iss = app.catalog()?.byName.get('ISS (ZARYA)')?.[0];
@@ -289,7 +295,7 @@ export function installBell(app: App): void {
     for (const launch of app.freshLaunches().slice(0, 3)) {
       out.push({
         kind: 'ongoing', icon: 'rocket', title: launch.title, at: now,
-        note: `Launched ${launch.date ? `on ${clockStamp(Date.parse(`${launch.date}T12:00:00Z`)).replace(/ \d\d:\d\d.*$/, '')}` : 'in the last day'} · now tracked`,
+        note: `Launched ${launch.date ? `on ${clockStamp(Date.parse(`${launch.date}T12:00:00Z`)).replace(/ \d\d:\d\d.*$/, '')}` : 'in the last day'}, now tracked`,
         run: () => void app.goEarth().then(() => app.showLaunchGroup(launch.members)),
       });
     }
@@ -306,7 +312,7 @@ export function installBell(app: App): void {
       if (!live) nextOf.add(key);
       out.push({
         kind: live ? (event.rare ? 'alert' : 'ongoing') : 'coming', id: event.id, icon: 'eclipse', title: event.title, at: event.peakMs,
-        note: live ? `Now · ${event.detail}` : `${clockStamp(event.peakMs)} · ${event.detail}`,
+        note: live ? `Now, ${event.detail}` : `${clockStamp(event.peakMs)}, ${event.detail}`,
         run: () => showSkyEvent(event),
       });
     }
@@ -324,7 +330,7 @@ export function installBell(app: App): void {
       const passing = rock === passingNow;
       out.push({
         kind: passing ? (lunar < 2 ? 'alert' : 'ongoing') : 'coming', id: `rock-${rock.name}`, icon: 'rock', title: `Asteroid ${rock.name}`, at: rock.timeMs,
-        note: `${passing ? 'Passing the Earth now · closest' : 'Passes the Earth'} ${fromNow(rock.timeMs - now)} · ${lunar < 10 ? lunar.toFixed(1) : Math.round(lunar)} times the Moon's distance`,
+        note: `${passing ? 'Passing the Earth now, closest' : 'Passes the Earth'} ${fromNow(rock.timeMs - now)}, ${lunar < 10 ? lunar.toFixed(1) : Math.round(lunar)} times the Moon's distance`,
         run: () => {
           if (app.showFlyby(rock.name)) return;
           app.openSection('flybys');
@@ -420,9 +426,8 @@ export function installBell(app: App): void {
     dot.textContent = events > 0 ? String(events) : '';
     dot.classList.toggle('is-hidden', events + ongoing === 0);
     dot.classList.toggle('is-quiet', events === 0);
-    phoneDot?.classList.toggle('is-hidden', events === 0);
-    button.classList.toggle('is-live', events > 0);
-    button.title = events > 0 ? `${events} happening now — what's live and coming up` : "What's live and coming up";
+    button!.classList.toggle('is-live', events > 0);
+    button!.title = events > 0 ? `Live: ${events} happening now` : 'Live: what is happening now and coming up';
   }
 
   /** The Deep Space Network rows fold into one, opened in place (seven contacts were half the list). */
@@ -431,14 +436,18 @@ export function installBell(app: App): void {
   function rowButton(row: Row, timeline: boolean): HTMLButtonElement {
     const item = el('button', `bell-row is-${row.kind}`);
     item.type = 'button';
+    let today = false;
     if (timeline) {
-      // Coming up: a date column, so the list reads as a timeline at a glance.
+      // Coming up: a date column, so the list reads as a timeline at a glance. Today's rows say
+      // "Today" over the time; later ones the weekday over the date (their time is in the note).
       const when = el('span', 'bell-when');
       if (Number.isFinite(row.at) && row.at > Date.now() - 60000) {
         const [day, month, time] = utcStamp(row.at).split(' ');
-        when.append(el('b', '', `${day} ${month}`), el('span', '', time));
+        today = utcStamp(Date.now()).startsWith(`${day} ${month} `);
+        const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(row.at + clockShiftMs(row.at)).getUTCDay()];
+        when.append(el('span', '', today ? 'Today' : weekday), el('b', '', today ? time : `${day} ${month}`));
       }
-      item.append(when);
+      item.append(when, el('i', 'bell-node'));
     } else {
       const icon = el('span', 'bell-icon');
       icon.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true">${ICONS[row.icon]}</svg>`;
@@ -448,12 +457,12 @@ export function installBell(app: App): void {
     const title = el('b', '', row.title);
     if (row.kind === 'alert') title.prepend(el('i', 'bell-pulse'));
     // (A timeline row's date is in its column: not again at the start of the note.)
-    const note = el('span', '', timeline ? row.note.replace(/^\d{1,2} \w{3} \d{2}:\d{2} \S+ · /, '') : row.note);
+    const note = el('span', '', timeline ? row.note.replace(/^\d{1,2} \w{3} (\d{2}:\d{2} \S+), /, today ? '' : '$1, ') : row.note);
     note.title = row.note; // the line is cut to one; the whole of it on hover
     text.append(title, note);
     item.append(text);
     item.addEventListener('click', () => {
-      setOpen(false);
+      if (isPhone()) app.openPanel(null);
       row.run();
     });
     return item;
@@ -470,18 +479,16 @@ export function installBell(app: App): void {
     const coming = all.filter((row) => row.kind === 'coming');
     const parts: HTMLElement[] = [];
 
-    const top = el('div', 'bell-top');
-    const heading = el('div', 'bell-title');
-    heading.append(el('b', '', 'Live and coming up'));
-    const alerts = all.filter((row) => row.kind === 'alert').length;
-    heading.append(el('span', '', alerts > 0 ? `${alerts} happening now` : 'Nothing unusual right now'));
-    top.append(heading);
+    // The notifications switch is the panel's foot: it stays put while the list scrolls.
     const toggle = notifySwitch();
-    if (toggle) top.append(toggle);
-    parts.push(top);
+    foot.replaceChildren(...(toggle ? [toggle] : []));
+    foot.classList.toggle('is-hidden', !toggle);
 
     if (now.length > 0 || dishes.length > 0) {
-      parts.push(el('div', 'bell-head', 'Now'));
+      const head = el('div', 'bell-head', 'Now');
+      const alerts = all.filter((row) => row.kind === 'alert').length;
+      if (alerts > 0) head.append(el('span', 'bell-count', String(alerts)));
+      parts.push(head);
       for (const row of now) parts.push(rowButton(row, false));
       if (dishes.length > 0) {
         const group = el('div', `bell-group${dishesOpen ? ' is-open' : ''}`);
@@ -506,13 +513,13 @@ export function installBell(app: App): void {
             chip.type = 'button';
             chip.append(el('b', '', row.title), el('span', '', row.note.replace(/^In contact with /, '')));
             chip.addEventListener('click', () => {
-              setOpen(false);
+              if (isPhone()) app.openPanel(null);
               row.run();
             });
             inner.append(chip);
           }
           // Where "in contact" comes from: NASA's own live page of the same feed.
-          const source = el('a', 'bell-source', 'Source: NASA DSN Now ↗');
+          const source = el('a', 'bell-source', 'Source: NASA DSN Now');
           source.href = DSN_NOW_URL;
           source.target = '_blank';
           source.rel = 'noopener noreferrer';
@@ -552,9 +559,8 @@ export function installBell(app: App): void {
   let launchesAt = 0;
 
   function setOpen(next: boolean): void {
+    if (next === open) return;
     open = next;
-    menu.classList.toggle('is-hidden', !open);
-    button.setAttribute('aria-expanded', String(open));
     if (open) {
       stopDsn = watchDsn((next) => {
         links = next;
@@ -569,19 +575,9 @@ export function installBell(app: App): void {
     render();
   }
 
-  button.addEventListener('click', (event) => {
-    event.stopPropagation();
-    setOpen(!open);
-  });
-  document.addEventListener('pointerdown', (event) => {
-    if (open && !menu.contains(event.target as Node) && !button.contains(event.target as Node)) setOpen(false);
-  });
-  window.addEventListener('keydown', (event) => {
-    if (open && event.key === 'Escape') {
-      event.stopImmediatePropagation(); // Escape closes the list only
-      setOpen(false);
-    }
-  }, true);
+  // The list is "open" (drawn, and the Deep Space Network read once a minute) while the Live
+  // panel is on screen; the panel itself is opened and closed like every other (main.ts, openPanel).
+  new MutationObserver(() => setOpen(!panel.classList.contains('is-hidden'))).observe(panel, { attributes: true, attributeFilter: ['class'] });
 
   void loadDeep().then((deep) => {
     if (deep) flybys = deep.flybys;

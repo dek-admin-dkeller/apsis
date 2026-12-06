@@ -27,7 +27,7 @@
   transition: opacity 0.28s ease, transform 0.28s ease;
 }
 .cinema-caption.is-on { opacity: 1; transform: none; transition-duration: 0.45s; }
-.cinema-caption::before { content: ''; display: block; width: 28px; height: 2px; margin-bottom: 12px; background: var(--cyan, #7fe3ff); }
+.cinema-caption::before { content: ''; display: block; width: 28px; height: 2px; margin-bottom: 12px; background: var(--cyan, var(--accent)); }
 .cinema-title {
   margin: 0;
   font: 600 27px/1.15 var(--font-display);
@@ -38,7 +38,7 @@
 .cinema-text {
   margin: 7px 0 0;
   font: 400 15px/1.5 var(--font-ui);
-  color: rgba(220, 232, 246, 0.84);
+  color: rgba(245, 246, 247, 0.84);
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
 }
 
@@ -51,7 +51,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   background: rgba(4, 8, 16, 0.62);
-  font: 11.5px var(--font-ui);
+  font: 12px var(--font-ui);
   color: var(--muted);
   white-space: nowrap;
   opacity: 0;
@@ -71,9 +71,9 @@
   padding: 4px 10px;
   border: 1px solid rgba(255, 77, 94, 0.55);
   border-radius: 999px;
-  background: var(--solid, rgba(6, 10, 19, 0.96));
+  background: var(--solid, rgba(26, 27, 30, 0.96));
   color: var(--text);
-  font: 11.5px var(--font-mono);
+  font: 12px var(--font-mono);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
@@ -84,8 +84,8 @@
 @media (max-width: 760px) {
   .cinema-caption { left: 16px; right: 16px; bottom: max(6vh, 28px); max-width: none; }
   .cinema-title { font-size: 21px; }
-  .cinema-text { font-size: 13.5px; }
-  .cinema-rec { top: 58px; right: 8px; }
+  .cinema-text { font-size: 15px; }
+  .cinema-rec { top: var(--top); right: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

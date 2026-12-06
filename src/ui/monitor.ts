@@ -103,7 +103,7 @@ export class Monitor {
       for (const id of ['conj-count', 'conj-closest', 'conj-time']) $(id).textContent = '–';
       for (const id of ['conj-n-passing', 'conj-n-together']) $(id).textContent = '';
       $('conj-foot').textContent = '';
-      $('stat-pairs').textContent = 'off';
+      $('stat-pairs').textContent = 'Off';
       $('rail-badge').classList.add('is-hidden');
     }
   }
@@ -255,7 +255,7 @@ export class Monitor {
     $('conj-count').textContent = fmtInt(total);
     $('conj-closest').textContent = Number.isFinite(closest) ? fmtRange(closest) : '–';
     $('conj-time').textContent = `${fmt(stats.hashMs, 1)} ms`;
-    // The headline numbers (top bar, badge on the rail) count real approaches only.
+    // The headline numbers (under the Monitor button; the badge on a phone's tab bar) count real approaches only.
     $('stat-pairs').textContent = fmtInt(stats.passing);
     const badge = $('rail-badge');
     badge.textContent = stats.passing > 99 ? '99+' : String(stats.passing);

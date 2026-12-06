@@ -13,18 +13,18 @@
 /* The rocket's picture: a column of its own on the left, beside the lines (as a plain grid item it
    took the first cell and pushed the name to the right and the status under it). */
 .launch-pick > .launch-rocket { grid-column: 1; grid-row: 1 / span 4; align-self: center; float: none; margin: 0; }
-.launch-name { grid-column: 2; min-width: 0; overflow-wrap: anywhere; color: var(--text); font-size: 12.5px; font-weight: 600; line-height: 1.35; }
-.launch-who, .launch-where { grid-column: 2 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; line-height: 1.4; color: var(--muted); }
-.launch-who { margin-top: 1px; color: rgba(220, 232, 246, 0.78); }
-.launch-when { grid-column: 2; min-width: 0; margin-top: 3px; font-size: 11.5px; color: var(--text); opacity: 0.86; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.launch-name { grid-column: 2; min-width: 0; overflow-wrap: anywhere; color: var(--text); font-size: 13px; font-weight: 600; line-height: 1.35; }
+.launch-who, .launch-where { grid-column: 2 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.launch-who { margin-top: 1px; color: rgba(245, 246, 247, 0.78); }
+.launch-when { grid-column: 2; min-width: 0; margin-top: 3px; font-size: 12px; color: var(--text); opacity: 0.86; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Tabular figures in the monospace face, so the ticking seconds do not make the line jiggle. */
-.launch-count { justify-self: end; margin-top: 3px; font: 11px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--amber); white-space: nowrap; }
+.launch-count { justify-self: end; margin-top: 3px; font: 12px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--amber); white-space: nowrap; }
 
 /* The status word: coloured only when it says something definite. */
-.launch-status { justify-self: end; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 9px; font-size: 10.5px; line-height: 16px; color: var(--muted); white-space: nowrap; }
+.launch-status { justify-self: end; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 9px; font-size: 12px; line-height: 16px; color: var(--muted); white-space: nowrap; }
 .launch-status.is-go { color: var(--ok); border-color: rgba(91, 227, 164, 0.45); }
-.launch-status.is-hold { color: var(--amber); border-color: rgba(255, 180, 84, 0.5); }
-.launch-status.is-flying { color: var(--cyan); border-color: rgba(127, 227, 255, 0.5); }
+.launch-status.is-hold { color: var(--amber); border-color: rgba(90, 162, 255, 0.5); }
+.launch-status.is-flying { color: var(--cyan); border-color: rgba(90, 162, 255, 0.5); }
 .launch-status.is-failed { color: var(--red); border-color: rgba(255, 77, 94, 0.5); }
 
 .launch-credit { margin-top: 8px; }
@@ -35,11 +35,11 @@
 .launch-list .launch-acts { flex: 1 1 100%; margin: 2px 0 10px 54px; }
 .launch-list li + li { border-top: 1px solid var(--line-soft); border-radius: 0; }
 
-/* Phones: the same sizes as the other rows inside a sheet (see section 6 of mobile.css). */
+/* Phones: the same sizes as the other rows inside a sheet (mobile.css, "inside a sheet"). */
 @media (max-width: 760px) {
   .launch-pick { gap: 3px 10px; padding: 10px 6px; }
-  .launch-name { font-size: 14.5px; }
+  .launch-name { font-size: 15px; }
   .launch-who, .launch-where, .launch-when { font-size: 13px; }
-  .launch-count { font-size: 12.5px; }
+  .launch-count { font-size: 13px; }
   .launch-status { font-size: 12px; line-height: 19px; }
 }

@@ -1,0 +1,529 @@
+/*
+ * The menu of 1.0.3 (the "Sidebar" layout the owner chose): floating capsules at the top, one
+ * labelled column of menus on the left joined to a full-height sidebar, a slim time capsule at
+ * the bottom, and a status line written straight on the picture.
+ *
+ * Imported by main.ts after style.css (the tokens, and everything a phone still uses as it was)
+ * and before mobile.css. Two parts:
+ *
+ *   1. The menus' own pieces (rows, pins, the Live list, the dome's tabs …). They are new markup,
+ *      so they are styled at every width: on a phone they show inside the same bottom sheets.
+ *   2. The controls in the new shapes, at every width; 3. the computer's layout, inside
+ *      `@media (min-width: 761px)`. Rules there are
+ *      written from `#hud` where a feature's stylesheet (loaded later) would otherwise win.
+ *
+ * The look, in one place: graphite surfaces, one accent (--accent) for state only, red for alerts,
+ * one warm tone (--warm) for "the clock is not the present"; Manrope; sentence case; panels 20–24 px
+ * round, controls fully round; stroke icons 1.7 px with round caps; a control under the pointer
+ * grows a little (scale 1.03–1.05). Nothing glows and nothing has a ring: the owner's rule.
+ */
+
+/* ================================================================ 1. the menus' pieces */
+
+.is-filtered-out { display: none !important; }
+
+/* ---- a row: an icon, a name, a short figure (Live, Tools, Help, Explore) ---- */
+.menu-list { display: grid; grid-template-columns: minmax(0, 1fr); }
+.row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 4px 0;
+  border: 0; background: none; color: var(--text); font: 600 15px/1.25 var(--font-ui); text-align: left; cursor: pointer;
+}
+.row > svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.row-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: transform var(--fast); transform-origin: left center; }
+.row-name small { display: block; overflow: hidden; text-overflow: ellipsis; font: 500 12px/1.35 var(--font-ui); color: var(--muted); }
+.row-v { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px var(--font-ui); color: var(--muted); }
+.row-v:empty { display: none; }
+.row:hover .row-name, .row:focus-visible .row-name { transform: scale(1.03); }
+.row[aria-pressed='true'], .row[aria-pressed='true'] > svg { color: var(--accent); }
+#record[aria-pressed='true'], #record[aria-pressed='true'] > svg { color: var(--red); }
+.row.row-quiet { min-height: 34px; font-size: 13px; color: var(--muted); }
+.row.row-quiet:hover { color: var(--text); }
+.row kbd { flex: none; }
+.menu-empty { margin: 14px 0 0; }
+
+/* A menu shows its list of rows, or the one section opened from it (ui/sidebar.ts). */
+section[data-menu].has-open .menu-list, section[data-menu].has-open .side-filter, section[data-menu].has-open .panel-foot { display: none; }
+section[data-menu] .sec { padding: 0; border: 0; }
+section[data-menu] .sec > summary { display: none; } /* the panel's heading says which section it is */
+.side-back {
+  display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none;
+  color: var(--muted); font: 600 13px var(--font-ui); cursor: pointer;
+}
+.side-back svg, .side-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.side-back:hover { color: var(--text); }
+.panel-head > .side-back:first-child { flex: none; }
+.panel-head h2 { flex: 1 1 auto; min-width: 0; }
+.head-note { flex: none; font: 500 13px var(--font-ui); color: var(--muted); white-space: nowrap; }
+.head-note:empty { display: none; }
+
+/* What exists only at the Earth: a tiny globe and the word, away from the Earth only. */
+.earth-tag { flex: none; display: none; align-items: center; gap: 4px; font: 500 12px var(--font-ui); color: var(--muted); }
+.earth-tag svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+body.away .earth-tag { display: inline-flex; }
+body.away .row[data-earth] .row-v { display: none; } /* its figure is the Earth's: the tag says where it lives instead */
+.foot-note { display: flex; align-items: center; gap: 8px; font: 500 12px var(--font-ui); color: var(--muted); }
+.foot-note svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+body:not(.away) .foot-note.away-only { display: none; }
+
+/* A tool and its pin (kept in the time bar while pinned). */
+.tool-item { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.tool-item > .row { flex: 1 1 auto; min-width: 0; width: auto; }
+.pin {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: var(--muted); opacity: 0; cursor: pointer; transition: opacity var(--fast), transform var(--fast), color var(--fast);
+}
+.pin svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tool-item:hover .pin, .pin:focus-visible, .pin[aria-pressed='true'] { opacity: 1; }
+.pin:hover { color: var(--text); transform: scale(1.05); }
+.pin[aria-pressed='true'] { color: var(--accent); }
+.pin[aria-pressed='true'] svg { fill: currentColor; }
+@media (pointer: coarse) { .pin { opacity: 0.7; } }
+
+/* The filter field of Tools and Layers, and the way to the search from Explore on the solar system. */
+.side-filter, .side-find {
+  flex: none; display: flex; align-items: center; gap: 8px; height: 36px; margin: 12px 20px 0; padding: 0 12px;
+  border: 0; border-radius: 999px; background: var(--lift); color: var(--muted); font: 500 13px var(--font-ui);
+}
+.side-filter svg, .side-find svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.side-filter input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; outline: none; }
+.side-filter input::placeholder { color: var(--muted); }
+.side-filter input::-webkit-search-cancel-button { display: none; }
+.side-filter:focus-within { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.side-find { width: 100%; margin: 0 0 6px; cursor: text; text-align: left; }
+.side-find span { flex: 1; }
+.side-find:hover { color: var(--text); }
+
+/* Explore on the solar system: the worlds as a grid of globes, only when asked for. */
+.world-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 6px; margin-top: 6px; }
+.world-grid.is-hidden { display: none; }
+.world-grid .ws-tile { transition: transform var(--fast); }
+.world-grid .ws-tile:hover { transform: scale(1.05); color: var(--text); }
+#system-worlds-open[aria-expanded='true'] .row-v { color: var(--text); }
+
+/* ---- Live: now, and coming up (features/bell.ts draws into #bell-list) ---- */
+.bell-dot {
+  position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+  background: var(--accent); color: var(--ink); font: 700 12px/16px var(--font-ui); text-align: center; pointer-events: none;
+}
+.bell-dot:empty { min-width: 8px; width: 8px; height: 8px; padding: 0; top: 0; right: 4px; }
+.bell-dot.is-hidden { display: none; }
+#bell-list { margin-bottom: 4px; }
+#bell-list:empty { display: none; }
+.bell-head { display: flex; align-items: center; gap: 8px; margin: 18px 0 4px; font: 600 13px var(--font-ui); color: var(--muted); }
+#bell-list > .bell-head:first-child { margin-top: 0; }
+.bell-count { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--accent); color: var(--ink); font: 700 12px/16px var(--font-ui); text-align: center; }
+.bell-row {
+  display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 7px 0; border: 0; background: none;
+  color: var(--text); text-align: left; cursor: pointer;
+}
+.bell-icon { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; color: var(--text); }
+.bell-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.bell-row.is-alert .bell-icon { color: var(--accent); }
+.bell-text { display: grid; gap: 1px; min-width: 0; flex: 1; transition: transform var(--fast); transform-origin: left center; }
+.bell-row:hover .bell-text, .bell-row:focus-visible .bell-text { transform: scale(1.03); }
+.bell-text b { display: flex; align-items: center; gap: 7px; font: 600 15px/1.3 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bell-text span { font: 500 13px/1.35 var(--font-ui); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bell-pulse { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+/* Coming up: a date column, a node on a hairline, then the words. */
+.bell-row.is-next, .bell-row:has(.bell-when) { position: relative; gap: 0; }
+.bell-when { flex: none; display: grid; width: 64px; padding-right: 0; text-align: right; }
+.bell-when span { font: 500 13px/1.3 var(--font-ui); color: var(--muted); }
+.bell-when b { font: 700 13px/1.35 var(--font-ui); color: var(--text); }
+.bell-node { flex: none; position: relative; align-self: stretch; width: 32px; }
+.bell-node::before { content: ''; position: absolute; left: 50%; top: -7px; bottom: -7px; width: 1px; background: var(--line); }
+.bell-node::after { content: ''; position: absolute; left: 50%; top: 5px; width: 8px; height: 8px; margin-left: -4px; box-sizing: border-box; border: 1.5px solid var(--muted); border-radius: 50%; background: var(--solid-strong); }
+.bell-chev { flex: none; align-self: center; width: 7px; height: 7px; margin-right: 4px; border-right: 1.7px solid var(--muted); border-bottom: 1.7px solid var(--muted); transform: rotate(45deg) translateY(-2px); transition: transform 160ms ease; }
+.bell-group.is-open .bell-chev { transform: rotate(-135deg) translateY(-1px); }
+.bell-sub { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 8px 32px; }
+.bell-chip { display: grid; gap: 1px; padding: 6px 12px; border: 0; border-radius: 14px; background: var(--lift); color: var(--text); text-align: left; cursor: pointer; transition: transform var(--fast); }
+.bell-chip:hover { transform: scale(1.03); }
+.bell-chip b { font: 600 13px var(--font-ui); }
+.bell-chip span { font: 500 12px var(--font-ui); color: var(--muted); }
+.bell-source { flex-basis: 100%; margin-top: 2px; font: 500 12px var(--font-ui); color: var(--accent); text-decoration: none; }
+.bell-source:hover { text-decoration: underline; }
+.bell-empty { margin: 0; padding: 4px 0 8px; font-size: 13px; color: var(--muted); }
+/* The notifications switch: the foot of the Live menu. */
+.panel-foot { flex: none; padding: 10px 20px 12px; border-top: 1px solid var(--line); }
+.panel-foot.is-hidden, .panel-foot:empty { display: none; }
+.bell-notify { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 36px; padding: 0; border: 0; background: none; color: var(--text); font: 600 15px var(--font-ui); text-align: left; cursor: pointer; }
+.bell-notify svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.bell-notify > span:not(.bell-switch) { flex: 1; }
+.bell-switch { flex: none; position: relative; width: 40px; height: 24px; border-radius: 999px; background: #44474d; transition: background 160ms ease; }
+.bell-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--text); transition: transform 160ms ease; }
+.bell-notify.is-on .bell-switch { background: var(--accent); }
+.bell-notify.is-on .bell-switch::after { transform: translateX(16px); }
+
+/* ---- the dome's page of the Tools menu (features/dome.ts) ---- */
+.dome-panel .dome-head { margin: 0 0 12px; }
+.dome-panel .dome-state { display: flex; align-items: center; gap: 8px; min-height: 0; margin: 0; font: 600 15px/1.35 var(--font-ui); color: var(--muted); }
+.dome-panel .dome-state::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #5d6066; }
+.dome-panel .dome-state.is-on { color: var(--text); }
+.dome-panel .dome-state.is-on::before { background: var(--accent); }
+.dome-panel .dome-out { margin: 2px 0 0 16px; font: 500 13px/1.4 var(--font-ui); color: var(--muted); font-variant-numeric: tabular-nums; }
+.dome-panel .dome-out:empty { display: none; }
+/* Freeze is a switch (on: the dome keeps its picture); Cut is the one button under it. */
+.dome-panel .dome-freeze > span { display: grid; gap: 1px; }
+.dome-panel .dome-freeze small { font: 500 12px/1.3 var(--font-ui); color: var(--accent); }
+.dome-panel .dome-freeze small:empty { display: none; }
+.dome-panel .dome-cut { width: 100%; margin-top: 8px; }
+.dome-panel .dome-open { width: 100%; }
+.dome-panel .dome-pair { margin-top: 8px; }
+.dome-panel .dome-pair .btn { flex: 1 1 0; }
+.dome-panel .dome-tabs { margin-top: 16px; }
+.dome-panel .dome-tab[hidden] { display: none; }
+.dome-panel .dome-tab > .group-label:first-child { margin-top: 16px; }
+
+/* ---- "a filter is on": the same graphite as everything else, the count in white ---- */
+.filter-banner { background: var(--glass); color: var(--muted); border: 1px solid var(--line); }
+.filter-banner svg { fill: none; }
+.fb-text b { color: var(--text); }
+#fb-why { color: var(--muted); }
+#fb-why::before { content: none; }
+#fb-clear { background: var(--text); color: var(--ink); }
+#fb-clear:hover { background: #fff; }
+
+/* ================================================================ 2. the controls, at every width
+   Buttons, switches, chips, fields and the Layers rows in the shapes of the menu. A phone uses the
+   same ones a little larger (mobile.css, loaded after this file, gives them a finger's height). */
+
+/* ---- controls, in the new shapes (everything inside the tracker and its windows) ---- */
+.btn {
+  height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--lift);
+  font: 600 13px var(--font-ui); transition: transform var(--fast), background var(--fast), color var(--fast);
+}
+.btn:hover { background: #383a40; border-color: transparent; transform: scale(1.03); }
+.btn:active { transform: scale(0.98); }
+.btn:disabled, .btn:disabled:hover { background: var(--lift); transform: none; }
+.btn[aria-expanded='true'] { background: var(--lift); color: var(--accent); }
+.btn-primary { height: 44px; background: var(--text); color: var(--ink); font-size: 15px; }
+.btn-primary:hover { background: #fff; }
+.btn-primary:disabled:hover { background: var(--text); }
+.icon-btn { width: 36px; height: 36px; border: 0; border-radius: 50%; transition: transform var(--fast), color var(--fast), background var(--fast); }
+.icon-btn:hover { border-color: transparent; background: var(--lift); transform: scale(1.05); }
+kbd {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border: 0; border-radius: 6px;
+  background: var(--lift); color: var(--muted); font: 600 12px var(--font-ui);
+}
+.segmented { padding: 3px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.05); overflow: visible; }
+.segmented button { min-height: 30px; padding: 0 12px; border-radius: 999px; font: 600 13px var(--font-ui); transition: color var(--fast), background var(--fast), transform var(--fast); }
+.segmented button + button { border-left: 0; }
+.segmented button:hover { background: none; color: var(--text); transform: scale(1.03); }
+.segmented button.is-on { background: var(--lift); color: var(--text); }
+.set-row .segmented button { padding: 0 12px; }
+/* A switch: the same one for a layer, a setting, the monitor and the dome. */
+.row-toggle { min-height: 40px; font: 600 15px var(--font-ui); }
+.row-toggle:hover > span { color: var(--text); }
+.row-toggle input, .layer-tile input {
+  flex: none; position: relative; inset: auto; width: 40px; height: 24px; margin: 0; border: 0; border-radius: 999px;
+  background: #44474d; transition: background var(--fast);
+}
+.row-toggle input::before, .layer-tile input::before {
+  content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--text);
+  transition: transform var(--fast);
+}
+.row-toggle input:checked, .layer-tile input:checked { background: var(--accent); border: 0; }
+.row-toggle input:checked::before, .layer-tile input:checked::before { transform: translateX(16px); background: var(--text); }
+.row-toggle input:focus-visible, .layer-tile input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.switch { width: 40px; height: 24px; padding: 3px; border: 0; background: #44474d; }
+.switch i { width: 18px; height: 18px; background: var(--text); }
+.switch[aria-checked='true'] { background: var(--accent); border: 0; }
+.switch[aria-checked='true'] i { transform: translateX(16px); background: var(--text); }
+.set-row { min-height: 44px; font: 600 15px var(--font-ui); }
+#panel-settings .row-toggle { min-height: 40px; }
+.group-label, .pc-label { margin: 18px 0 4px; font: 600 13px var(--font-ui); color: var(--muted); }
+.panel-body > .group-label:first-child, .menu-list > .group-label:first-child { margin-top: 0; }
+.field-label, .note, .sec-help { font-size: 13px; }
+output { color: var(--text); font: 600 13px var(--font-ui); }
+.link, #browse-reset { color: var(--muted); font: 600 13px var(--font-ui); }
+.link:hover, #browse-reset:hover { color: var(--text); }
+
+/* ---- Layers: rows with switches ---- */
+.layer-tiles { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.layer-tile { min-height: 40px; padding: 0; gap: 12px; color: var(--text); }
+.layer-tile svg { order: 0; width: 20px; height: 20px; stroke-width: 1.7; color: var(--muted); }
+.layer-tile span { order: 1; flex: 1 1 auto; font: 600 15px var(--font-ui); color: var(--text); transition: transform var(--fast); transform-origin: left center; }
+.layer-tile small { order: 2; margin-left: 0; font: 500 13px var(--font-ui); color: var(--muted); }
+.layer-tile input { order: 3; }
+.layer-tile:hover span { transform: scale(1.03); }
+.layer-tile:hover input { border: 0; }
+.layer-tile input:checked ~ svg { color: var(--text); }
+
+/* ---- sections and lists inside the sidebar ---- */
+.dock-left .sec > summary { font: 600 13px var(--font-ui); }
+.dock-left .pc-list { border-top: 0; }
+.dock-left .pc-list button { min-height: 40px; padding: 6px 0; border-bottom: 0; align-items: center; font: 600 15px var(--font-ui); }
+.dock-left .pc-list b { font-weight: 600; transition: transform var(--fast); transform-origin: left center; }
+.dock-left .pc-list span { font: 500 13px var(--font-ui); }
+.dock-left .pc-list button:hover b { color: var(--text); transform: scale(1.03); }
+.dock-left .pc-chip { height: 32px; padding: 0 14px; border: 0; background: var(--lift); font: 600 13px var(--font-ui); transition: transform var(--fast); }
+.dock-left .pc-chip:hover { color: var(--text); transform: scale(1.03); }
+.dock-left .pc-label, #here-body > .pc-label:first-child { margin: 18px 0 4px; }
+#system-body > .pc-label:first-child { margin-top: 12px; }
+/* Chips (the notable objects, the types, the orbits) and text fields, in the round shapes. */
+.quick { gap: 6px; }
+.quick button { height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--lift); color: var(--text); font: 600 13px var(--font-ui); transition: transform var(--fast), background var(--fast); }
+.quick button:hover { background: #383a40; color: var(--text); border: 0; transform: scale(1.03); }
+.chip-grid { gap: 6px; }
+.chip { min-height: 36px; border: 0; border-radius: 999px; background: var(--lift); font: 600 13px var(--font-ui); transition: transform var(--fast), background var(--fast), opacity var(--fast); }
+.chip:hover { background: #383a40; border: 0; transform: scale(1.02); }
+.chip .count { font: 500 13px var(--font-ui); }
+.chip.is-off { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.orbit-grid .chip { padding: 0 14px; }
+.text-field > span { font-size: 13px; }
+.text-field input { height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--lift); font: 500 15px var(--font-ui); }
+.text-field input[type='number'] { font-family: var(--font-ui); }
+.text-field input:focus { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.dock-left .tabs { padding: 0 20px; border-bottom: 0; gap: 16px; }
+.dock-left .tabs button { flex: none; padding: 8px 0 6px; font: 600 13px var(--font-ui); }
+.dock-left .tabs button.is-on { border-bottom-color: var(--text); }
+.dome-panel .set-row > span { font: 500 13px var(--font-ui); color: var(--muted); }
+.dome-panel .group-label { margin-top: 18px; }
+.dome-open-row { gap: 8px; margin-top: 4px; }
+.dome-panel .dome-hold.is-on, .dome-panel .dome-link-reload.is-on { color: var(--accent); }
+.dome-link-row input { height: 36px; border: 0; border-radius: 999px; background: var(--lift); padding: 0 14px; }
+.dome-link { color: var(--muted); font: 600 13px var(--font-ui); }
+
+/* ================================================================ 3. a computer's layout */
+
+@media (min-width: 761px) {
+  #m-more { display: none; } /* a phone's fifth tab (the rule that lays out the column's buttons would show it) */
+  #m-find { display: none; } /* a phone's way to the search, in Explore (`.side-find` would show it; the field is in the top capsule here) */
+  /* ---- the top: two capsules, 16 px from the edges ---- */
+  #hud > .topbar {
+    top: 16px; left: 16px; right: 16px; height: 48px; padding: 0; gap: 16px; justify-content: space-between;
+    background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none;
+  }
+  .top-main, .top-actions {
+    display: flex; align-items: center; height: 48px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); pointer-events: auto;
+  }
+  .top-main { flex: 0 1 auto; min-width: 0; gap: 4px; padding: 0 8px 0 16px; }
+  .top-actions { flex: none; gap: 2px; padding: 0 6px; }
+  .brand { gap: 8px; margin-right: 12px; cursor: pointer; transition: transform var(--fast); }
+  .brand:hover { transform: scale(1.03); }
+  .brand .logo { width: 24px; height: 24px; }
+  .brand h1 { font: 700 17px var(--font-ui); letter-spacing: 0; }
+  .search { flex: none; width: clamp(220px, 25vw, 340px); min-width: 0; }
+  .search-icon { left: 13px; width: 16px; height: 16px; }
+  #search { height: 36px; padding: 0 36px 0 38px; border: 0; border-radius: 999px; background: var(--lift); font: 500 15px var(--font-ui); }
+  #search:focus { box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .search-key { right: 8px; }
+  .search-filter { right: 5px; height: 26px; border: 0; border-radius: 999px; background: var(--text); color: var(--ink); font-weight: 600; }
+  .search-filter:hover { background: #fff; }
+  #suggestions { top: calc(100% + 14px); left: -8px; padding: 8px; border: 1px solid var(--line); border-radius: 20px; background: var(--solid-strong); }
+  #suggestions li { padding: 6px 10px; border-radius: 12px; font-size: 15px; }
+  #suggestions li .note { font-size: 13px; }
+  #suggestions li.is-active { background: var(--lift); }
+  #suggestions .sug-head { font-size: 13px; }
+  #suggestions.is-examples li .name { font: 500 13px var(--font-raw); }
+  .topbar .path { height: 36px; margin-left: 4px; padding: 0; border: 0; background: none; }
+  .topbar .path-seg { height: 32px; padding: 0 10px; font: 500 15px var(--font-ui); transition: color var(--fast), transform var(--fast); }
+  .topbar .path-seg:hover { background: none; transform: scale(1.04); }
+  .topbar .path-seg.is-here { font-weight: 700; color: var(--text); }
+  .topbar .path-seg.is-next { color: var(--accent); }
+  .topbar .path-seg.is-next:hover { background: none; }
+  .topbar .path-sep { color: var(--muted); font-size: 15px; }
+  .topbar .path-seg:first-child svg { display: none; }
+  .topbar .path-esc { margin: 0 6px 0 2px; opacity: 1; }
+  .topbar .path-esc kbd { padding: 0 6px; border: 0; background: var(--lift); color: var(--muted); }
+  .top-actions .tool { width: 36px; height: 36px; border: 0; border-radius: 50%; color: var(--text); transition: transform var(--fast), background var(--fast); }
+  .top-actions .tool:hover { background: var(--lift); transform: scale(1.05); }
+  .top-actions .tool svg { width: 20px; height: 20px; stroke-width: 1.7; }
+  .yours { display: grid; gap: 0; padding: 0 12px 0 10px; }
+  #yours-go { font: 600 13px var(--font-ui); }
+
+  /* ---- the menu column ---- */
+  #hud > .rail {
+    top: 80px; bottom: 40px; left: 16px; width: 80px; padding: 8px 0; gap: 0; overflow: hidden auto; scrollbar-width: none;
+    border: 1px solid var(--line); border-radius: 24px; background: var(--glass);
+  }
+  #hud > .rail::-webkit-scrollbar { display: none; }
+  body.panel-open #hud > .rail { border-radius: 24px 0 0 24px; }
+  .rail .rail-btn, .rail .rail-view {
+    position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; padding: 6px 0 7px;
+    border: 0; background: none; color: var(--text); font: 600 12px/1.25 var(--font-ui);
+  }
+  .rail .rail-btn::before { content: none; }
+  .rail .rail-btn:hover, .rail .rail-view:hover, .rail .rail-btn.is-on { background: none; color: var(--text); }
+  .rail-pill { position: relative; display: grid; place-items: center; width: 44px; height: 30px; border-radius: 999px; transition: transform var(--fast), background var(--fast), color var(--fast); }
+  .rail .rail-pill svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .rail .rail-btn:hover .rail-pill, .rail .rail-view:hover .rail-pill { transform: scale(1.05); background: var(--lift); }
+  .rail .rail-btn.is-on .rail-pill { background: var(--text); color: var(--ink); }
+  .rail .rail-btn.is-on .rail-name { font-weight: 700; }
+  .rail .rail-view:active .rail-pill { background: var(--text); color: var(--ink); }
+  .rail-name { white-space: nowrap; }
+  .rail-sub { font: 500 12px/1.2 var(--font-ui); color: var(--muted); }
+  .rail-key { position: absolute; top: 3px; right: 8px; min-width: 0; height: auto; padding: 0; background: none; color: #9a9da4; font: 500 12px/1 var(--font-ui); }
+  .rail-rule { flex: none; height: 1px; margin: 8px 16px; background: var(--line); }
+  .rail .rail-badge { display: none; } /* the phone's count: here the words under "Monitor" say it */
+  #hud:has(#panel-conj.is-on) .rail-sub, .rail-btn[data-panel='conj'].is-screening .rail-sub { color: var(--text); }
+  /* A short window: the views keep their icons and lose their words. */
+  /* A window a little short for the whole column (a tablet on its side): less air between its items. */
+  @media (max-height: 860px) {
+    .rail .rail-btn, .rail .rail-view { gap: 2px; padding: 3px 0; }
+    .rail-rule { margin: 3px 16px; }
+    #hud > .rail { padding: 4px 0; }
+  }
+  @media (max-height: 800px) {
+    .rail .rail-view .rail-name { display: none; }
+    .rail .rail-view { padding: 4px 0; }
+  }
+
+  /* ---- the sidebar: joined to the column, as tall as it ---- */
+  #hud > .dock-left { top: 80px; bottom: 40px; left: 96px; width: var(--dock-left); }
+  .dock-left > .panel {
+    height: 100%; max-height: none; border: 1px solid var(--line); border-left: 0; border-radius: 0 24px 24px 0;
+    background: var(--glass); box-shadow: none; animation: side-in var(--fast) ease-out;
+  }
+  @keyframes side-in { from { opacity: 0; } }
+  .dock-left .panel-head { min-height: 0; gap: 8px; padding: 16px 14px 0 20px; border-bottom: 0; flex-wrap: wrap; }
+  .dock-left .panel-head h2 { flex: 1 1 auto; font: 700 22px/36px var(--font-ui); letter-spacing: -0.01em; }
+  .dock-left .panel-head > :first-child { flex: 1 1 auto; }
+  .dock-left .panel-head .side-back { flex: 1 0 100%; order: -1; height: 20px; margin: -4px 0 -2px -4px; }
+  .dock-left .panel-head .side-back.is-hidden { display: none; }
+  .dock-left > .panel > .panel-body { padding: 12px 20px 20px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
+  /* The fold of a list under the head or above the foot is soft, not a line. */
+  .dock-left > .panel:has(.panel-foot:not(.is-hidden):not(:empty)) > .panel-body { padding-bottom: 12px; }
+  #panel-objects .sec.is-flat { padding: 0; border-top: 0; }
+  #panel-objects .sec.is-flat + .sec.is-flat { margin-top: 18px; }
+
+  /* ---- the right: the card of what is selected ---- */
+  #hud > .dock-right { top: 80px; right: 16px; bottom: 40px; }
+  #hud #place-card { top: 80px; right: 16px; max-height: calc(100% - 120px); }
+  .dock-right > .panel, #place-card { border-radius: 24px; box-shadow: none; }
+
+  /* ---- the time capsule ---- */
+  #hud > .timebar {
+    --tb-left: 112px; --tb-right: 16px;
+    left: var(--tb-left); right: var(--tb-right); bottom: 40px; z-index: 3; width: auto; height: auto; padding: 0; transform: none;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+    pointer-events: none; container-type: inline-size;
+  }
+  body.panel-open #hud > .timebar { --tb-left: 492px; }
+  #hud:has(.dock-right > .panel:not(.is-hidden)) > .timebar, body.place-card-open #hud > .timebar { --tb-right: 412px; }
+  /* A narrow window (a tablet upright) has no room for the sidebar and a card side by side: the card
+     steps aside while the sidebar is open, and is back when it closes. */
+  @media (max-width: 1000px) {
+    body.panel-open #hud > .dock-right, body.panel-open #hud #place-card { display: none; }
+    body.panel-open #hud#hud > .timebar { --tb-right: 16px; } /* the id twice: to outweigh the rule above */
+  }
+  .timebar > * { pointer-events: auto; }
+  .timebar .tb-row {
+    display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 8px; min-width: 0;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  }
+  /* The day-long scrubber: a capsule of its own above, while the bar is pointed at (or always, with "quiet interface" off). */
+  .timebar .tl {
+    display: none; width: min(560px, 100cqw); height: 36px; padding: 0 16px; gap: 12px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  }
+  .timebar.is-open .tl, body:not(.quiet-ui) .timebar .tl { display: grid; }
+  .tl-end { font: 500 12px var(--font-ui); }
+  .tl-track input::-webkit-slider-thumb { width: 6px; border-radius: 3px; background: var(--text); }
+  .tl-track input::-moz-range-thumb { width: 6px; border-radius: 3px; background: var(--text); }
+  .tl-now, .tl-now::before { background: var(--accent); }
+  .timebar .transport { gap: 2px; }
+  .timebar .tb {
+    display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
+    color: var(--text); font: 600 13px var(--font-ui); transition: transform var(--fast), background var(--fast), color var(--fast);
+  }
+  .timebar .tb:hover { background: var(--lift); border-color: transparent; transform: scale(1.05); }
+  .timebar .tb svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .timebar .tb-text { display: none; }
+  .timebar #reverse { width: 36px; }
+  .timebar #reverse svg { width: 20px; height: 20px; fill: none; }
+  .timebar #reverse[aria-pressed='true'] { color: var(--warm); background: rgba(226, 170, 96, 0.16); border: 0; }
+  .timebar .play { width: 36px; height: 36px; margin: 0 2px; border: 0; background: var(--lift); transition: transform var(--fast), background var(--fast); }
+  .timebar .play:hover { background: #383a40; transform: scale(1.05); }
+  .timebar .play::before { box-sizing: content-box; width: 4px; height: 12px; border-left: 3px solid var(--text); border-right: 3px solid var(--text); }
+  .timebar .play.is-paused { background: rgba(226, 170, 96, 0.18); border: 0; }
+  .timebar .play.is-paused::before { width: 0; height: 0; border: 6px solid transparent; border-left: 10px solid var(--warm); border-right: 0; margin-left: 4px; }
+  .timebar .tb-left { flex: 0 1 auto; gap: 8px; overflow: hidden; }
+  .timebar .clock { display: grid; gap: 0; height: 44px; padding: 0 10px; border: 0; border-radius: 14px; text-align: left; transition: transform var(--fast), background var(--fast); }
+  .timebar .clock:hover { background: var(--lift); border-color: transparent; }
+  .timebar .clock span { font-family: var(--font-ui); }
+  .timebar #clock-time { min-width: 0; font: 700 17px/1.2 var(--font-ui); letter-spacing: 0; }
+  .timebar .clock-meta { display: flex; gap: 0; font: 500 12px/1.25 var(--font-ui); color: var(--muted); }
+  .timebar .clock-meta > span:first-child::after { content: ','; margin-right: 4px; }
+  .timebar .clock-meta span { font-size: 12px; }
+  .timebar .offset { margin-left: 4px; font: 600 12px var(--font-ui); }
+  .timebar #clock-input { height: 36px; border: 0; border-radius: 999px; background: var(--lift); font: 500 13px var(--font-ui); }
+  .timebar .clock-behind { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px var(--font-ui); color: var(--warm); }
+  .timebar .clock-behind:empty { display: none; }
+  .timebar .tb-right { flex: none; gap: 4px; }
+  .timebar #speeds { padding: 0; background: none; }
+  .timebar #speeds button { height: 32px; min-height: 0; padding: 0 10px; font: 600 13px var(--font-ui); color: var(--muted); }
+  .timebar #speeds button.is-on { background: var(--lift); color: var(--text); }
+  .timebar[data-direction='back'] #speeds button.is-on { background: rgba(226, 170, 96, 0.16); color: var(--warm); }
+  .timebar .now { display: flex; align-items: center; width: auto; min-width: 0; height: 32px; padding: 0 12px; border-radius: 999px; font: 700 13px var(--font-ui); }
+  .timebar .now.is-live { color: var(--text); }
+  .timebar .now.is-live::before { width: 8px; height: 8px; margin-right: 8px; background: var(--accent); }
+  .timebar .now:not(.is-live) { color: var(--warm); background: rgba(226, 170, 96, 0.16); border: 0; }
+  .timebar .now:not(.is-live):hover { background: rgba(226, 170, 96, 0.26); }
+  .tb-rule { flex: none; width: 1px; height: 24px; margin: 0 2px; background: var(--line); }
+  .tb-pins { flex: none; display: flex; align-items: center; gap: 2px; }
+  .tb-pins.is-empty, .tb-rule:has(+ .tb-pins.is-empty) { display: none; }
+  .tb-pin {
+    display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none;
+    color: var(--text); cursor: pointer; transition: transform var(--fast), background var(--fast), color var(--fast);
+  }
+  .tb-pin svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .tb-pin:hover { background: var(--lift); transform: scale(1.05); }
+  .tb-pin[aria-pressed='true'] { color: var(--accent); }
+  .tb-pin[data-tool='record'][aria-pressed='true'] { color: var(--red); }
+  #dome-chip:empty, #dome-chip:has(> [hidden]) { display: none; }
+  /* While a dome is on, its chip stands in for the dome's pin. */
+  .timebar:has(#dome-chip > .dome-remote:not([hidden])) .tb-pin[data-tool='dome'] { display: none; }
+  #dome-chip .dome-remote {
+    position: static; display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 4px 0 12px;
+    border: 0; border-radius: 999px; background: var(--lift); color: var(--muted); font: 600 13px var(--font-ui);
+  }
+  #dome-chip .dome-remote-name { color: var(--text); margin-right: 6px; }
+  #dome-chip .dome-remote-state { min-width: 0; margin-right: 6px; font-weight: 500; }
+  #dome-chip .dome-remote-state::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--accent); }
+  #dome-chip .dome-remote button { height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--text); font: 600 13px var(--font-ui); transition: transform var(--fast), background var(--fast), color var(--fast); }
+  #dome-chip .dome-remote button:hover:not(:disabled) { background: #44474d; transform: scale(1.03); }
+  #dome-chip .dome-remote button.is-on { background: var(--text); color: var(--ink); }
+  /* Tight (the sidebar and a card both open on a laptop): only what is needed to run the clock. */
+  @container (max-width: 700px) {
+    .timebar #speeds:not(:hover):not(:focus-within) button:not(.is-on) { display: none; }
+    .timebar .clock-behind, #dome-chip .dome-remote-state { display: none; }
+  }
+  @container (max-width: 560px) {
+    /* The date goes (the clock's tooltip and the scrubber still say it); the time and the transport stay whole. */
+    .timebar #step-back, .timebar #step-fwd, .timebar .clock-meta { display: none; }
+    .timebar .tb-left { flex: none; overflow: visible; }
+    .timebar .clock { height: 36px; padding: 0 8px; align-content: center; }
+    .timebar .tb-row { gap: 4px; }
+  }
+  /* Tighter still (a tablet with the sidebar and a card open): the clock, play, the speed and Now. */
+  @container (max-width: 400px) {
+    .timebar #reverse, .timebar .tb-rule, .timebar .tb-pins { display: none; }
+    .timebar .tb-row { gap: 2px; padding: 0 4px; }
+    .timebar .now { padding: 0 8px; }
+  }
+  /* A dome's chip is wide. Whenever the capsule cannot hold it beside the clock and the speeds
+     (a sidebar or a card open on a laptop), it rides above the capsule as one of its own. */
+  @container (max-width: 1040px) {
+    #dome-chip { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); }
+    #dome-chip .dome-remote { height: 44px; padding: 0 8px 0 16px; border: 1px solid var(--line); background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+    #dome-chip .dome-remote-state { display: inline; }
+  }
+  body.away .here-only:is(#speeds button) { display: none; }
+
+  /* ---- the status line: words on the picture, no bar ---- */
+  #hud > .statusbar {
+    left: 20px; right: 20px; bottom: 10px; height: 20px; padding: 0; gap: 18px; overflow: visible;
+    background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none;
+    font: 500 12px/20px var(--font-ui); color: var(--muted); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.8);
+    pointer-events: none;
+  }
+  .statusbar b { font-weight: 500; color: var(--muted); }
+  .statusbar > span { pointer-events: auto; }
+
+  /* What is said in the picture on the solar system stays clear of the capsule. */
+  #place-hud { bottom: 150px; }
+
+  /* The home page keeps its own look: nothing above may reach it. */
+}

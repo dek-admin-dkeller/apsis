@@ -45,7 +45,7 @@ import type { Body, BodyId, Craft, DeepData, DsnLink, Flyby, Motion, Site, Vec }
 import type { SearchHit } from './app.ts';
 import { isModelKind } from '../data/describe.ts';
 import { modelThumbnail } from '../render/satModels.ts';
-import { $, fmt, fmtInt, fmtKm, fmtKmS, getUnits, lengthUnit, lengthValue } from './dom.ts';
+import { $, fmt, fmtInt, fmtKm, fmtKmS, fmtPerHour, getUnits, lengthUnit, lengthValue } from './dom.ts';
 import { clockStamp, duration } from './inspector.ts';
 import { PlaceWatch } from './placeWatch.ts';
 
@@ -70,6 +70,12 @@ export interface PlacesHost {
   hoverCard(): boolean;
   /** The card has just been opened (phones: it starts at the sheets' normal height, as the inspector does). */
   cardOpened(): void;
+  /**
+   * Something with a card has been chosen (a craft, a landing site, a world from a list). A phone
+   * shows one sheet at a time and hides the card while a menu's sheet is open (mobile.css), so the
+   * host puts that sheet away, as choosing a satellite does at the Earth.
+   */
+  cardChosen(): void;
   /** Switch the screening cells on or off (one switch for the tracker and every place). */
   setGrid(on: boolean): void;
   toast(text: string): void;
@@ -190,11 +196,17 @@ function siteCraft(site: Site): Craft {
  * 0.003 of one.)
  */
 export function farText(km: number): string {
+  const [length, au] = farParts(km);
+  return au ? `${length} (${au})` : length;
+}
+
+/** The same distance as its two parts, for a card that writes the AU under the figure: ["169 million km", "1.13 AU"]. */
+function farParts(km: number): [string, string] {
   const value = lengthValue(km);
-  if (value < 1e6) return fmtKm(km);
-  const au = km / AU >= 0.5 ? ` (${auText(km)})` : '';
-  if (value < 1e9) return `${fmt(value / 1e6, value < 1e7 ? 2 : value < 1e8 ? 1 : 0)} million ${lengthUnit()}${au}`;
-  return `${fmt(value / 1e9, value < 1e10 ? 2 : 1)} billion ${lengthUnit()}${au}`;
+  if (value < 1e6) return [fmtKm(km), ''];
+  const au = km / AU >= 0.5 ? auText(km) : '';
+  if (value < 1e9) return [`${fmt(value / 1e6, value < 1e7 ? 2 : value < 1e8 ? 1 : 0)} million ${lengthUnit()}`, au];
+  return [`${fmt(value / 1e9, value < 1e10 ? 2 : 1)} billion ${lengthUnit()}`, au];
 }
 
 /** A distance in AU (astronomical units, the Earth–Sun distance): "1.52 AU", "166 AU". */
@@ -221,12 +233,54 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
   return node;
 }
 
+/**
+ * One large figure of the card. `set` takes the text whole from the units helpers ("169 million
+ * km", "3.37 km/s", "1 h 12 min") and only sets it out: numbers large, the words between them small.
+ */
+class Figure {
+  readonly cell = el('div');
+  long = false; // too wide for a third of the card
+  changed: (() => void) | null = null;
+  private readonly value = el('dd');
+  private readonly under = el('dd', 'big-sub');
+  private said = '';
+
+  constructor(name: string) {
+    this.cell.append(el('dt', '', name), this.value, this.under);
+  }
+
+  set(text: string, under = ''): void {
+    if (this.said !== text) {
+      this.said = text;
+      this.value.replaceChildren(...text.split(' ').map((word, i) => {
+        const piece = (i > 0 ? ' ' : '') + word;
+        return /^[−-]?\d/.test(word) ? piece : el('small', '', piece);
+      }));
+      const long = text.length > 10;
+      if (long !== this.long) {
+        this.long = long;
+        this.changed?.();
+      }
+    }
+    if (this.under.textContent !== under) this.under.textContent = under;
+  }
+
+  /** A distance: the AU, where it is worth saying, goes underneath. */
+  far(km: number): void {
+    const [length, au] = farParts(km);
+    this.set(length, au);
+  }
+}
+
 export class Places {
   private readonly host: PlacesHost;
   private readonly place: SpaceView;
   private readonly map: SpaceView;
   private readonly card = $('place-card');
   private readonly here = $('panel-here');
+  private readonly system = $('panel-system'); // Explore on the solar system: the craft round the Sun, the worlds on request
+  private cardShift: [number, number] = [0, 0]; // how far the picture is moved aside for the card or caption
+  private side = 0; // and for a computer's open sidebar (a share of the width; negative = to the right)
   private readonly hud = $('place-hud');
   private readonly watcher: PlaceWatch;
   private readonly pathEl = $('path');
@@ -249,12 +303,6 @@ export class Places {
 
   constructor(host: PlacesHost) {
     this.host = host;
-    // Phones: the card scrolls as one page with its name pinned and its tabs pinned under the
-    // name (mobile rules in space.css); the tabs need the name block's real height.
-    const head = this.card.querySelector<HTMLElement>('.insp-head');
-    if (head && typeof ResizeObserver === 'function') {
-      new ResizeObserver(() => this.card.style.setProperty('--pc-head', `${head.offsetHeight}px`)).observe(head);
-    }
     const side = (view: () => SpaceView): SpaceHost => ({
       tags: $('space-tags'),
       onPick: (target) => this.pick(view(), target),
@@ -311,6 +359,7 @@ export class Places {
     this.place.setCraft(this.crafts, this.host.time());
     this.map.setCraft(this.crafts, this.host.time());
     if (this.spot === 'place') this.fillHere();
+    this.fillSystem();
   }
 
   /**
@@ -440,7 +489,7 @@ export class Places {
 
   /** The rail's "Monitor" button at a place: the close-approach monitor for the craft there. */
   toggleWatch(open: boolean): void {
-    this.watcher.toggle(open && this.spot !== 'tracker');
+    this.watcher.toggle(open && this.shownSpot !== 'tracker');
   }
 
   /** The Layers switches that apply away from the tracker (see SpaceOptions). */
@@ -532,7 +581,6 @@ export class Places {
     // One button, two tours: the Earth's autopilot in the tracker, the solar system's autoplay everywhere else.
     $('autopilot').title = away ? 'Autoplay: a tour of the solar system, world by world (A)' : 'Autopilot: a hands-free tour of the view (A)';
     document.body.classList.toggle('no-moons', spot === 'place' && !BODY_LIST.some((other) => other.parent === body || (BODIES[body].kind === 'moon' && other.id === BODIES[body].parent)));
-    this.here.classList.add('is-hidden');
     if (!away) this.show(null);
     this.drawPath();
   }
@@ -876,6 +924,14 @@ export class Places {
     return this.travel(body === 'earth' ? { kind: 'tracker' } : { kind: 'place', body });
   }
 
+  /**
+   * A phone: the card of the world the visitor is at. A computer opens it on arriving at a place;
+   * a phone keeps the picture clear and opens it when asked (the place pill's "About Mars").
+   */
+  showWorld(): void {
+    if (this.spot === 'place' && !this.busy) this.show({ kind: 'body', body: BODIES[this.hereBody] });
+  }
+
   /** For the autoplay: out to the whole solar system, and resolve once there. */
   visitSystem(): Promise<void> {
     return this.travel({ kind: 'map', focus: null });
@@ -1020,6 +1076,7 @@ export class Places {
 
   /** Look at one craft, wherever it is: in its body's place, or on the solar system if it is out between the planets. */
   showCraft(craft: Craft): void {
+    this.host.cardChosen(); // before the journey there: a phone's open sheet would hide both it and the card
     if (craft.motion.type === 'surface' && !craft.site) void loadRovers().then(() => this.placeRovers()); // stand it at the end of its path
     const target: Target = { kind: 'craft', craft };
     // An asteroid can only be shown around its pass: go to a little before its closest moment.
@@ -1038,6 +1095,7 @@ export class Places {
   private pick(view: SpaceView, target: Target | null): void {
     if (!view.where || (this.busy && view !== this.view(this.spot))) return;
     view.setFocus(target, this.host.time());
+    if (target) this.host.cardChosen();
     if (target) this.show(target);
     else if (view === this.place && !this.host.isPhone()) this.show({ kind: 'body', body: BODIES[this.hereBody] });
     else this.show(null);
@@ -1064,10 +1122,31 @@ export class Places {
   // ---- the list of what is here (the rail's "Objects" button, at a place) ------------------------
 
   /** Open or close the list; true if it is now open. */
-  toggleHere(open?: boolean): boolean {
-    const show = open ?? this.here.classList.contains('is-hidden');
-    this.here.classList.toggle('is-hidden', !show || this.spot !== 'place');
-    return show && this.spot === 'place';
+  toggleHere(open: boolean): void {
+    this.here.classList.toggle('is-hidden', !open || this.shownSpot !== 'place');
+    this.system.classList.toggle('is-hidden', !open || this.shownSpot !== 'map');
+  }
+
+  /**
+   * Explore on the solar system: the spacecraft in flight round the Sun. Not the planets: the
+   * picture is the menu there (a list of planets down the side was built and rejected).
+   */
+  private fillSystem(): void {
+    const crafts = this.crafts.filter((craft) => craft.centre === 'sun' && !craft.site && !craft.passing);
+    const into = $('system-body');
+    into.replaceChildren();
+    if (crafts.length > 0) into.append(el('h3', 'pc-label', 'Spacecraft round the Sun'), this.craftList(crafts));
+  }
+
+  /** A computer's sidebar is open over the left of the picture: keep what is looked at in the middle of the rest. */
+  setSide(x: number): void {
+    if (x === this.side) return;
+    this.side = x;
+    this.applyShift();
+  }
+  private applyShift(): void {
+    this.place.setShift(this.cardShift[0] + this.side, this.cardShift[1]);
+    this.map.setShift(this.cardShift[0] + this.side, this.cardShift[1]);
   }
 
   private fillHere(): void {
@@ -1133,9 +1212,8 @@ export class Places {
     }
     document.body.classList.toggle('place-card-open', !!target && !caption); // (a phone's world strip steps aside for the card)
     // Keep what is being looked at clear of the words: above a caption or a phone's card, beside a computer's card.
-    const shift: [number, number] = !target ? [0, 0] : caption ? [0, 0.09] : this.host.isPhone() ? [0, 0.17] : [0.07, 0];
-    this.place.setShift(...shift);
-    this.map.setShift(...shift);
+    this.cardShift = !target ? [0, 0] : caption ? [0, 0.09] : this.host.isPhone() ? [0, 0.17] : [0.07, 0];
+    this.applyShift();
     if (!target) return;
     if (target.kind === 'body' && caption) this.captionFor(target.body);
     else this.cardFor(target);
@@ -1175,13 +1253,29 @@ export class Places {
     }
   }
 
-  private cells(rows: [string, HTMLElement | string][]): HTMLElement {
-    const list = el('dl', 'telemetry');
+  /**
+   * The large figures at the top of a tab, as on a satellite's card (`.bigs`, ui/card.css): a quiet
+   * name, the number large with its unit small beside it, and a second unit underneath where there
+   * is one ("1.13 AU" under "169 million km"). Three to a row while every one is short; two when
+   * one is a distance in millions, so that a figure never breaks in the middle.
+   */
+  private bigs(figures: Figure[]): HTMLElement {
+    const list = el('dl', 'bigs');
+    list.append(...figures.map((figure) => figure.cell));
+    const fit = () => list.classList.toggle('is-two', figures.length < 3 || figures.some((figure) => figure.long));
+    for (const figure of figures) figure.changed = fit;
+    fit();
+    return list;
+  }
+
+  /** The quiet rows under them: a name on the left, the value on the right, a note under the value. */
+  private rows(rows: [string, HTMLElement | string][]): HTMLElement {
+    const list = el('dl', 'rows');
     for (const [name, value] of rows) {
-      const cell = el('div'), dd = el('dd');
+      const row = el('div'), dd = el('dd');
       dd.append(value);
-      cell.append(el('dt', '', name), dd);
-      list.append(cell);
+      row.append(el('dt', '', name), dd);
+      list.append(row);
     }
     return list;
   }
@@ -1205,9 +1299,16 @@ export class Places {
     const body = target.kind === 'body' ? target.body : null;
     const title = craft ? craft.wiki : body!.wiki;
     $('pc-name').textContent = craft ? craft.name : body!.name;
-    $('pc-kind').textContent = craft ? (craft.agency ? `${craft.role} · ${craft.agency}` : craft.role) : kindText(body!);
-    const dot = $('pc-dot');
-    dot.style.color = craft ? (craft.site ? '#c3dcff' : craft.passing ? '#d9c6b0' : craft.status === 'silent' ? '#9fb0c8' : '#ffb454') : `rgb(${body!.color.map((c) => Math.round(c * 255)).join(',')})`;
+    $('pc-kind').textContent = craft ? craft.role : kindText(body!);
+    // The status line of a satellite's card: a dot and the status, then who runs it. A world has none.
+    const sub = $('pc-sub');
+    sub.replaceChildren();
+    if (craft) {
+      const state = el('span', `insp-state${craft.site || craft.passing || craft.status === 'silent' ? '' : ' is-ok'}`,
+        craft.site ? `Landed ${dayText(craft.launched)}` : craft.passing ? 'Passing' : craft.status === 'silent' ? 'Silent' : 'Operational');
+      sub.append(state);
+      if (craft.agency) sub.append(el('span', '', craft.agency));
+    }
     const wiki = $<HTMLAnchorElement>('pc-wiki');
     if (title) wiki.href = wikiLink(title);
     else wiki.removeAttribute('href');
@@ -1215,8 +1316,6 @@ export class Places {
     // The picture: the article's own photograph, for a craft (no photograph of a world beats the one on screen).
     const hero = $('pc-hero'), photo = $<HTMLImageElement>('pc-photo');
     hero.classList.add('is-hidden');
-    $('pc-tag').textContent = craft ? craft.role : '';
-    $('pc-status').textContent = craft ? (craft.site ? dayText(craft.launched) : craft.passing ? 'Passing' : craft.status === 'silent' ? 'Silent' : 'Operational') : '';
     let extract = '';
     let showExtract: (() => void) | null = null;
     if (title) {
@@ -1253,7 +1352,7 @@ export class Places {
       this.live = null;
       showExtract = null;
       tabs[index][1](into);
-      into.scrollTop = 0;
+      $('pc-scroll').scrollTop = 0;
       this.refreshLive();
     };
     bar.replaceChildren();
@@ -1271,20 +1370,27 @@ export class Places {
     const here = this.spot === 'place' && this.hereBody === body.id;
     return [
       ['Now', (into) => {
-        const distance = el('span'), light = el('span'), fromSun = el('span'), sunLight = el('span');
-        // (For our own Moon "from its planet" is "from Earth", which the first cell already says.)
+        // (For our own Moon "from its planet" is "from Earth", which the first figure already says.)
         const parent = body.parent && body.parent !== 'sun' && body.parent !== 'earth' ? BODIES[body.parent] : null;
-        const rows: [string, HTMLElement | string][] = [];
-        if (body.id !== 'earth') rows.push(['From Earth', distance], ['Light takes', light]);
-        if (body.id !== 'sun') rows.push([parent ? `From ${parent.name}` : 'From the Sun', fromSun], ['Sunlight takes', sunLight]);
-        into.append(this.cells(rows));
+        const distance = new Figure('From Earth'), fromSun = new Figure(parent ? `From ${parent.name}` : 'From the Sun');
+        const light = el('span'), sunLight = el('span');
+        const figures: Figure[] = [], rows: [string, HTMLElement | string][] = [];
+        if (body.id !== 'earth') {
+          figures.push(distance);
+          rows.push(['Light from there takes', light]);
+        }
+        if (body.id !== 'sun') {
+          figures.push(fromSun);
+          rows.push(['Sunlight takes', sunLight]);
+        }
+        into.append(this.bigs(figures), this.rows(rows));
         const a: Vec = [0, 0, 0];
         this.live = () => {
           const t = this.host.time();
           if (body.id !== 'earth') {
             const p = bodyRelative(body.id, 'earth', t, a);
             const km = Math.hypot(p[0], p[1], p[2]);
-            distance.textContent = farText(km);
+            distance.far(km);
             light.textContent = duration((km / LIGHT_KM_S) * 1000);
           }
           if (body.id !== 'sun') {
@@ -1293,9 +1399,9 @@ export class Places {
             sunLight.textContent = duration((sunKm / LIGHT_KM_S) * 1000);
             if (parent) {
               const q = bodyRelative(body.id, parent.id, t, a);
-              fromSun.textContent = farText(Math.hypot(q[0], q[1], q[2]));
+              fromSun.far(Math.hypot(q[0], q[1], q[2]));
             } else {
-              fromSun.textContent = farText(sunKm);
+              fromSun.far(sunKm);
             }
           }
         };
@@ -1344,32 +1450,53 @@ export class Places {
 
     tabs.push([site ? 'Site' : pass ? 'Pass' : 'Live', (into) => {
       const contact = el('p', 'pc-contact');
-      const distance = el('span'), light = el('span'), fromCentre = el('span'), speed = el('span'), sun = el('span');
-      const rows: [string, HTMLElement | string][] = [];
+      // (Round another world it is plainly "Speed", as on a satellite's card: the world it circles is the one meant.)
+      const distance = new Figure('From Earth'), speed = new Figure(pass || craft.centre === 'earth' ? 'Speed past Earth' : 'Speed'), signal = new Figure(site ? 'Light takes' : 'Its signal takes');
+      const fromCentre = new Figure(craft.centre === 'sun' ? 'From the Sun' : `Above ${centre.name}`);
+      const sun = el('span'), light = el('span'), pace = el('span'), far = el('span'), farAu = el('small');
+      const figures: Figure[] = [], rows: [string, HTMLElement | string][] = [];
       if (pass) {
-        rows.push(['From Earth', distance], ['Speed past Earth', speed], ['Closest', clockStamp(pass.timeMs)], ['Misses by', `${fmt(pass.distanceKm / MOON_KM, 1)} × the Moon`],
+        figures.push(distance, speed);
+        rows.push(['Closest', clockStamp(pass.timeMs)], ['Misses by', `${fmt(pass.distanceKm / MOON_KM, 1)} × the Moon`],
           ['Miss distance', fmtKm(pass.distanceKm)], ['Size', `${fmtInt(pass.sizeM[0])} – ${fmtInt(pass.sizeM[1])} m`]);
       } else if (motion.type === 'surface') {
-        rows.push(['Where', latLonText(motion.latDeg, motion.lonDeg)], ['Sun there now', sun], ['From Earth', distance], [site ? 'Light takes' : 'Its signal takes', light]);
+        figures.push(distance, signal);
+        rows.push(['Where', latLonText(motion.latDeg, motion.lonDeg)], ['Sun there now', sun]);
+      } else if (craft.centre === 'sun') {
+        figures.push(distance, fromCentre);
+        rows.push(['Speed past the Sun', pace], ['Its signal takes', light]);
+      } else if (craft.centre === 'earth') {
+        figures.push(distance, speed);
+        rows.push(['Its signal takes', light]);
       } else {
-        rows.push(['From Earth', distance], ['Its signal takes', light]);
-        if (craft.centre !== 'earth') rows.push([craft.centre === 'sun' ? 'From the Sun' : `Above ${centre.name}`, fromCentre]);
-        rows.push([`Speed past ${craft.centre === 'sun' ? 'the Sun' : centre.name}`, speed]);
+        // Round another world: height, speed and the signal's delay first, as a satellite's card has
+        // altitude, speed and period; how far that world is from here goes underneath.
+        const both = el('span');
+        both.append(far, farAu);
+        figures.push(fromCentre, speed, signal);
+        rows.push(['From Earth', both]);
       }
       const held = el('p', 'note');
-      into.append(contact, this.cells(rows), held);
+      into.append(contact, this.bigs(figures), this.rows(rows), held);
       const a: Vec = [0, 0, 0], b: Vec = [0, 0, 0], c: Vec = [0, 0, 0];
       this.live = () => {
         const t = this.host.time();
         const now = craftPosition(craft, t, a);
         const centreFromEarth = bodyRelative(craft.centre, 'earth', t, c);
         const km = Math.hypot(now.pos[0] + centreFromEarth[0], now.pos[1] + centreFromEarth[1], now.pos[2] + centreFromEarth[2]);
-        distance.textContent = farText(km);
-        light.textContent = duration((km / LIGHT_KM_S) * 1000);
+        const [length, au] = farParts(km);
+        distance.set(length, au);
+        far.textContent = length;
+        farAu.textContent = au;
+        const delay = duration((km / LIGHT_KM_S) * 1000);
+        signal.set(delay);
+        light.textContent = delay;
         const r = Math.hypot(now.pos[0], now.pos[1], now.pos[2]);
-        fromCentre.textContent = farText(craft.centre === 'sun' ? r : Math.max(0, r - centre.radiusKm));
+        fromCentre.far(craft.centre === 'sun' ? r : Math.max(0, r - centre.radiusKm));
         const next = craftPosition(craft, t + 1000, b).pos;
-        speed.textContent = fmtKmS(Math.hypot(next[0] - now.pos[0], next[1] - now.pos[1], next[2] - now.pos[2]));
+        const kmS = Math.hypot(next[0] - now.pos[0], next[1] - now.pos[1], next[2] - now.pos[2]);
+        speed.set(fmtKmS(kmS), fmtPerHour(kmS));
+        pace.textContent = fmtKmS(kmS);
         held.textContent = !now.held ? '' : pass ? 'Its path is only known for a few days either side of the pass.' : 'Outside the span its path is predicted for: shown where the prediction ends.';
         if (motion.type === 'surface' && r > 0) {
           // How high the Sun stands there: the angle between "straight up" at the spot and the Sun.
@@ -1382,18 +1509,18 @@ export class Places {
         const names = new Set(craft.dsn.map((name) => name.toUpperCase()));
         const link = this.links.find((candidate) => names.has(candidate.craft.toUpperCase()) && (candidate.up || candidate.down));
         contact.className = `pc-contact ${link ? 'is-live' : ''}`;
-        const said = link ? `In contact now · ${link.site} ${link.dish} ${link.up && link.down ? 'sending and receiving' : link.down ? 'receiving' : 'sending'}` : '';
+        const said = link ? `In contact now with ${link.site} ${link.dish}, ${link.up && link.down ? 'sending and receiving' : link.down ? 'receiving' : 'sending'}` : '';
         // Rebuilt only when it changes (this runs twice a second), so the link stays clickable.
         if (contact.dataset.said !== said) {
           contact.dataset.said = said;
           contact.replaceChildren();
           if (link) {
-            const source = el('a', 'pc-source', 'NASA DSN Now ↗');
+            const source = el('a', 'pc-source', 'NASA DSN Now');
             source.href = DSN_NOW_URL;
             source.target = '_blank';
             source.rel = 'noopener noreferrer';
             source.title = 'Where this comes from: NASA’s live Deep Space Network page';
-            contact.append(`${said} · `, source);
+            contact.append(el('span', '', said), source);
           }
         }
       };
@@ -1425,7 +1552,7 @@ export class Places {
       }]);
     }
 
-    tabs.push([site || pass ? 'About' : 'Record', (into) => {
+    tabs.push([site || pass ? 'About' : 'Facts', (into) => {
       const rows: [string, HTMLElement | string][] = [];
       if (site) rows.push(['Landed', `${dayText(craft.launched)} (${fmtInt(yearsSince(craft.launched, now0))} years ago)`]);
       else if (!pass) rows.push(['Launched', `${dayText(craft.launched)} (${fmtInt(yearsSince(craft.launched, now0))} years ago)`]);

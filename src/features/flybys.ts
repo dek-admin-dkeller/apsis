@@ -91,7 +91,7 @@ export function installFlybys(app: App): void {
       return item;
     }));
     const month = flybys.filter((f) => f.timeMs > now && f.timeMs < now + 30 * DAY_MS).length;
-    sectionNote(body, month > 0 ? String(month) : '');
+    sectionNote(body, month > 0 ? `${month} this month` : '');
     note.textContent = shown.length > 0
       ? `${month} in the next 30 days come within ${fmtCompact(lengthValue(LISTED_WITHIN_KM))} ${lengthUnit()}. Sizes are estimates from brightness.`
       : 'No close fly-bys are listed for the coming weeks.';

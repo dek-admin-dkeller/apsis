@@ -1,0 +1,204 @@
+/*
+ * Every window that is not the sidebar or a card, in the 1.0.3 look (graphite, Manrope, round
+ * controls, one accent, no glows): How it works, Keyboard shortcuts, About, Share, the spacecraft
+ * catalogue, the contact timeline, the tour and autopilot captions, the first-person banner, the
+ * hover card, the search suggestions and the toast.
+ *
+ * It only restyles: every id and class here belongs to the file that builds the window
+ * (index.html, ui/gallery.ts, ui/contacts.ts, ui/tour.ts, ui/cinema.ts, render/firstPerson.ts).
+ * Selectors start at `body` so they win over those files' own stylesheets, which load later.
+ * A computer only: a phone keeps its sheets (mobile.css) until its own pass.
+ */
+@media (min-width: 761px) {
+  /* ---- a window over the page ---- */
+  body .overlay { padding: 24px; background: rgba(8, 8, 10, 0.62); }
+  body .overlay > .panel { border: 0; border-radius: 28px; background: var(--solid-strong); box-shadow: none; }
+  body .overlay > .panel > .panel-head { min-height: 0; padding: 20px 16px 10px 24px; border-bottom: 0; background: none; }
+  body .overlay .panel-head h2 { font: 700 22px/28px var(--font-ui); letter-spacing: -0.01em; }
+  body .overlay .panel-head .muted, body .overlay .panel-head small { font: 500 13px var(--font-ui); color: var(--muted); }
+  /* The way out: a round button with a drawn cross (the markup still holds a "×"). */
+  body .overlay .icon-btn, body .fb-card-close {
+    flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none;
+    color: var(--muted); transition: transform var(--fast), color var(--fast), background var(--fast);
+  }
+  body .overlay .icon-btn:hover, body .fb-card-close:hover { color: var(--text); background: var(--hover); transform: scale(1.05); }
+  body .overlay .icon-btn:not(:has(svg)), body .fb-card-close { font-size: 0; }
+  body .overlay .icon-btn:not(:has(svg))::before, body .fb-card-close::before {
+    content: ''; width: 20px; height: 20px; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  body .overlay .note { font: 500 13px/1.5 var(--font-ui); color: var(--muted); }
+  body kbd {
+    display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border: 0; border-radius: 8px;
+    background: var(--lift); color: var(--text); font: 600 12px var(--font-ui);
+  }
+
+  /* ---- How it works ---- */
+  body .doc { grid-template-columns: 232px minmax(0, 1fr); }
+  body .doc-nav { gap: 2px; padding: 24px 12px 20px; border-right: 0; background: rgba(255, 255, 255, 0.03); }
+  body .doc-brand { margin: 0 0 14px 12px; font: 700 17px/24px var(--font-ui); }
+  body .doc-nav a { padding: 0 12px; border-left: 0; border-radius: 999px; font: 600 13px/32px var(--font-ui); color: var(--muted); transition: transform var(--fast), color var(--fast), background var(--fast); transform-origin: left center; }
+  body .doc-nav a:hover { color: var(--text); background: none; transform: scale(1.03); }
+  body .doc-nav a.is-on { color: var(--text); background: var(--lift); border: 0; }
+  body .doc-main { padding: 28px 36px 44px; font: 500 15px/1.6 var(--font-ui); }
+  body .doc-main h2 { margin-bottom: 10px; font: 700 22px/28px var(--font-ui); letter-spacing: -0.01em; }
+  body .doc-main section > p, body .doc-table td, body .doc-list { color: #d3d5d9; }
+  body .doc-main section { border-top-color: var(--line); }
+  body .doc-close { top: 0; margin: -8px -16px 0 14px; background: var(--solid-strong); }
+  body .doc-facts { gap: 8px; border: 0; background: none; }
+  body .doc-facts > div { padding: 14px 16px; border: 0; border-radius: 16px; background: var(--cell); }
+  body .doc-facts b { font: 700 22px/28px var(--font-ui); color: var(--text); }
+  body .doc-facts span { font: 500 13px/1.4 var(--font-ui); }
+  body .doc-figure { border: 0; border-radius: 16px; background: var(--cell); }
+  body .doc-toggle { border: 0; border-radius: 16px; background: var(--cell); }
+  body .doc-main i { font-family: var(--font-raw); color: var(--text); }
+  body .doc-main code { font-family: var(--font-raw); }
+
+  /* ---- Keyboard shortcuts ---- */
+  body .keys-card { width: min(560px, 100%); }
+  body .keys-crew { margin: 0 24px 4px; }
+  body .keys { padding: 0 24px; }
+  body .keys:last-child { padding-bottom: 24px; }
+  body .keys > div { grid-template-columns: 148px minmax(0, 1fr); align-items: center; min-height: 36px; padding: 4px 0; border-bottom: 0; }
+  body .keys dt { font: 600 13px var(--font-ui); color: var(--text); }
+  body .keys dd { font: 500 13px/1.4 var(--font-ui); color: var(--muted); }
+  body .keys-group { margin: 14px 24px 2px; font: 600 13px var(--font-ui); color: var(--muted); }
+
+  /* ---- About and credits ---- */
+  body .about-card { width: min(620px, 100%); }
+  body .about-body { gap: 12px; padding: 4px 24px 24px; font: 500 13px/1.55 var(--font-ui); }
+  body .about-body > p:first-child { font-size: 15px; }
+  body .about-body h3 { margin-top: 10px; font: 600 13px var(--font-ui); color: var(--muted); }
+  body .about-body a, body .about-maps summary { color: var(--accent); text-decoration: none; }
+  body .about-body a:hover { text-decoration: underline; }
+  body .about-links { gap: 8px; }
+  body .about-links .link { height: 32px; padding: 0 14px; border-radius: 999px; background: var(--lift); color: var(--text); font: 600 13px var(--font-ui); text-decoration: none; transition: transform var(--fast), background var(--fast); }
+  body .about-links .link:hover { background: #383a40; transform: scale(1.03); }
+  body .about-warn { padding: 12px 16px; border: 0; border-radius: 16px; background: var(--cell); color: var(--text); }
+  body .about-body .credits > div { padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+  body .about-body .credits dt { color: var(--muted); font: 500 13px/1.5 var(--font-ui); }
+  body .about-body .credits dd { color: var(--text); font: 500 13px/1.5 var(--font-ui); }
+
+  /* ---- Share ---- */
+  body .share-body { gap: 28px; padding: 8px 24px 24px; }
+  body #share-qr { border-radius: 16px; }
+  body .share-qr-box figcaption, body .share-label { font: 600 13px var(--font-ui); color: var(--muted); }
+  body .share-address { font: 700 clamp(17px, 1.8vw, 26px)/1.25 var(--font-ui); letter-spacing: -0.01em; }
+  body .share-link { padding: 10px 14px; border: 0; border-radius: 12px; background: var(--cell); font: 12px/1.5 var(--font-raw); }
+
+  /* ---- the search suggestions ---- */
+  body #suggestions { padding: 8px; border: 0; border-radius: 20px; background: var(--solid-strong); box-shadow: none; }
+  body #suggestions li { min-height: 40px; padding: 4px 10px; border-radius: 12px; font: 600 15px var(--font-ui); }
+  body #suggestions li.is-active, body #suggestions li:hover:not(.sug-head):not(.empty) { background: var(--lift); }
+  body #suggestions li .note { font: 500 13px var(--font-ui); }
+  body #suggestions .sug-head { padding: 10px 10px 4px; min-height: 0; font: 600 13px var(--font-ui); }
+  body #suggestions .sug-head:hover { background: none; }
+  body #suggestions li .thumb { width: 32px; height: 32px; border: 0; border-radius: 8px; background: var(--cell); }
+  body #suggestions.is-examples li .name { font: 600 15px var(--font-ui); }
+  body #suggestions .sug-icon { width: 32px; height: 32px; }
+  body #suggestions .sug-icon svg { width: 20px; height: 20px; stroke-width: 1.7; }
+
+  /* ---- the toast and the hover card ---- */
+  body #toast { padding: 0 16px; height: 36px; display: flex; align-items: center; border: 0; border-radius: 999px; background: var(--solid-strong); font: 600 13px var(--font-ui); bottom: 108px; }
+  body #tooltip { padding: 8px 14px 8px 8px; border: 0; border-radius: 16px; background: rgba(26, 27, 30, 0.9); box-shadow: none; }
+  body #tooltip .thumb { border-radius: 10px; background: var(--cell); }
+  body #tooltip .tip-text span { font: 500 12px/1.35 var(--font-ui); }
+  body #tooltip .tip-text .tip-name { font: 700 13px var(--font-ui); }
+  body #tooltip .tip-text .tip-live { color: var(--text); font: 600 12px var(--font-ui); font-variant-numeric: tabular-nums; }
+
+  /* ---- the tour (ui/tour.ts) ---- */
+  body .tour-ring { border: 1.5px solid var(--text); border-radius: 16px; box-shadow: 0 0 0 9999px rgba(8, 8, 10, 0.5); }
+  body .tour-card { width: min(360px, calc(100vw - 24px)); padding: 16px 20px 16px; gap: 8px; border: 0; border-radius: 24px; background: var(--solid-strong); box-shadow: none; }
+  body .tour-count, body .tour-skip { font: 600 12px var(--font-ui); color: var(--muted); }
+  body .tour-title { font: 700 17px/24px var(--font-ui); }
+  body .tour-body { font: 500 13px/1.55 var(--font-ui); color: #d3d5d9; }
+  body .tour-card :focus-visible { outline: 2px solid var(--text); }
+
+  /* ---- the autopilot's captions (ui/cinema.ts; the solar system's uses the same classes) ---- */
+  body .cinema-caption::before { width: 8px; height: 8px; margin-bottom: 12px; border-radius: 50%; background: var(--accent); }
+  body .cinema-title { font: 700 32px/1.15 var(--font-ui); letter-spacing: -0.01em; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.8); }
+  body .cinema-text { font: 500 17px/1.45 var(--font-ui); color: var(--text); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.8); }
+  body .cinema-hint { padding: 0 14px; height: 32px; display: flex; align-items: center; border: 0; background: rgba(26, 27, 30, 0.88); font: 600 13px var(--font-ui); }
+
+  /* ---- a first-person view's banner (render/firstPerson.ts) ---- */
+  body .fp-banner { top: 80px; gap: 12px; padding: 8px 8px 8px 20px; border: 0; border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: none; }
+  body .fp-title { font: 700 15px/20px var(--font-ui); }
+  body .fp-hint { font: 500 12px/16px var(--font-ui); }
+  body .fp-readout { padding-left: 12px; border-left: 1px solid var(--line); font: 600 13px var(--font-ui); color: var(--text); }
+  body .fp-note { color: var(--warm); }
+  body .fp-motion[aria-pressed='true'] { color: var(--ink); border: 0; background: var(--text); }
+}
+
+@media (min-width: 761px) {
+  /* ---- the spacecraft catalogue (ui/gallery.ts) ---- */
+  body .gal .panel-head { padding-left: 24px; }
+  body .gal-back { font: 700 22px/28px var(--font-ui); letter-spacing: -0.01em; transition: transform var(--fast); transform-origin: left center; }
+  body .gal-back.is-back:hover { transform: scale(1.03); }
+  body .gal-back.is-back::before, body .gal-back.is-back:hover::before { width: 18px; color: var(--muted); transform: none; }
+  body .gal-count { margin-right: 10px; font: 500 13px var(--font-ui); }
+  body .gal-grid { padding: 0 24px 24px; }
+  body .gal-heading { margin: 18px 0 8px; font: 600 13px var(--font-ui); }
+  body .gal-tiles { gap: 8px; padding: 0; }
+  body .gal-tile { margin: 0; border: 0; border-radius: 16px; background: var(--cell); transition: transform var(--fast), background var(--fast); }
+  body .gal-tile:hover { background: var(--lift); transform: scale(1.03); }
+  body .gal-tile:hover .gal-thumb img { transform: none; }
+  body .gal-tile:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  body .gal-name { font: 600 12px/1.3 var(--font-ui); }
+  body .gal-stage { background: radial-gradient(ellipse 60% 55% at 50% 46%, rgba(255, 255, 255, 0.07), transparent 70%), #141517; }
+  body .gal-step { width: 40px; height: 40px; background: var(--lift); color: var(--text); }
+  body .gal-step::before { display: none; }
+  body .overlay .gal-step { font-size: 20px; }
+  body .gal-foot { padding: 16px 24px 20px; border-top: 0; }
+  body .gal-caption { font: 700 22px/28px var(--font-ui); letter-spacing: -0.01em; }
+  body .gal-fact { font: 500 15px/1.5 var(--font-ui); color: #d3d5d9; }
+
+  /* ---- the contact timeline (ui/contacts.ts) ---- */
+  body .contacts-body { gap: 12px; padding: 4px 24px 24px; }
+  body .contacts-station { height: 32px; padding: 0 6px 0 14px; border: 0; background: var(--lift); font: 600 13px/32px var(--font-ui); }
+  body .contacts-station.is-home { padding-right: 14px; box-shadow: inset 0 0 0 1px var(--line-strong); background: none; }
+  body .contacts-station b { font-weight: 600; }
+  body .contacts-station span { font: 500 12px var(--font-ui); }
+  body .contacts-add .btn { height: 36px; }
+  body .contacts-form-note { color: var(--red); }
+  body .contacts-scroll { border: 0; border-radius: 16px; background: #141517; }
+  body .contacts-tip { padding: 8px 12px; border: 0; border-radius: 12px; box-shadow: none; background: var(--lift); font: 500 12px/1.45 var(--font-ui); }
+
+  /* ---- on the solar system: the world the camera has gone up to (words in the picture, no box) ---- */
+  body #ph-name { font: 700 32px/1.15 var(--font-ui); letter-spacing: -0.01em; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.8); }
+  body #ph-meta { margin-top: 6px; font: 500 13px/1.4 var(--font-ui); color: var(--text); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.8); }
+  body #ph-meta b { font: 600 13px var(--font-ui); }
+  body .ph-enter { border: 0; background: var(--text); color: var(--ink); font: 700 13px var(--font-ui); transition: transform var(--fast); }
+  body .ph-enter:hover { background: var(--text); border: 0; transform: scale(1.04); }
+  body .ph-enter kbd { height: 20px; min-width: 0; background: rgba(26, 27, 30, 0.12); color: var(--ink); }
+  body .ph-moons { font: 500 13px/2 var(--font-ui); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+  body .ph-moons button { padding: 2px 10px; font: 600 13px var(--font-ui); color: var(--text); transition: transform var(--fast); }
+  body .ph-moons button:hover { background: none; transform: scale(1.05); }
+}
+
+/*
+ * The sections of the Live and Tools menus (features/*.css, ui/designer.css …) at the sidebar's
+ * width. The accent is for state only (go, live, heard, the chosen one): a distance, a date or
+ * a countdown is a figure, and figures are white or grey.
+ */
+@media (min-width: 761px) {
+  body .bx-fig, body .launch-count { color: var(--text); font: 600 12px var(--font-ui); font-variant-numeric: tabular-nums; }
+  body .bx-3d { padding: 0 8px; border-radius: 999px; background: var(--lift); color: var(--text); }
+  body .launch-status { border: 0; border-radius: 999px; background: var(--lift); color: var(--muted); font: 600 12px/20px var(--font-ui); padding: 0 8px; }
+  body .launch-status.is-go, body .launch-status.is-flying { color: var(--accent); background: rgba(90, 162, 255, 0.14); border: 0; }
+  body .launch-status.is-hold { color: var(--warm); background: rgba(226, 170, 96, 0.14); border: 0; }
+  body .tonight-stale { color: var(--warm); }
+  body .growth-play[aria-pressed='true'] { border: 0; background: var(--text); color: var(--ink); }
+  body .growth.is-active .growth-year, body .growth.is-active .growth-count b, body .growth.is-pointing .growth-kinds b { color: var(--text); }
+  body .growth-all { border: 0; background: var(--lift); color: var(--text); }
+  body .growth-chart:has(.growth-slider:focus-visible) { outline: 2px solid var(--text); }
+  body .constellation-pills button.is-on { border: 0; background: var(--text); color: var(--ink); }
+  body .constellation-pills button.is-on .count { color: var(--ink); }
+  /* The designer: sentence-case headings, the round fields of the sidebar. */
+  body .designer .d-h { margin: 18px 0 6px; padding-top: 0; border-top: 0; font: 600 13px var(--font-ui); letter-spacing: 0; text-transform: none; }
+  body .designer .d-link { color: var(--muted); font: 600 13px var(--font-ui); }
+  body .designer .d-link:hover { color: var(--text); }
+  body .designer select, body .dock-left select { height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background-color: var(--lift); color: var(--text); font: 600 13px var(--font-ui); }
+  body .designer-list .sev-mid .sev { background: var(--warm); }
+  body .designer-list .sev-mid .dist b { color: var(--warm); }
+}

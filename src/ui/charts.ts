@@ -1,17 +1,67 @@
 /**
  * Small hand-drawn canvas charts for the inspector and the encounter panel. No chart
  * library: each function clears the canvas and draws one picture from plain arrays.
+ *
+ * Colours (1.0.3): the interface's own. The one accent draws the thing itself (a curve, the track
+ * ahead, a pass), white marks "now", grey is everything that only helps to read it, red is the
+ * alert distance. No amber and no cyan.
  */
 
 import { type Look, type Observer, type OrbitSeries, wrapLon } from '../data/ephemeris.ts';
 
-const CYAN = '#7fe3ff';
-const AMBER = '#ffb454';
+const ACCENT = '#5aa2ff';
 const RED = '#ff4d5e';
-const GRID = 'rgba(150, 185, 230, 0.12)';
-const MUTED = '#8296ae';
-const TEXT = '#dce8f6';
-const MONO = '11px "JetBrains Mono Variable", ui-monospace, monospace';
+const GRID = 'rgba(255, 255, 255, 0.08)';
+const MUTED = '#aeb1b7';
+const TEXT = '#f5f6f7';
+const INK = '#1a1b1e';
+const MONO = '500 11px "Manrope Variable", system-ui, sans-serif'; // (the name is historical: labels are in the interface's face)
+
+// ---- the calm world map under the ground track ------------------------------------------------
+//
+// Two tones and a quiet coast, made once from the water mask the globe already loaded
+// (textures/earth-water.png, white = sea): sea #202125, land #3A3D43. Equirectangular, 2:1,
+// longitude −180° on the left.
+const MAP_W = 720, MAP_H = 360;
+let calmMap: HTMLCanvasElement | null = null;
+let calmAsked = false;
+function calmWorld(): HTMLCanvasElement | null {
+  if (calmMap || calmAsked) return calmMap;
+  calmAsked = true;
+  const image = new Image();
+  image.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = MAP_W;
+    canvas.height = MAP_H;
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    if (!g) return;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(image, 0, 0, MAP_W, MAP_H);
+    const data = g.getImageData(0, 0, MAP_W, MAP_H), p = data.data;
+    const land = new Float32Array(MAP_W * MAP_H);
+    for (let i = 0; i < land.length; i++) land[i] = 1 - p[i * 4] / 255;
+    // The middle of the Pacific is certainly sea: if the mask says land there, it is the other way up.
+    if (land[(MAP_H / 2) * MAP_W + Math.floor((40 / 360) * MAP_W)] > 0.5) for (let i = 0; i < land.length; i++) land[i] = 1 - land[i];
+    const sea = [32, 33, 37], fill = [58, 61, 67], coast = [92, 96, 104];
+    for (let y = 0; y < MAP_H; y++) {
+      for (let x = 0; x < MAP_W; x++) {
+        const i = y * MAP_W + x, a = land[i];
+        const right = land[y * MAP_W + ((x + 1) % MAP_W)], left = land[y * MAP_W + ((x + MAP_W - 1) % MAP_W)];
+        const up = land[Math.max(0, y - 1) * MAP_W + x], down = land[Math.min(MAP_H - 1, y + 1) * MAP_W + x];
+        const edge = Math.min(1, 1.6 * Math.max(Math.abs(right - a), Math.abs(left - a), Math.abs(up - a), Math.abs(down - a)));
+        for (let ch = 0; ch < 3; ch++) {
+          const base = sea[ch] + (fill[ch] - sea[ch]) * a;
+          p[i * 4 + ch] = base + (coast[ch] - base) * edge * (a > 0.5 ? 1 : 0.6);
+        }
+        p[i * 4 + 3] = 255;
+      }
+    }
+    g.putImageData(data, 0, 0);
+    calmMap = canvas;
+  };
+  image.src = './textures/earth-water.png';
+  return null;
+}
 
 /** Size the canvas buffer to its CSS box (sharp on Retina) and return a context in CSS pixels. */
 function prepare(canvas: HTMLCanvasElement): { ctx: CanvasRenderingContext2D; w: number; h: number } | null {
@@ -96,7 +146,7 @@ export function drawLineChart(canvas: HTMLCanvasElement, o: LineChartOptions): v
   }
 
   // the curve, with a soft fill underneath
-  const color = o.color ?? CYAN;
+  const color = o.color ?? ACCENT;
   ctx.beginPath();
   let started = false;
   for (let i = 0; i < n; i++) {
@@ -140,7 +190,7 @@ export function drawLineChart(canvas: HTMLCanvasElement, o: LineChartOptions): v
     const at = o.cursor * (n - 1);
     const i0 = Math.floor(at), i1 = Math.min(n - 1, i0 + 1);
     const v = o.values[i0] + (o.values[i1] - o.values[i0]) * (at - i0);
-    ctx.strokeStyle = 'rgba(220, 232, 246, 0.5)';
+    ctx.strokeStyle = 'rgba(245, 246, 247, 0.5)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(Math.round(cx) + 0.5, top);
@@ -165,16 +215,20 @@ export function drawSunStrip(canvas: HTMLCanvasElement, lit: Uint8Array, cursor:
   const { ctx, w, h } = p;
   const n = lit.length;
   for (let i = 0; i < n; i++) {
-    ctx.fillStyle = lit[i] ? 'rgba(255, 180, 84, 0.85)' : 'rgba(60, 80, 120, 0.45)';
+    ctx.fillStyle = lit[i] ? 'rgba(245, 246, 247, 0.82)' : 'rgba(255, 255, 255, 0.1)';
     ctx.fillRect((w * i) / n, 4, w / n + 0.6, h - 8);
   }
-  ctx.fillStyle = TEXT;
-  ctx.fillRect(Math.round(w * cursor) - 1, 0, 2, h);
+  ctx.fillStyle = ACCENT;
+  ctx.fillRect(Math.round(w * cursor) - 1, 0, 3, h);
 }
 
-/** World map with the ground track, the day/night edge, the object and the ground station. */
+/**
+ * A calm two-tone world map with the ground track (one orbit back dashed and grey, two ahead in
+ * the accent), the night side a little darker, the ground station as a small cross and the
+ * object as a white dot.
+ */
 export function drawGroundMap(
-  canvas: HTMLCanvasElement, image: HTMLImageElement | null, series: OrbitSeries, nowIndex: number,
+  canvas: HTMLCanvasElement, series: OrbitSeries, nowIndex: number,
   sunLatDeg: number, sunLonDeg: number, observer: Observer,
 ): void {
   const p = prepare(canvas);
@@ -182,17 +236,16 @@ export function drawGroundMap(
   const { ctx, w, h } = p;
   const X = (lon: number) => ((lon + 180) / 360) * w;
   const Y = (lat: number) => ((90 - lat) / 180) * h;
-  if (image && image.complete && image.naturalWidth > 0) {
-    ctx.globalAlpha = 0.6;
-    ctx.drawImage(image, 0, 0, w, h);
-    ctx.globalAlpha = 1;
+  const world = calmWorld();
+  if (world) {
+    ctx.drawImage(world, 0, 0, w, h);
   } else {
-    ctx.fillStyle = '#0a1626';
+    ctx.fillStyle = '#202125';
     ctx.fillRect(0, 0, w, h);
   }
 
   // Night side: for each longitude, the latitude where the Sun sits on the horizon.
-  ctx.fillStyle = 'rgba(2, 5, 12, 0.55)';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
   ctx.beginPath();
   const tanDec = Math.tan(((Math.abs(sunLatDeg) < 0.2 ? 0.2 * Math.sign(sunLatDeg || 1) : sunLatDeg) * Math.PI) / 180);
   for (let i = 0; i <= 72; i++) {
@@ -207,24 +260,11 @@ export function drawGroundMap(
   ctx.closePath();
   ctx.fill();
 
-  // graticule every 30°
-  ctx.strokeStyle = 'rgba(150, 185, 230, 0.1)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let lon = -150; lon < 180; lon += 30) {
-    ctx.moveTo(Math.round(X(lon)) + 0.5, 0);
-    ctx.lineTo(Math.round(X(lon)) + 0.5, h);
-  }
-  for (let lat = -60; lat < 90; lat += 30) {
-    ctx.moveTo(0, Math.round(Y(lat)) + 0.5);
-    ctx.lineTo(w, Math.round(Y(lat)) + 0.5);
-  }
-  ctx.stroke();
-
-  // track: past dim, future bright; break the line where it wraps round the date line
-  const stroke = (from: number, to: number, style: string, width: number) => {
+  // track: behind dashed and grey, ahead in the accent; break the line where it wraps round the date line
+  const stroke = (from: number, to: number, style: string, width: number, dash: number[]) => {
     ctx.strokeStyle = style;
     ctx.lineWidth = width;
+    ctx.setLineDash(dash);
     ctx.beginPath();
     let pen = false;
     for (let i = from; i <= to; i++) {
@@ -237,11 +277,12 @@ export function drawGroundMap(
     ctx.stroke();
   };
   const at = Math.max(0, Math.min(series.count - 1, Math.round(nowIndex)));
-  stroke(0, at, 'rgba(255, 180, 84, 0.35)', 1.2);
-  stroke(at, series.count - 1, AMBER, 1.6);
+  stroke(0, at, MUTED, 1.3, [3, 3]);
+  stroke(at, series.count - 1, ACCENT, 1.6, []);
+  ctx.setLineDash([]);
 
   // ground station
-  ctx.strokeStyle = TEXT;
+  ctx.strokeStyle = MUTED;
   ctx.lineWidth = 1.2;
   const ox = X(wrapLon(observer.lonDeg)), oy = Y(observer.latDeg);
   ctx.beginPath();
@@ -254,14 +295,13 @@ export function drawGroundMap(
   // the object now
   if (Number.isFinite(series.altKm[at])) {
     const sx = X(series.lonDeg[at]), sy = Y(series.latDeg[at]);
-    ctx.fillStyle = 'rgba(127, 227, 255, 0.25)';
+    ctx.fillStyle = TEXT;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(sx, sy, 7, 0, Math.PI * 2);
+    ctx.arc(sx, sy, 3.6, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = CYAN;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 3, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.stroke();
   }
 }
 
@@ -285,14 +325,14 @@ export function drawOrbitShape(canvas: HTMLCanvasElement, semiMajorKm: number, e
 
   const earthR = Math.max(1.5, 6371 * scale);
   const globe = ctx.createRadialGradient(earthX - earthR * 0.3, cy - earthR * 0.3, earthR * 0.1, earthX, cy, earthR);
-  globe.addColorStop(0, '#3f7fd0');
-  globe.addColorStop(1, '#0d2a55');
+  globe.addColorStop(0, '#5b5f67');
+  globe.addColorStop(1, '#2e3035');
   ctx.fillStyle = globe;
   ctx.beginPath();
   ctx.arc(earthX, cy, earthR, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = CYAN;
+  ctx.strokeStyle = ACCENT;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.ellipse(cx, cy, a * scale, Math.max(0.5, b * scale), 0, 0, Math.PI * 2);
@@ -351,7 +391,7 @@ export function drawPolar(canvas: HTMLCanvasElement, track: Look[] | null, now: 
   ctx.fillText('60°', cx + 3, cy - (R * 30) / 90 - 3);
 
   if (track && track.length > 1) {
-    ctx.strokeStyle = AMBER;
+    ctx.strokeStyle = ACCENT;
     ctx.lineWidth = 1.8;
     ctx.beginPath();
     track.forEach((look, i) => {
@@ -364,7 +404,7 @@ export function drawPolar(canvas: HTMLCanvasElement, track: Look[] | null, now: 
     const [ex, ey] = point(track[track.length - 1]);
     const [px, py] = point(track[track.length - 2]);
     const ang = Math.atan2(ey - py, ex - px);
-    ctx.fillStyle = AMBER;
+    ctx.fillStyle = ACCENT;
     ctx.beginPath();
     ctx.moveTo(ex, ey);
     ctx.lineTo(ex - 8 * Math.cos(ang - 0.4), ey - 8 * Math.sin(ang - 0.4));
@@ -378,13 +418,12 @@ export function drawPolar(canvas: HTMLCanvasElement, track: Look[] | null, now: 
   }
   if (now && now.elDeg > 0) {
     const [x, y] = point(now);
-    ctx.fillStyle = 'rgba(127, 227, 255, 0.25)';
+    ctx.fillStyle = TEXT;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(x, y, 8, 0, Math.PI * 2);
+    ctx.arc(x, y, 3.8, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = CYAN;
-    ctx.beginPath();
-    ctx.arc(x, y, 3.4, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.stroke();
   }
 }

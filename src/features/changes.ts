@@ -134,7 +134,7 @@ export function installChanges(app: App): void {
     renderList();
     renderFresh(true);
     // The figure on the section's title and tile: how many orbits changed (new and gone included).
-    sectionNote($('changes-body'), next ? fmtInt(CHANGE_KINDS.reduce((sum, kind) => sum + next.counts[kind], 0)) : '');
+    sectionNote($('changes-body'), next ? `${fmtInt(CHANGE_KINDS.reduce((sum, kind) => sum + next.counts[kind], 0))} changed` : '');
   }
 
   /** The site's own comparison, if there is one and it belongs to this catalogue. */
