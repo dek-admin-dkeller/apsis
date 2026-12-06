@@ -71,6 +71,7 @@ import { Landing } from './ui/landing.ts';
 import { EclipseShadow } from './render/eclipseShadow.ts';
 import { BODIES } from './space/bodies.ts';
 import { WorldStrip } from './ui/worldStrip.ts';
+import { startGlobeIcons } from './ui/globeIcon.ts';
 import { IMAGE_CREDITS } from './space/imagery.ts';
 import type { App, FrameInfo, SearchProvider } from './ui/app.ts';
 import type { DomeLabel, DomeSolid } from './render/dome.ts';
@@ -3532,6 +3533,7 @@ async function boot(): Promise<void> {
     performance.mark('apsis:loaded');
     landing.ready(first.sats.length);
     warmLater();
+    startGlobeIcons(); // the worlds' icons for the grids, held back until now (ui/globeIcon.ts)
     const home = homeView();
     // Still on the home page: the tracker is that page's picture, the globe held a little
     // closer than the normal whole-Earth view, until the visitor comes in.

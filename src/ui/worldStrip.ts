@@ -69,7 +69,8 @@ function orb(id: WorldId, size: 'small' | 'large'): HTMLElement {
   if (id === 'sun') node.classList.add('is-sun');
   if (id === 'saturn') node.classList.add('has-ring');
   // The rendered globe replaces the stand-in as soon as it is ready (at once, the second time).
-  void globeIcon(id).then((url) => {
+  // The pill's own globe ('small') is on screen from the start; the grids' wait for the start-up.
+  void globeIcon(id, size === 'small').then((url) => {
     if (!url) return;
     node.style.setProperty('--globe', `url("${url}")`);
     node.classList.add('is-rendered');
