@@ -2004,6 +2004,29 @@ dome's canvas back every frame); `scripts/check-dome.mjs` keeps the camera's par
 - The idle drift round a followed object is 4°/s at 100 % and 1°/s at the dome's 25 %: with
   Idle drift set over about 75 % the view never counts as at rest, and a long way is followed,
   not cut.
+- **Keep it smooth has a second step: the output's own size** (`sharp` in `features/dome.ts`:
+  1, 0.75 or 0.5 of the screen's pixels, "Window" output only; the canvas keeps its CSS size and
+  is stretched). Less detail only makes the cube faces smaller, and on a slow adapter they are
+  not what costs: Intel Iris Xe on a 3,840 × 2,160 output drew 16 frames a second at full
+  detail, 19 at half detail and 54 with the output at half size (measured). So when a step of
+  detail has not helped (`detailFailed`) or has run out, four slow seconds bring a trial of a
+  smaller output, judged like the detail's (12 % better within 2 s, or it is put back and the
+  matter is `settled`: a 30 Hz output, a busy machine). It is given back once a session at
+  most, after 30 smooth seconds (each change makes the buffers anew). The status line and its
+  tooltip say so ("1,005 pixels across (50 % of the screen's size)"), a linked display reports
+  it in `r` (`sharp`), and switching Keep it smooth off and on starts afresh at full size.
+- **A still kept at another size keeps its shape** (`uFit` in `DomePass`): the frozen picture
+  is not drawn again when the output's size changes (a window resized, the step above), so it
+  is shown with its circle across the shorter side and black beside it, never stretched.
+- **This PC's NVIDIA adapter returns wrong memory** (RTX 3070 Ti Laptop, driver 32.0.16.1088):
+  a plain WebGL2 page with no Apsis code, 24 half-float textures of 4,096² cleared to one
+  colour, read 10 of them back with blocks of 9,000 to 65,000 wrong pixels (NaN, 20,480, −1.5);
+  the same on Intel Iris Xe read back clean. That is the "multicoloured specks", and on the
+  dome the bloom spreads each bad pixel: at a 4K circle (about 1 GB of buffers) the picture is
+  mostly black with coloured blobs every time, at 2K it is usually clean and sometimes washed
+  out white. It is not an Apsis bug and nothing in the page can guard another buffer's memory;
+  the same 4K picture on the Intel adapter is right (7 frames a second). Judge dome pictures
+  from this PC on the Intel adapter, or on another machine.
 
 ## The real sky (`src/space/stars.ts`, `src/space/skyBodies.ts`, `render/sky.ts`, Dec 2026)
 

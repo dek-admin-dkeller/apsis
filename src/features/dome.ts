@@ -430,14 +430,25 @@ export function installDome(app: App): void {
   // "Keep it smooth": the share of full detail being drawn, and what the machine has shown it cannot hold.
   let detail = 1;
   let slow = 0;
-  let trial: { from: number; fps: number; seconds: number } | null = null; // a step down being judged
-  let settled = false; // lowering the detail did not help: something else sets the pace (a 30 Hz output, a busy machine)
+  let trial: { what: 'detail' | 'output'; from: number; fps: number; seconds: number } | null = null; // a step down being judged
+  let settled = false; // neither step helped: something else sets the pace (a 30 Hz output, a busy machine)
+  // Its second step, since 1.0.3: the share of the screen's pixels the output itself is drawn at.
+  // On a slow adapter the cube faces are not what costs (Intel Iris Xe on a 3,840 × 2,160 output,
+  // measured: 16 frames a second, 19 at half detail, 54 with the output at half size), so when
+  // less detail has not helped, the output is drawn smaller and stretched to the window.
+  let sharp = 1;
+  let detailFailed = false; // less detail was tried and did not help
+  let sharpRaised = false; // the output's size has been given back once this session
   /** Back to full detail, with nothing learned yet (Keep it smooth switched, here or by a linked operator). */
   function freshDetail(): void {
     detail = 1;
     trial = null;
-    settled = false;
+    settled = detailFailed = sharpRaised = false;
     slow = calmSeconds = 0;
+    if (sharp !== 1) {
+      sharp = 1;
+      layout();
+    }
   }
 
   /**
@@ -445,10 +456,11 @@ export function installDome(app: App): void {
    * (the circle is as wide as the output is high, or a square's side), and whether "Keep it
    * smooth" has lowered the detail. A 4K dome is a circle about 4,000 pixels across.
    */
-  function sharpness(width: number, height: number, part: number): string {
+  function sharpness(width: number, height: number, part: number, share = 1): string {
     const circle = Math.min(width, height);
     const grade = circle >= 3800 ? ' (4K)' : circle >= 1900 ? ' (2K)' : '';
-    return `${fmtInt(width)} × ${fmtInt(height)}, the dome ${fmtInt(circle)} pixels across${grade}, ${part < 0.99 ? `detail ${Math.round(part * 100)} % (Keep it smooth)` : 'full detail'}`;
+    const less = share < 0.99 ? `, drawn at ${Math.round(share * 100)} % of the screen’s size${part < 0.99 ? '' : ' (Keep it smooth)'}` : '';
+    return `${fmtInt(width)} × ${fmtInt(height)}, the dome ${fmtInt(circle)} pixels across${grade}${less}, ${part < 0.99 ? `detail ${Math.round(part * 100)} % (Keep it smooth)` : 'full detail'}`;
   }
 
   /** Slow the app's own idle turning and autoplay while a dome is being driven; put them back after. */
@@ -477,10 +489,11 @@ export function installDome(app: App): void {
   let ownFull = '';
   let linkCode = '';
   /** A dome picture in a few words: its size (4K, 2K or the circle's pixels), the frame rate, and whatever else matters now. */
-  function outWords(width: number, height: number, part: number, fps: number, ...more: string[]): string {
+  function outWords(width: number, height: number, part: number, share: number, fps: number, ...more: string[]): string {
     const circle = Math.min(width, height);
     const size = circle >= 3800 ? '4K' : circle >= 1900 ? '2K' : `${fmtInt(circle)} pixels across`;
-    return [size + (part < 0.99 ? ` at ${Math.round(part * 100)} % detail` : ''), `${Math.round(fps)} frames a second`, ...more.filter(Boolean)].join(', ');
+    const less = share < 0.99 ? ` (${Math.round(share * 100)} % of the screen’s size)` : '';
+    return [size + less + (part < 0.99 ? ` at ${Math.round(part * 100)} % detail` : ''), `${Math.round(fps)} frames a second`, ...more.filter(Boolean)].join(', ');
   }
   function writeHead(): void {
     const linked = role === 'operator' && linkOpen;
@@ -531,7 +544,7 @@ export function installDome(app: App): void {
     if (saved.size === 'window') {
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
-      dome.setSize(w, h, win.devicePixelRatio || 1);
+      dome.setSize(w, h, (win.devicePixelRatio || 1) * sharp, 4096 * sharp);
     } else {
       const side = Math.min(w, h);
       canvas.style.width = `${side}px`;
@@ -757,19 +770,36 @@ export function installDome(app: App): void {
         // Under ~40 frames a second for two seconds running: draw a step less sharply, then see
         // whether that helped. If it did not, the picture's detail is not what holds the frame
         // rate back (a 30 Hz output, a busy machine): put it back and leave it alone.
+        // The second step is the output's own size (see `sharp`): tried when less detail did not
+        // help or has run out, after four slow seconds, on the "Window" output only (a recording
+        // square keeps its size). If that does not help either, both are put back for good.
         if (trial) {
           if (++trial.seconds >= 2) {
             if (fps < trial.fps * 1.12) {
-              detail = trial.from;
-              settled = true;
+              if (trial.what === 'detail') {
+                detail = trial.from;
+                detailFailed = true;
+              } else {
+                sharp = trial.from;
+                layout();
+                settled = true;
+              }
             }
             trial = null;
           }
         } else if (!settled) {
           slow = fps < 40 ? slow + 1 : 0;
-          if (slow >= 2 && detail > 0.5) {
-            trial = { from: detail, fps, seconds: 0 };
+          if (slow >= 2 && detail > 0.5 && !detailFailed) {
+            trial = { what: 'detail', from: detail, fps, seconds: 0 };
             detail = Math.max(0.5, detail - 0.15);
+            slow = 0;
+            calmSeconds = 0;
+          } else if (slow >= 4) {
+            if (sharp > 0.5 && saved.size === 'window') {
+              trial = { what: 'output', from: sharp, fps, seconds: 0 };
+              sharp -= 0.25;
+              layout();
+            } else if (detailFailed) settled = true;
             slow = 0;
             calmSeconds = 0;
           }
@@ -782,12 +812,18 @@ export function installDome(app: App): void {
           detail = Math.min(1, detail + 0.15);
           raises++;
           calmSeconds = 0;
+        } else if (sharp < 0.99 && !sharpRaised && calmSeconds >= 30) {
+          // (Once only, and after longer: each change of size makes the buffers anew.)
+          sharp += 0.25;
+          sharpRaised = true;
+          calmSeconds = 0;
+          layout();
         }
       }
       const { width, height } = dome.size;
       const behind = frozen ? 'frozen' : saved.calm && eye.lagDeg > 2 ? `${Math.round(eye.lagDeg)}° behind your view` : '';
-      ownOut = outWords(width, height, detail, fps, behind, recorder ? `recording ${clock(now - recordStart)}` : '');
-      ownFull = sharpness(width, height, detail);
+      ownOut = outWords(width, height, detail, sharp, fps, behind, recorder ? `recording ${clock(now - recordStart)}` : '');
+      ownFull = sharpness(width, height, detail, sharp);
       writeHead();
       sectionNote(host, recorder ? 'Recording' : 'On');
       if (role === 'display' && linkOpen && win) {
@@ -795,7 +831,7 @@ export function installDome(app: App): void {
         // round it draws fewer pixels than the projectors have; the operator is told.
         const ratio = win.devicePixelRatio || 1;
         const fills = win.innerWidth >= win.screen.width - 2 && win.innerHeight >= win.screen.height - 2;
-        link?.send({ k: 'r', fps: Math.round(fps), w: width, h: height, lag: saved.calm && !frozen ? Math.round(eye.lagDeg) : 0, detail,
+        link?.send({ k: 'r', fps: Math.round(fps), w: width, h: height, lag: saved.calm && !frozen ? Math.round(eye.lagDeg) : 0, detail, sharp,
           fills, sw: Math.round(win.screen.width * ratio), sh: Math.round(win.screen.height * ratio) });
       }
       const lag = saved.calm && eye.lagDeg > 2 ? `${Math.round(eye.lagDeg)}° behind` : '';
@@ -1195,9 +1231,9 @@ export function installDome(app: App): void {
         const lag = Number(data.lag) > 2 ? `${data.lag}° behind` : '';
         // An older display sends no `fills`: say nothing then.
         const short = data.fills === false ? ` Its window does not fill its screen (${fmtInt(Number(data.sw))} × ${fmtInt(Number(data.sh))}): double-click the dome display, or press F11 there.` : '';
-        farFull = sharpness(Number(data.w), Number(data.h), Number(data.detail ?? 1));
+        farFull = sharpness(Number(data.w), Number(data.h), Number(data.detail ?? 1), Number(data.sharp ?? 1));
         linkState.textContent = `Linked to dome display ${code}. ${farFull}, ${data.fps} frames a second${lag ? `, ${lag}` : ''}.${short}`;
-        farOut = outWords(Number(data.w), Number(data.h), Number(data.detail ?? 1), Number(data.fps), hold ? 'frozen' : lag, data.fills === false ? 'window not full screen' : '');
+        farOut = outWords(Number(data.w), Number(data.h), Number(data.detail ?? 1), Number(data.sharp ?? 1), Number(data.fps), hold ? 'frozen' : lag, data.fills === false ? 'window not full screen' : '');
         writeHead();
         if (!dome) remoteState.textContent = hold ? 'frozen' : lag || 'with your view';
       },

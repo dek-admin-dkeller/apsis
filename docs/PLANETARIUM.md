@@ -269,6 +269,16 @@ What went wrong at the first session, and what was done:
   same rule. Fastest turn and Idle drift are as they were.
 - **A turn ends on the view.** The last few degrees used to creep in over two seconds; the
   dome now slows steadily and stops.
+- **Keep it smooth now works on a slow graphics adapter.** It used to lower only the detail
+  inside the picture, which hardly helps when the adapter is slow at filling a 4K screen
+  (measured on a laptop's built-in graphics on a 3,840 × 2,160 output: 16 frames a second,
+  17 after the old step). When less detail does not help, it now draws the whole output
+  smaller (three quarters, then half of the screen's pixels) and stretches it to the window:
+  55 frames a second on the same machine. The status line says so, for example "1,005 pixels
+  across (50 % of the screen's size)". Switch Keep it smooth off for full sharpness at any
+  frame rate.
+- **A frozen picture keeps its shape** when the dome window is resized or its output changes
+  size: it used to be stretched to the new shape.
 
 To try at the dome: that a second laptop typing the same code takes the dome over cleanly;
 whether four seconds is the right length for "a long way" (it is one number,

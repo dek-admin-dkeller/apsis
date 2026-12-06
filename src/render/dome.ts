@@ -1092,16 +1092,20 @@ class DomePass extends Pass {
   private kept: THREE.WebGLRenderTarget | null = null; // the frozen picture, at full brightness
   private frozen = false;
   private readonly mix = new THREE.ShaderMaterial({
-    uniforms: { tFrom: { value: null }, tTo: { value: null }, uAmount: { value: 0 }, uFade: { value: 1 } },
+    uniforms: { tFrom: { value: null }, tTo: { value: null }, uAmount: { value: 0 }, uFade: { value: 1 }, uFit: { value: new THREE.Vector2(1, 1) } },
     vertexShader: passVertex,
     fragmentShader: /* glsl */ `
       uniform sampler2D tFrom;
       uniform sampler2D tTo;
       uniform float uAmount;
       uniform float uFade;
+      uniform vec2 uFit;
       varying vec2 vUv;
       void main() {
-        gl_FragColor = vec4(mix(texture2D(tFrom, vUv).rgb, texture2D(tTo, vUv).rgb, clamp(uAmount, 0.0, 1.0)) * clamp(uFade, 0.0, 1.0), 1.0);
+        // (uFit is 1 except for a still kept at another size: see showKept.)
+        vec2 uv = (vUv - 0.5) * uFit + 0.5;
+        float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+        gl_FragColor = vec4(mix(texture2D(tFrom, uv).rgb, texture2D(tTo, uv).rgb, clamp(uAmount, 0.0, 1.0)) * clamp(uFade, 0.0, 1.0) * inside, 1.0);
       }`,
   });
   private readonly mixQuad = new FullScreenQuad(this.mix);
@@ -1157,8 +1161,15 @@ class DomePass extends Pass {
     this.mix.uniforms.tTo.value = this.kept!.texture;
     this.mix.uniforms.uAmount.value = 0;
     this.mix.uniforms.uFade.value = fade;
+    // The output has changed size since the still was taken (the dome window went full screen,
+    // was resized): the still keeps its shape, its circle filling the new picture's shorter
+    // side as it filled the old one's, with black beside it. Stretched to fit, the dome was an oval.
+    const kept = this.kept!;
+    const scale = Math.min(kept.width, kept.height) / Math.min(writeBuffer.width, writeBuffer.height);
+    (this.mix.uniforms.uFit.value as THREE.Vector2).set((writeBuffer.width / kept.width) * scale, (writeBuffer.height / kept.height) * scale);
     renderer.setRenderTarget(writeBuffer);
     this.mixQuad.render(renderer);
+    (this.mix.uniforms.uFit.value as THREE.Vector2).set(1, 1);
     renderer.setRenderTarget(keepTarget);
   }
 

@@ -119,6 +119,11 @@ new look, and the same design on a phone and a tablet.
   and as soon as your hand stops after a drag. Shorter ways are still travelled calmly, and a
   release from Freeze follows the same rule. Fastest turn and Idle drift are unchanged.
 - The dome's camera now stops on your view instead of creeping in over the last degrees.
+- **Keep it smooth** on the dome now also works on a slow graphics adapter. When drawing less
+  detail does not bring the frame rate back, it draws the whole dome output smaller (three
+  quarters, then half of the screen's pixels) and stretches it to the window. On a laptop's
+  built-in graphics feeding a 3,840 × 2,160 output that took the dome from 17 to 55 frames a
+  second. The dome's status line says when it has done so.
 
 ### Removed
 
@@ -137,6 +142,7 @@ new look, and the same design on a phone and a tablet.
   last, and the other is told.
 - **The dome's camera no longer passes through planets, moons, the Sun or a spacecraft's
   model.** It goes round them, and never comes nearer to a surface than your own view is.
+- A frozen dome picture is no longer stretched out of shape when the dome window is resized.
 
 ## 1.0.2 - not yet released
 
