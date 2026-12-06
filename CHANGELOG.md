@@ -123,6 +123,11 @@ new look, and the same design on a phone and a tablet.
 - **The solar system opens on the inner planets,** the Sun and the worlds out to Mars at a
   readable size. The whole system is the second view (key 2), from above the third. Stepping
   out from a world beyond Mars shows the whole system instead, with that world still in it.
+- **On the solar system each planet's marker is a tiny picture of the planet:** a small globe
+  with its own map, lit by the Sun from where it really is (so its phase shows), Saturn with
+  its rings; moons and dwarf planets have smaller ones. Every body is still drawn at its true
+  size, and every planet's marker is the same size, as the dot was. A planet seen close up gets
+  its full map, and goes back to the small one when the camera leaves.
 - **Things move when they open and close:** the sidebar slides out of the column and back, a
   card comes in from the right, a menu's list steps aside for its section, popups grow from
   their button and the day's scrubber rises from the time bar. All of it is short, and all of
