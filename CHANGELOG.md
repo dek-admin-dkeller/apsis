@@ -32,6 +32,9 @@ and a new Cupola aboard the Space Station).
   comes back when the designer is opened again. A spacecraft you launched stays where it is.
 - A computer's clock no longer says how far it is ahead or behind twice ("65 min ahead" under
   the time and again in place of the date): the second line was meant for phones only.
+- Times no longer end in a zero: "1 h" rather than "1 h 0 min", "2 h" rather than "2 h 0 m" in
+  the launch countdowns and the age of the tracking data, and a monitor away from the Earth
+  says a pass is "in the next 24 hours" rather than "in 24 h 0 min".
 
 ## 1.0.3 - not yet released
 

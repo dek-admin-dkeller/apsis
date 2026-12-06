@@ -1848,7 +1848,7 @@ function showDataAge(): void {
   const at = Date.parse(catalog.fetchedAt);
   const age = Math.max(0, Date.now() - at);
   const minutes = Math.floor(age / 60000), hours = Math.floor(minutes / 60), days = Math.floor(hours / 24);
-  const old = minutes < 2 ? 'new' : minutes < 60 ? `${minutes} min old` : hours < 48 ? `${hours} h ${minutes % 60} min old` : `${days} days old`;
+  const old = minutes < 2 ? 'new' : minutes < 60 ? `${minutes} min old` : hours < 48 ? `${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ''} old` : `${days} days old`;
   $('data-age').textContent = catalog.live ? 'just downloaded' : old;
   $('data-age-set').textContent = $('data-age').textContent;
   $('readout-data-set').title = $('readout-data').title = `Orbital elements downloaded from CelesTrak at ${clockStamp(at)}${catalog.live ? ' (by you)' : '; the site refreshes them about every 2 hours'}`;
