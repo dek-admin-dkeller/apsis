@@ -766,7 +766,8 @@ export function installDome(app: App): void {
       const fps = (frames * 1000) / (now - since);
       frames = 0;
       since = now;
-      if (saved.auto && fps > 5 && now - startedAt > 8000) { // (a few frames a second is a hidden or throttled window, not a slow one)
+      // (Not while frozen: a still costs nothing to show, so its frame rate says nothing about the picture.)
+      if (saved.auto && !frozen && fps > 5 && now - startedAt > 8000) { // (a few frames a second is a hidden or throttled window, not a slow one)
         // Under ~40 frames a second for two seconds running: draw a step less sharply, then see
         // whether that helped. If it did not, the picture's detail is not what holds the frame
         // rate back (a 30 Hz output, a busy machine): put it back and leave it alone.
@@ -1433,10 +1434,17 @@ export function installDome(app: App): void {
       if (document.fullscreenElement) void document.exitFullscreen();
       else void document.documentElement.requestFullscreen().catch(() => undefined);
     });
+    const GAP_MS = 10_000; // a gap in the link shorter than this is not shown on the dome
+    let lostAt = -1e9;
+    let waiting = 0;
     link = openLink(code, true, {
       open: () => {
         linkOpen = true;
-        arriving = true;
+        // The first sight of the operator's view comes in from black. Not after a short gap in
+        // the link: the dome carried on alone meanwhile and simply follows again (a long way is
+        // cut anyway), and a frozen dome stays as it is.
+        arriving = !hold && performance.now() - lostAt > GAP_MS;
+        window.clearTimeout(waiting);
         cutCount = -1;
         master = null;
         ousted.clear();
@@ -1472,12 +1480,21 @@ export function installDome(app: App): void {
         }
       },
       lost: () => {
+        // The link has gone: the dome keeps what it has. A FROZEN dome stays frozen (until 1.0.3
+        // it was released here, and frozen again when the link came back a moment later: with
+        // the operator moving, the picture started after the new view and was caught again, each
+        // time the link dropped). Only an operator's page releases it: this one when it is
+        // back, or the next to link. The code is not written over the picture for a short gap.
         linkOpen = false;
+        lostAt = performance.now();
         want = null;
         camA = camB = null;
-        setHold(false);
-        plate.classList.remove('is-linked');
-        plate.classList.add('is-waiting');
+        window.clearTimeout(waiting);
+        waiting = window.setTimeout(() => {
+          if (linkOpen) return;
+          plate.classList.remove('is-linked');
+          plate.classList.add('is-waiting');
+        }, GAP_MS);
       },
       problem: (text) => (note.textContent = text),
     });

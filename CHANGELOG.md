@@ -162,6 +162,16 @@ new look, and the same design on a phone and a tablet.
   laptop) one could freeze the dome while the other kept releasing it: the picture kept
   starting to follow and snapping back. A display now follows one page, the one that linked
   last, and the other is told.
+- **A frozen dome stays frozen when the link between the two computers drops.** With one
+  laptop linked to the dome computer, any pause of six seconds on either machine (a world
+  loading, a busy dome computer) ended the link; the dome display then let go of Freeze, set
+  off after your new view, and froze again a moment later when the link came back. A dome
+  display now keeps Freeze until an operator's page releases it. The link itself is steadier
+  too: it waits fifteen seconds before giving up, does not count a pause of its own as the
+  other end's silence, and makes one connection at a time (a slow dome computer used to be
+  sent a new call every three seconds, and ended with a dozen open).
+- A short gap in the link no longer writes the dome display's code over the dome's picture,
+  and the dome no longer blinks to black when the link comes back.
 - **The dome's camera no longer passes through planets, moons, the Sun or a spacecraft's
   model.** It goes round them, and never comes nearer to a surface than your own view is.
 - A frozen dome picture is no longer stretched out of shape when the dome window is resized.

@@ -2026,6 +2026,32 @@ dome's canvas back every frame); `scripts/check-dome.mjs` keeps the camera's par
   time (not judged by clocks: two computers' differ), ignores the one it took over from and
   sends it `{ k: 'taken' }`, on which that page unlinks and says why. Pressing Link again takes
   the dome back (a new id). Never let a display act on a message without asking `mine()`.
+- **A lost link never releases Freeze** (round 2, the owner's own case: ONE laptop linked to
+  the dome computer over the network). Until then the display's `lost` handler called
+  `setHold(false)`, and `domeLink.ts` took 6 s of silence for a lost link. So any pause of 6 s
+  on either computer (a world loading, shaders, a dome computer slow under remote desktop)
+  dropped the link; the display released Freeze, its calm camera set off after the operator's
+  new view, and the next `s` message froze it again with a NEW still. At rest that is
+  invisible (the views are the same), so it showed only while the operator moved. Measured over
+  WebRTC between two browser profiles (`apsis.link.network` = 1): the display's page blocked
+  for 7 s every 15 s lost the link 4 times a minute, each time 0.3 to 3 s of live picture (263
+  live frames in a minute of Freeze); with its page slowed 20 times, 2 losses and 51 live
+  frames in 68 s, and 26 calls made, a dozen connections open at once. After: 0 losses and 0
+  live frames in both, 4 calls; a true loss (a 20 s block) leaves the dome frozen, the link
+  comes back, and the operator's release then works. The rules now:
+  - The display keeps `hold` through `lost`. Only a `s` message changes it: the same page
+    when it is back, or the next page to link. Never release anything on the display from a
+    link event.
+  - `domeLink.ts`: `SILENCE_MS` is 15 s; a one-second tick that comes more than `STALL_MS`
+    late means THIS page was held up, so silence is not judged on that tick (what the other
+    end sent is still queued behind the timer); the operator has ONE call out at a time
+    (`pending`, replaced only after `patience`: 20 s, doubling to 60 s), keeps the first
+    connection answered and closes any other; the display uses the connection the operator
+    talks on and closes the one before.
+  - A gap under 10 s (`GAP_MS`) is not shown on the dome: no code plate, and no cut from black
+    when the link is back (`arriving` only on a first link or after a longer gap, never while
+    frozen).
+  - Keep it smooth is not judged while frozen (a still's frame rate says nothing).
 - **What is solid** (`DomePicture.solids`, filled by `App.picture()` in `main.ts`): spheres in
   the shown scene's own axes, each frame, the radius already holding a small margin. In the
   tracker: the Earth (× 1.015), the Moon as drawn (four times its size, × 1.03; `Sky.moon`) and
