@@ -308,8 +308,8 @@
   #m-place.is-tight .mp-name { display: none; }
   /* A paused clock says so in words, which take the speed's room: the speeds are one tap away, behind the clock. */
   .timebar:not(.is-open):has(.play.is-paused) #m-speed { display: none; }
-  /* The narrowest phones: a little less air, so that the place keeps its name. */
-  @media (max-width: 380px) {
+  /* Most phones (a 430 px one has the room): a little less air, so that the place keeps its name. */
+  @media (max-width: 400px) {
     #hud > .timebar { padding-right: 2px; }
     .timebar .clock { margin-right: 2px; }
     .timebar #clock-time { font-size: 16px; }
