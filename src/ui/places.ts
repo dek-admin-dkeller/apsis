@@ -45,7 +45,7 @@ import type { Body, BodyId, Craft, DeepData, DsnLink, Flyby, Motion, Site, Vec }
 import type { SearchHit } from './app.ts';
 import { isModelKind } from '../data/describe.ts';
 import { modelThumbnail } from '../render/satModels.ts';
-import { $, fmt, fmtInt, fmtKm, fmtKmS, getUnits, lengthUnit, lengthValue } from './dom.ts';
+import { $, fmt, fmtInt, fmtKm, fmtKmS, fmtPerHour, getUnits, lengthUnit, lengthValue } from './dom.ts';
 import { clockStamp, duration } from './inspector.ts';
 import { PlaceWatch } from './placeWatch.ts';
 
@@ -190,11 +190,17 @@ function siteCraft(site: Site): Craft {
  * 0.003 of one.)
  */
 export function farText(km: number): string {
+  const [length, au] = farParts(km);
+  return au ? `${length} (${au})` : length;
+}
+
+/** The same distance as its two parts, for a card that writes the AU under the figure: ["169 million km", "1.13 AU"]. */
+function farParts(km: number): [string, string] {
   const value = lengthValue(km);
-  if (value < 1e6) return fmtKm(km);
-  const au = km / AU >= 0.5 ? ` (${auText(km)})` : '';
-  if (value < 1e9) return `${fmt(value / 1e6, value < 1e7 ? 2 : value < 1e8 ? 1 : 0)} million ${lengthUnit()}${au}`;
-  return `${fmt(value / 1e9, value < 1e10 ? 2 : 1)} billion ${lengthUnit()}${au}`;
+  if (value < 1e6) return [fmtKm(km), ''];
+  const au = km / AU >= 0.5 ? auText(km) : '';
+  if (value < 1e9) return [`${fmt(value / 1e6, value < 1e7 ? 2 : value < 1e8 ? 1 : 0)} million ${lengthUnit()}`, au];
+  return [`${fmt(value / 1e9, value < 1e10 ? 2 : 1)} billion ${lengthUnit()}`, au];
 }
 
 /** A distance in AU (astronomical units, the Earth–Sun distance): "1.52 AU", "166 AU". */
@@ -219,6 +225,45 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
   if (className) node.className = className;
   if (text) node.textContent = text;
   return node;
+}
+
+/**
+ * One large figure of the card. `set` takes the text whole from the units helpers ("169 million
+ * km", "3.37 km/s", "1 h 12 min") and only sets it out: numbers large, the words between them small.
+ */
+class Figure {
+  readonly cell = el('div');
+  long = false; // too wide for a third of the card
+  changed: (() => void) | null = null;
+  private readonly value = el('dd');
+  private readonly under = el('dd', 'big-sub');
+  private said = '';
+
+  constructor(name: string) {
+    this.cell.append(el('dt', '', name), this.value, this.under);
+  }
+
+  set(text: string, under = ''): void {
+    if (this.said !== text) {
+      this.said = text;
+      this.value.replaceChildren(...text.split(' ').map((word, i) => {
+        const piece = (i > 0 ? ' ' : '') + word;
+        return /^[−-]?\d/.test(word) ? piece : el('small', '', piece);
+      }));
+      const long = text.length > 10;
+      if (long !== this.long) {
+        this.long = long;
+        this.changed?.();
+      }
+    }
+    if (this.under.textContent !== under) this.under.textContent = under;
+  }
+
+  /** A distance: the AU, where it is worth saying, goes underneath. */
+  far(km: number): void {
+    const [length, au] = farParts(km);
+    this.set(length, au);
+  }
 }
 
 export class Places {
@@ -1198,13 +1243,29 @@ export class Places {
     }
   }
 
-  private cells(rows: [string, HTMLElement | string][]): HTMLElement {
-    const list = el('dl', 'telemetry');
+  /**
+   * The large figures at the top of a tab, as on a satellite's card (`.bigs`, ui/card.css): a quiet
+   * name, the number large with its unit small beside it, and a second unit underneath where there
+   * is one ("1.13 AU" under "169 million km"). Three to a row while every one is short; two when
+   * one is a distance in millions, so that a figure never breaks in the middle.
+   */
+  private bigs(figures: Figure[]): HTMLElement {
+    const list = el('dl', 'bigs');
+    list.append(...figures.map((figure) => figure.cell));
+    const fit = () => list.classList.toggle('is-two', figures.length < 3 || figures.some((figure) => figure.long));
+    for (const figure of figures) figure.changed = fit;
+    fit();
+    return list;
+  }
+
+  /** The quiet rows under them: a name on the left, the value on the right, a note under the value. */
+  private rows(rows: [string, HTMLElement | string][]): HTMLElement {
+    const list = el('dl', 'rows');
     for (const [name, value] of rows) {
-      const cell = el('div'), dd = el('dd');
+      const row = el('div'), dd = el('dd');
       dd.append(value);
-      cell.append(el('dt', '', name), dd);
-      list.append(cell);
+      row.append(el('dt', '', name), dd);
+      list.append(row);
     }
     return list;
   }
@@ -1299,20 +1360,27 @@ export class Places {
     const here = this.spot === 'place' && this.hereBody === body.id;
     return [
       ['Now', (into) => {
-        const distance = el('span'), light = el('span'), fromSun = el('span'), sunLight = el('span');
-        // (For our own Moon "from its planet" is "from Earth", which the first cell already says.)
+        // (For our own Moon "from its planet" is "from Earth", which the first figure already says.)
         const parent = body.parent && body.parent !== 'sun' && body.parent !== 'earth' ? BODIES[body.parent] : null;
-        const rows: [string, HTMLElement | string][] = [];
-        if (body.id !== 'earth') rows.push(['From Earth', distance], ['Light takes', light]);
-        if (body.id !== 'sun') rows.push([parent ? `From ${parent.name}` : 'From the Sun', fromSun], ['Sunlight takes', sunLight]);
-        into.append(this.cells(rows));
+        const distance = new Figure('From Earth'), fromSun = new Figure(parent ? `From ${parent.name}` : 'From the Sun');
+        const light = el('span'), sunLight = el('span');
+        const figures: Figure[] = [], rows: [string, HTMLElement | string][] = [];
+        if (body.id !== 'earth') {
+          figures.push(distance);
+          rows.push(['Light from there takes', light]);
+        }
+        if (body.id !== 'sun') {
+          figures.push(fromSun);
+          rows.push(['Sunlight takes', sunLight]);
+        }
+        into.append(this.bigs(figures), this.rows(rows));
         const a: Vec = [0, 0, 0];
         this.live = () => {
           const t = this.host.time();
           if (body.id !== 'earth') {
             const p = bodyRelative(body.id, 'earth', t, a);
             const km = Math.hypot(p[0], p[1], p[2]);
-            distance.textContent = farText(km);
+            distance.far(km);
             light.textContent = duration((km / LIGHT_KM_S) * 1000);
           }
           if (body.id !== 'sun') {
@@ -1321,9 +1389,9 @@ export class Places {
             sunLight.textContent = duration((sunKm / LIGHT_KM_S) * 1000);
             if (parent) {
               const q = bodyRelative(body.id, parent.id, t, a);
-              fromSun.textContent = farText(Math.hypot(q[0], q[1], q[2]));
+              fromSun.far(Math.hypot(q[0], q[1], q[2]));
             } else {
-              fromSun.textContent = farText(sunKm);
+              fromSun.far(sunKm);
             }
           }
         };
@@ -1372,32 +1440,53 @@ export class Places {
 
     tabs.push([site ? 'Site' : pass ? 'Pass' : 'Live', (into) => {
       const contact = el('p', 'pc-contact');
-      const distance = el('span'), light = el('span'), fromCentre = el('span'), speed = el('span'), sun = el('span');
-      const rows: [string, HTMLElement | string][] = [];
+      // (Round another world it is plainly "Speed", as on a satellite's card: the world it circles is the one meant.)
+      const distance = new Figure('From Earth'), speed = new Figure(pass || craft.centre === 'earth' ? 'Speed past Earth' : 'Speed'), signal = new Figure(site ? 'Light takes' : 'Its signal takes');
+      const fromCentre = new Figure(craft.centre === 'sun' ? 'From the Sun' : `Above ${centre.name}`);
+      const sun = el('span'), light = el('span'), pace = el('span'), far = el('span'), farAu = el('small');
+      const figures: Figure[] = [], rows: [string, HTMLElement | string][] = [];
       if (pass) {
-        rows.push(['From Earth', distance], ['Speed past Earth', speed], ['Closest', clockStamp(pass.timeMs)], ['Misses by', `${fmt(pass.distanceKm / MOON_KM, 1)} × the Moon`],
+        figures.push(distance, speed);
+        rows.push(['Closest', clockStamp(pass.timeMs)], ['Misses by', `${fmt(pass.distanceKm / MOON_KM, 1)} × the Moon`],
           ['Miss distance', fmtKm(pass.distanceKm)], ['Size', `${fmtInt(pass.sizeM[0])} – ${fmtInt(pass.sizeM[1])} m`]);
       } else if (motion.type === 'surface') {
-        rows.push(['Where', latLonText(motion.latDeg, motion.lonDeg)], ['Sun there now', sun], ['From Earth', distance], [site ? 'Light takes' : 'Its signal takes', light]);
+        figures.push(distance, signal);
+        rows.push(['Where', latLonText(motion.latDeg, motion.lonDeg)], ['Sun there now', sun]);
+      } else if (craft.centre === 'sun') {
+        figures.push(distance, fromCentre);
+        rows.push(['Speed past the Sun', pace], ['Its signal takes', light]);
+      } else if (craft.centre === 'earth') {
+        figures.push(distance, speed);
+        rows.push(['Its signal takes', light]);
       } else {
-        rows.push(['From Earth', distance], ['Its signal takes', light]);
-        if (craft.centre !== 'earth') rows.push([craft.centre === 'sun' ? 'From the Sun' : `Above ${centre.name}`, fromCentre]);
-        rows.push([`Speed past ${craft.centre === 'sun' ? 'the Sun' : centre.name}`, speed]);
+        // Round another world: height, speed and the signal's delay first, as a satellite's card has
+        // altitude, speed and period; how far that world is from here goes underneath.
+        const both = el('span');
+        both.append(far, farAu);
+        figures.push(fromCentre, speed, signal);
+        rows.push(['From Earth', both]);
       }
       const held = el('p', 'note');
-      into.append(contact, this.cells(rows), held);
+      into.append(contact, this.bigs(figures), this.rows(rows), held);
       const a: Vec = [0, 0, 0], b: Vec = [0, 0, 0], c: Vec = [0, 0, 0];
       this.live = () => {
         const t = this.host.time();
         const now = craftPosition(craft, t, a);
         const centreFromEarth = bodyRelative(craft.centre, 'earth', t, c);
         const km = Math.hypot(now.pos[0] + centreFromEarth[0], now.pos[1] + centreFromEarth[1], now.pos[2] + centreFromEarth[2]);
-        distance.textContent = farText(km);
-        light.textContent = duration((km / LIGHT_KM_S) * 1000);
+        const [length, au] = farParts(km);
+        distance.set(length, au);
+        far.textContent = length;
+        farAu.textContent = au;
+        const delay = duration((km / LIGHT_KM_S) * 1000);
+        signal.set(delay);
+        light.textContent = delay;
         const r = Math.hypot(now.pos[0], now.pos[1], now.pos[2]);
-        fromCentre.textContent = farText(craft.centre === 'sun' ? r : Math.max(0, r - centre.radiusKm));
+        fromCentre.far(craft.centre === 'sun' ? r : Math.max(0, r - centre.radiusKm));
         const next = craftPosition(craft, t + 1000, b).pos;
-        speed.textContent = fmtKmS(Math.hypot(next[0] - now.pos[0], next[1] - now.pos[1], next[2] - now.pos[2]));
+        const kmS = Math.hypot(next[0] - now.pos[0], next[1] - now.pos[1], next[2] - now.pos[2]);
+        speed.set(fmtKmS(kmS), fmtPerHour(kmS));
+        pace.textContent = fmtKmS(kmS);
         held.textContent = !now.held ? '' : pass ? 'Its path is only known for a few days either side of the pass.' : 'Outside the span its path is predicted for: shown where the prediction ends.';
         if (motion.type === 'surface' && r > 0) {
           // How high the Sun stands there: the angle between "straight up" at the spot and the Sun.

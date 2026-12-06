@@ -95,6 +95,9 @@
 .bigs dd small { font: 500 13px var(--font-ui); letter-spacing: 0; color: var(--muted); }
 .bigs dd.big-sub { font: 500 12px/1.3 var(--font-ui); letter-spacing: 0; color: var(--muted); }
 .bigs dd.big-sub:empty { display: none; }
+/* A craft's or a world's (ui/places.ts): two to a row when one is a distance in millions. */
+.bigs.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+.card .bigs + .rows { padding-top: 6px; border-top: 1px solid var(--line); }
 /* The same idea where a card writes its own cells (a craft, a world, a launch): two to a row. */
 .card .telemetry { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; border: 0; border-radius: 0; background: none; overflow: visible; }
 .card .telemetry > div { padding: 0; background: none; }
@@ -219,8 +222,12 @@ label.act:has(input:focus-visible) { outline: 2px solid var(--text); outline-off
 .card .crew-days, .card .crew-initials { font-family: var(--font-ui); }
 
 /* ---- a craft or a world (ui/places.ts) ---- */
-.card .pc-contact { margin: 0; font: 500 13px var(--font-ui); }
-.card .pc-contact.is-live { color: var(--text); }
+/* In contact with the Deep Space Network: the dot level with the first line of the words, the
+   source under them (beside them it pushed the sentence onto two lines and the dot off centre). */
+.card .pc-contact { margin: 0; font: 500 13px/20px var(--font-ui); }
+.card .pc-contact.is-live { display: grid; grid-template-columns: 8px minmax(0, 1fr); column-gap: 10px; align-items: start; color: var(--text); font-weight: 600; }
+.card .pc-contact.is-live::before { width: 8px; height: 8px; margin-top: 6px; background: var(--accent); animation: none; }
+.card .pc-contact .pc-source { grid-column: 2; justify-self: start; font: 500 13px/20px var(--font-ui); color: var(--muted); }
 .card .pc-blurb { margin: 0; font: 500 15px/1.5 var(--font-ui); color: var(--text); }
 .card .pc-extract { margin: 0; font: 500 13px/1.5 var(--font-ui); color: var(--muted); }
 .card .pc-extract:empty { display: none; }
@@ -301,6 +308,3 @@ label.act:has(input:focus-visible) { outline: 2px solid var(--text); outline-off
   .card > .tabs button:not(.is-on) { background: none; }
   .card .insp-body { padding: 6px 16px 20px; }
 }
-/* a craft in contact with the Deep Space Network: what it says, then where that comes from */
-.card .pc-contact.is-live > span { flex: 1 1 auto; min-width: 0; }
-.card .pc-contact .pc-source { flex: none; font-weight: 600; }
