@@ -114,6 +114,10 @@ try {
   await send('Page.enable');
   await send('Fetch.enable', { patterns: [{ urlPattern: '*thespacedevs*' }] });
   await send('Runtime.enable');
+  // The page is a computer's, whatever window the browser opened: headless Edge on Windows
+  // sometimes ignores --window-size and opens 500 px wide, where the site takes its phone layout
+  // (the bell's list then lives in the Live sheet, and the bell step failed).
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 0, mobile: false });
 
   /** Open the app at a link and wait for the tracker's interface; true if it came. */
   const open = async (hash) => {
