@@ -608,8 +608,17 @@ How the pieces fit:
 - `bodyMesh.ts` is one shader for every body: a few numbers per body (`LOOKS`) for haze, limb
   and rim; shadows worked out per pixel from geometry (a moon's shadow on its planet, a planet's
   on its moon, rings on Saturn and Saturn on its rings) rather than from a shadow map, so they
-  cost a few dot products on any machine; the Sun has its own. The Earth as a place borrows
-  the tracker's night-lights and cloud pictures.
+  cost a few dot products on any machine; the Sun has its own. The Earth (as a place, and its
+  globe on the solar system) wears the tracker's own night-lights texture, not a copy:
+  `Globe.nightLights` resolves once the globe has it (after the catalogue: "Loading order" in
+  `render/globe.ts`) and reaches `SpaceView` through `PlacesHost.earthNight`. It is never in
+  `MAPS`, so `soften`, `release` and the least-recently-used limit cannot free it; never
+  dispose of it in a view, or the tracker's globe goes dark at night. It was loaded the
+  ordinary way (stored south row first), so the body shader turns it over (`uNightFlip`, set by
+  `setExtras` from the texture's `flipY`). The CLOUDS stay the views' own copy, on
+  purpose: the globe keeps its cover as plain numbers, the body shader needs it as sRGB, which
+  the graphics card turns into linear light texel by texel before it averages them. Decoded
+  after averaging instead, the cover of a far-off Earth came out a third to a half fainter.
 - `main.ts` asks `places.away` (the tracker is not being drawn at all: its simulation,
   screening and globe do not run) and `places.elsewhere` (the visitor is not in the tracker:
   its shortcuts and picking are off). `step()` calls `places.lead()` before the tracker's
@@ -1574,6 +1583,15 @@ addresses, never a third party) whether a file has been published again, and tak
   object or changing autopilot scene does not stutter.
 - While the interface is hidden (`body.ui-hidden`: H key, autopilot) the frame loop skips
   panel-only work (inspector charts, watchlist, status line).
+- **An orbit line sends only the points that moved** (`threadOrbit`, `changed` in
+  `spaceView.ts`): each frame rewrites only the 17 points threaded through its body, and marks
+  just those with a three.js update range; the whole line is sent when it is all rewritten
+  (the body on another stretch of it, a fresh sample, a rebase). Ranges add up until three.js
+  has sent them (it clears them then): never clear them yourself except to widen them to the
+  whole buffer. Once a second renderer has drawn a line (the dome's window, with orbit lines
+  shown) whole buffers are sent again (`SHARED`): three.js clears the ranges after the first
+  renderer has sent them, and the other would keep stale points. The markers' buffers are still
+  sent whole each frame: their positions and axes change every frame anyway.
 - Drag and zoom rates in Earth-centred views scale with altitude (`cameraRig.ts`).
 
 ## Verifying a change

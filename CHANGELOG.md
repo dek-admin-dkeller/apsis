@@ -151,6 +151,11 @@ new look, and the same design on a phone and a tablet.
   globes and the solar system, which nobody sees while the tracker loads, are made once it has:
   on a slow start their 41 small maps competed with the catalogue and the Earth's pictures. At
   1000× the time bar no longer rewrites every line each frame. Nothing on screen looks different.
+- **Less graphics memory and less work per frame beyond the Earth.** The Earth on the solar
+  system and as a place now wears the tracker's own city lights instead of a second copy (43 MB
+  less on the graphics card, on every computer: the solar system is made ready while the
+  tracker loads), and the planets' orbit lines no longer resend all their points every frame,
+  only the few that move with the planet. Nothing on screen looks different.
 
 ### Removed
 
