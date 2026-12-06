@@ -115,6 +115,8 @@ export interface SpaceOptions {
   skyNames: boolean;
   /** On the solar system: bodies drawn many times their size ("not to scale"; space/mapScale.ts). */
   enlarged: boolean;
+  /** A body too small to see is marked by a tiny lit picture of it; false: by a plain dot in its colour (Layers → "Planet pictures"). */
+  pictures: boolean;
   /** For the craft being looked at: its orbit, its path over the ground, the ground that can see it, its 3D model. */
   selOrbit: boolean;
   selTrack: boolean;
@@ -494,7 +496,7 @@ export class SpaceView {
   private ground: GroundTiles | null = null; // close-up ground of the place's body, where its map is served in tiles
   private sharpGround = true; // the Layers switch (Settings.sharpGround)
   private lastT = 0; // the clock at the previous frame, to tell how fast time is running
-  private options: SpaceOptions = { orbits: true, craftOrbits: true, names: true, craft: true, moons: true, allCraft: false, sites: true, roverPaths: true, skyNames: true, enlarged: false, selOrbit: true, selTrack: false, selFootprint: false, selModel: true };
+  private options: SpaceOptions = { orbits: true, craftOrbits: true, names: true, craft: true, moons: true, allCraft: false, sites: true, roverPaths: true, skyNames: true, enlarged: false, pictures: true, selOrbit: true, selTrack: false, selFootprint: false, selModel: true };
   private skyRoot: HTMLElement | null = null; // constellation names, made on first use
   private readonly skyTags: { tag: HTMLElement; direction: THREE.Vector3 }[] = [];
   private track: THREE.Line | null = null; // the selected craft's path over the ground (a child of the body, so it turns with it)
@@ -703,6 +705,7 @@ export class SpaceView {
   setOptions(options: SpaceOptions): void {
     const resized = options.enlarged !== this.options.enlarged;
     this.options = options;
+    if (this.marks) (this.marks.material as THREE.ShaderMaterial).uniforms.uPictures.value = options.pictures ? 1 : 0;
     if (!resized || this.where?.kind !== 'system') return;
     // "Enlarge bodies" was switched: every body takes its other size (its moons move out or back
     // with it, in locate), and the camera, which may now be inside the one it was beside, goes
@@ -1487,6 +1490,7 @@ export class SpaceView {
       // (uPixelRatio by that name: the dome finds point sprites by it and draws them larger.)
       uPixelRatio: { value: 1 },
       uPxPerRad: { value: 1000 },
+      uPictures: { value: this.options.pictures ? 1 : 0 },
       uAtlas: { value: atlas().texture },
       uRingMap: { value: null },
       uHasRing: { value: 0 },
@@ -1508,6 +1512,7 @@ export class SpaceView {
         attribute vec3 aSun;      // the way to the Sun from the body, world axes
         uniform float uPixelRatio;
         uniform float uPxPerRad;
+        uniform float uPictures;  // 1: a body's mark is its picture; 0: the plain dot (Layers → "Planet pictures")
         varying vec3 vColor;
         varying vec4 vKind;       // shape, opacity, atlas cell, the sprite's half-width in radii of the globe
         varying vec4 vLook;       // haze, gain, the rings' inner and outer radius
@@ -1545,13 +1550,17 @@ export class SpaceView {
           vToZ = vec3(dot(zw, aAxisX), dot(zw, aAxisY), dot(zw, axisZ));
           vSun = vec3(dot(aSun, xw), dot(aSun, yw), dot(aSun, zw));
           vPole = vec3(dot(aAxisY, xw), dot(aAxisY, yw), dot(aAxisY, zw));
-          gl_PointSize = (aShape < 0.5 ? 7.0 * (1.0 + ${DOT_GROW.toFixed(2)} * aLit) : globe * reach) * uPixelRatio;
+          // (The plain dots, with pictures off, are the marks as they were before 1.0.3: a planet's
+          // 11 px, a moon's 9, grown by half under the pointer.)
+          float dot = aShape < 0.5 ? 7.0 : aShape < 1.5 ? 11.0 : 9.0;
+          gl_PointSize = (aShape < 0.5 || uPictures < 0.5 ? dot * (1.0 + ${DOT_GROW.toFixed(2)} * aLit) : globe * reach) * uPixelRatio;
           gl_Position = alpha > 0.004 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); // (off: outside the picture)
         }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D uAtlas;
         uniform sampler2D uRingMap;
         uniform float uHasRing;
+        uniform float uPictures;
         varying vec3 vColor;
         varying vec4 vKind;
         varying vec4 vLook;
@@ -1569,6 +1578,17 @@ export class SpaceView {
             float core = 1.0 - smoothstep(0.45, 0.7, r);
             float halo = (1.0 - smoothstep(0.5, 1.0, r)) * 0.35;
             gl_FragColor = vec4(clamp(vColor * (core * 1.25 + halo), 0.0, 2.0), clamp(max(core, halo) * vKind.y, 0.0, 1.0));
+            return;
+          }
+          if (uPictures < 0.5) {
+            // The plain dot: a planet's colour at full strength or a moon's white, with a dark rim
+            // so that it still reads in front of a sunlit planet; a planet's is fuller within its square.
+            float r = length(q);
+            float planet = step(vKind.x, 1.5);
+            vec3 tone = planet > 0.5 ? vColor / max(max(vColor.r, vColor.g), max(vColor.b, 1.0e-3)) : vec3(0.93, 0.95, 1.0);
+            float core = 1.0 - smoothstep(mix(0.4, 0.5, planet), mix(0.6, 0.7, planet), r);
+            float rim = (1.0 - smoothstep(mix(0.6, 0.7, planet), 0.95, r)) * 0.5;
+            gl_FragColor = vec4(clamp(tone * core, 0.0, 2.0), clamp(max(core, rim) * vKind.y, 0.0, 1.0));
             return;
           }
           // A globe. p: this pixel, in radii of the globe, x to the right and y up.
@@ -3184,7 +3204,7 @@ export class SpaceView {
   /** How far below its centre an item's marker reaches on screen, pixels: the dot or globe, or a ringed globe's rings where they hang lower. */
   private markReach(item: Item): number {
     const ring = item.target.kind === 'body' && item.mesh?.ring ? IMAGERY[item.target.body.id]?.ring : undefined;
-    if (!ring || item.target.kind !== 'body' || !item.mesh) return 7;
+    if (!ring || item.target.kind !== 'body' || !item.mesh || !this.options.pictures) return 7; // (a plain dot has no rings)
     // A ring is a circle in the plane square to the planet's pole: seen at a slant, its lowest
     // point is that share of its radius below the centre.
     const lean = (item.mesh.uniforms.uPole.value as THREE.Vector3).dot(this.scratch.setFromMatrixColumn(this.camera.matrixWorld, 1));

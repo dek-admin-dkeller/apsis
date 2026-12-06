@@ -127,7 +127,8 @@ new look, and the same design on a phone and a tablet.
   with its own map, lit by the Sun from where it really is (so its phase shows), Saturn with
   its rings; moons and dwarf planets have smaller ones. Every body is still drawn at its true
   size, and every planet's marker is the same size, as the dot was. A planet seen close up gets
-  its full map, and goes back to the small one when the camera leaves.
+  its full map, and goes back to the small one when the camera leaves. **Layers → Planet
+  pictures** off brings back the plain dots, the smallest mark.
 - **Things move when they open and close:** the sidebar slides out of the column and back, a
   card comes in from the right, a menu's list steps aside for its section, popups grow from
   their button and the day's scrubber rises from the time bar. All of it is short, and all of
