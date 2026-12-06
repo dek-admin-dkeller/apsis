@@ -202,6 +202,12 @@ export interface App {
   // ---- drawing ----------------------------------------------------------------------------
   /** Where object `index` is drawn right now, km in the inertial frame. False if it has no position. */
   position(index: number, out: Vec3): boolean;
+  /** Which objects the filters show: 1 = shown, per catalogue index (the screening's own flags: read them, never change them). */
+  shownMask(): Uint8Array;
+  /** The colour object `index`'s dot is drawn in (linear), into `out`. */
+  dotColor(index: number, out: THREE.Color): void;
+  /** Put a control in the first-person banner, before its way out (hide it yourself outside the view it is for). */
+  addSkyControl(control: HTMLElement): void;
   /**
    * The turning Earth (radius 6.371 scene units). A child placed at
    * (R cosφ cosλ, R sinφ, −R cosφ sinλ) stays over latitude φ, longitude λ.

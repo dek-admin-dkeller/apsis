@@ -22,6 +22,8 @@ and a new Cupola aboard the Space Station).
 
 ### Added
 
+- Satellite paths in the sky view: every satellite above the horizon leaves a streak along its path, like a long-exposure photograph, and the selected one's whole pass is drawn from horizon to horizon with its times (Layers → Satellite paths, or Paths in the sky view; off by default).
+
 ### Changed
 
 ### Fixed

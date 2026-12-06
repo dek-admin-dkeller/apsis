@@ -236,6 +236,11 @@ export class FirstPersonView {
     return this.current;
   }
 
+  /** A feature's control in the banner, before the way out (features/skyPaths.ts: its quick switch; it hides it outside the sky view). */
+  addControl(control: HTMLElement): void {
+    this.banner.insertBefore(control, this.banner.querySelector('.fp-exit'));
+  }
+
   /** True while the phone's motion sensors are aiming the sky view. */
   get usingMotion(): boolean {
     return this.motionOn;

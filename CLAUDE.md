@@ -180,7 +180,7 @@ src/data/                   freshness (a tab left open takes the newer data file
                             (bright passes), approachData (report numbers), places (cities the search can fly to)
 src/hashing/                SpatialHash, conjunction, lookahead, benchmark, groups (union–find)
 src/worker/                 sim.worker (+ SimClient, protocol, propagate), lookahead.worker, tonight.worker (visible passes),
-                            unseen.worker (the never-photographed parts of a few worlds, guessed)
+                            unseen.worker (the never-photographed parts of a few worlds, guessed), skyPaths.worker (the sky view's satellite streaks)
 src/render/                 space/spaceView + space/bodyMesh (the scenes away from the tracker; see "Places"),
                             scene (renderer, bloom, quality presets, the dissolve between scenes), dome (the planetarium fisheye: see "The planetarium dome"), globe (Earth shader), tiles (close-up ground:
                             NASA GIBS map tiles streamed in below ~6,000 km), geoOverlay (borders, grid, terminator), sky (the real stars, constellations, Milky Way, planets, Sun, Moon: see "The real sky"), aurora, satellites
@@ -196,7 +196,7 @@ src/space/                  the sky's maths (see "The real sky"): stars (the sta
                             dsn (live Deep Space Network), showers (annual meteor showers)
 src/features/               optional modules installed through the App interface (see "Feature modules"): radio, changes,
                             weather, launches, tonight (+ tonightWords), report (+ reportPage), growth, commands (+ commandParse),
-                            flybys, fireballs, showers, dsn (the four share beyond.css), dome (the planetarium dome)
+                            flybys, fireballs, showers, dsn (the four share beyond.css), dome (the planetarium dome), skyPaths (satellite paths in the sky view)
 src/ui/                     places (+ space.css: the moves between the tracker, another world and the solar system; see "Places"),
                             placeWatch (the close-approach monitor of another world), globeIcon (a world drawn as a lit globe, for icons),
                             app (the App interface), featureList (every feature, drawn on the home page), sidebar (+ menu.css:
@@ -212,7 +212,7 @@ scripts/                    fetch-data.mjs, fetch-radio.mjs, fetch-deep.mjs (+ d
                             bench.mjs, shots.mjs, smoke.mjs (both use browser.mjs: find a browser, stop all of it), make-deep-fixture.mjs, build-space-maps.py, build-earth-maps.py and build-sky.py (all four
                             run by hand), and the
                             checks behind `npm run check`: check-changes, check-visibility, check-report, decay-check,
-                            test-command (the search: grammar, matching, keyword index), check-groups, check-deep (fixtures/ holds its two reference files), check-sky (fixtures/usno-celnav.json), check-scale (the solar system is drawn at true scale)
+                            test-command (the search: grammar, matching, keyword index), check-groups, check-deep (fixtures/ holds its two reference files), check-sky (fixtures/usno-celnav.json), check-scale (the solar system is drawn at true scale), check-sky-paths (the sky view's satellite paths)
 public/                     data/ (satellites.json, satcat.json, radio.json, deep.json, borders.bin; stars.bin, starnames.json and
                             constellations.json, which are CC BY-SA: see "The real sky"; changes.json exists only
                             in the published site), shots/, textures/ (space/ = the maps of other bodies), icons/,
@@ -914,6 +914,7 @@ tracker. Each module draws inside an empty element reserved for it in `index.htm
 | `ascent.ts` | `.ascent-tags` (its own layer), objects in `app.eciGroup` | Estimated climbs of launches (`data/ascent.ts`) on the simulated clock; `watchLaunch()` is used by `launches.ts` and `bell.ts` |
 | `bell.ts` | `#bell` (the time capsule) and its popup `#bell-pop`; `#bell-list`, `#live-foot` and the badge `#bell-dot`, which it moves into the Live sheet on a phone | Three kinds of row on the REAL clock: alerts (a launch in flight or within 20 min, a shower within a day of its peak, an asteroid within 6 h; counted on the bell's badge), ongoing (DSN contacts, a shower in its active weeks: routine, never counted, the owner's rule) and coming up (next launches, asteroid, shower peak); each row goes there (`app.showDeepCraft`, `app.goEarth`). Launch list through `loadLaunches()` (its hour-old copy, so at most one request an hour), DSN feed once every 5 min while the tab is visible |
 | `dome.ts` | `#dome-body` (the Dome button's panel `#panel-dome`, at every world, computers only), `#dome-chip` (the time capsule) | The planetarium dome: a second window drawn as a domemaster fisheye (`render/dome.ts`) from a calm camera of its own, with names, "View here" over this window, recording, calibration, and a display on another computer that the operator can reload. See "The planetarium dome" |
+| `skyPaths.ts` | a switch in the sky view's banner (`app.addSkyControl`), a faint button over a phone's full-screen sky, and the times of a pass in `#labels` | Satellite paths in the sky view: a streak behind every satellite above the horizon and the selected one's whole pass. See "Satellite paths in the sky view" |
 
 To add a feature: write the module, reserve an element if it needs one (in the Live or Tools
 menu: a row `.row[data-open]` and a `<details class="sec" data-section>` in that panel), add one import and one name
@@ -2212,6 +2213,57 @@ Built for an astronomer's review: the sky behind every view is data, with its ev
   named star of magnitude 4.5 or brighter (`sky.namedStars`) before a constellation.
 - Not verified: the look on a real dome and on a real phone; the dome's own renderer with the
   new sky (it draws the same scene, and was not opened in this pass).
+
+## Satellite paths in the sky view (`features/skyPaths.ts`, 1.0.4)
+
+The owner asked for "a toggle to be able to see the satellite orbits from ground view" and chose
+the long exposure: in the sky view every satellite above the horizon leaves a streak along its
+path, and the selected one's whole pass is drawn bright from horizon to horizon. Layers →
+Satellite paths (`skyPaths`, off by default, at the Earth only), **Paths** in the sky view's
+banner, and on a phone a faint button beside the cross of the full-screen sky (right 112 px,
+beside "Visible tonight"'s eye).
+
+- **Earth-fixed, not inertial.** What a camera on the ground records is the path relative to the
+  turning ground: every point is in `globe.earth`'s own axes and both drawings are its children.
+  Drawn in `eciGroup` a streak would be several degrees off within minutes (the check prints by
+  how much). The eye is where `firstPerson.ts` stands the camera (6,373 km, the latitude used as a
+  spherical one: about 20 km from the true geodetic place at mid-latitudes, as the sky view has
+  always been).
+- **The maths is `data/skyPaths.ts`** (no DOM, no three.js), **the work is
+  `worker/skyPaths.worker.ts`**: a streak is points on a grid of the simulated clock
+  (`trailPlan`: 2 min with a point every 10 s at 1×; 4, 8, 15 min from 5×, 50×, 500×; cut after
+  `CAP_DEG`, 35°, of sky), each point carrying its time and whether the Sun lights it. The grid
+  is aligned, so the worker keeps each object's points in a ring between answers and a steady
+  answer costs about one SGP4 call per streak. Objects far below the horizon are not looked at
+  again until they could be up (`riseRateDegS`: the fastest an orbit can climb towards the
+  horizon). The answer is typed arrays, transferred.
+- **The page asks only when it must** (`ask()`): when the answer is about to run out (each
+  reaches `leadMs` past the clock, about a second of real time), when the clock jumps out of it,
+  when the speed band, the direction, the place or the filters (`app.shownMask()`, compared every
+  0.5 s) change. One question at a time, given up after 5 s.
+- **Drawing** (`render/skyPaths.ts`): ONE `LineSegments`, a new geometry per answer (the old one
+  disposed, so a second renderer such as the dome's window uploads it whole). The shader cuts
+  each streak at "now" and fades it to nothing at its tail, so it grows smoothly between answers
+  with nothing done per frame but four uniforms; cut at the horizon per pixel, dimmer low down,
+  an eighth of the light in the Earth's shadow (most low satellites at night: it keeps the picture calm). Normal blending, colours held at 0.9 (under the
+  bloom's threshold), thin lines, no glow. Colours are the dots' own (`app.dotColor`).
+- **The selected pass** is worked out on the main thread (`passArc`: one object, a few ms, at
+  most four times a second and only when the clock leaves the pass), with rise and set where
+  `findPasses` puts them (the card's Passes tab agrees). Shown from 10 min before rise to set;
+  two thirds as bright in shadow; the selected object's orbit line (`orbitPath`) and its hairline down to the ground (`GroundTrack.nadirOn`) are not drawn in the sky view while the paths are on (`updateSelection` in main.ts: the orbit in space, a few degrees off the pass, only confused, and the hairline read as a stray streak to the horizon); ticks on whole minutes (fewer on a long pass), a chevron at the
+  highest point, and "Rises 21:04", "Highest 21:09, 62°", "Sets 21:14" as `.sky-label`s on the
+  chosen clock. A satellite that never sets (geostationary) has no pass, and its streak is a dot.
+- **Only in the tracker's sky view** (`app.ground()`): leaving it, or the layer going off,
+  drops the drawing and the pass at once; the worker is ended a minute later (a watchdog
+  notices leaving the Earth, where the frame hooks do not run).
+- **The dome** draws the streaks and the pass line (layer 0, not `GUIDE_LAYER`: they are the sky,
+  not a guide, so "Hide orbit lines" leaves them). The pass's times are page labels and are not
+  drawn on the dome yet.
+- **The evidence:** `scripts/check-sky-paths.mjs` (in `npm run check`): every point against
+  satellite.js's own Earth-fixed position and `lookAngles`, every shown object above the horizon
+  having a streak and nothing hidden being drawn over runs at 1×, 100× and 1000×, the work per
+  answer, and the Space Station's pass against `findPasses`.
+- `App` gained `shownMask()`, `dotColor()` and `addSkyControl()` for it.
 
 ## Ideas not built yet
 

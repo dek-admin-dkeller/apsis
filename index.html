@@ -887,6 +887,12 @@
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 3.5H10l6.5 6.5-6.5 6.5L3.5 10z" /><circle cx="7" cy="7" r="1.1" /></svg>
                 <span>Sky names</span>
               </label>
+              <!-- At the Earth only (no data-everywhere); it draws in the sky view only, and says so (features/skyPaths.ts). -->
+              <label class="layer-tile is-wide" title="In the sky view: every satellite above the horizon leaves a streak along its path, like a long-exposure photograph of the night sky, and the selected one's whole pass is drawn from horizon to horizon">
+                <input type="checkbox" data-setting="skyPaths" />
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 11.5 8.6 5.4" stroke-dasharray="1.6 1.8" /><circle cx="10" cy="4" r="1.3" /><path d="M5 17.5l7.6-7.6" stroke-dasharray="1.6 1.8" /><circle cx="14" cy="8.5" r="1.3" /></svg>
+                <span>Satellite paths</span><small>Sky view</small>
+              </label>
             </div>
             <h3 class="group-label" data-everywhere data-place>Analysis</h3>
             <div class="layer-tiles" data-everywhere data-place>

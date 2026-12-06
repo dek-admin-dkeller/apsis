@@ -24,6 +24,8 @@ const RING_SEGMENTS = 96;
 export class GroundTrack {
   trackOn = true;
   footprintOn = true;
+  /** The hairline down to the ground. Off in the sky view with satellite paths on, where it read as a stray streak to the horizon. */
+  nadirOn = true;
   private readonly track: Line2;
   private readonly ring: THREE.LineLoop;
   private readonly nadir: THREE.Line;
@@ -73,7 +75,8 @@ export class GroundTrack {
 
     // ---- footprint + nadir line: follow the object every frame
     const show = this.footprintOn && !!position && !!this.satrec;
-    this.ring.visible = this.nadir.visible = show;
+    this.ring.visible = show;
+    this.nadir.visible = show && this.nadirOn;
     if (!show || !position) return;
     const r = Math.hypot(position.x, position.y, position.z);
     if (r <= SURFACE) return;

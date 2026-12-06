@@ -2634,6 +2634,12 @@ function updateSelection(realSeconds: number): void {
     labelAvoid = null;
     return;
   }
+  // In the sky view with satellite paths on, the pass is drawn as the ground sees it
+  // (features/skyPaths.ts): the orbit in space beside it, a few degrees off, would only confuse,
+  // and so would the hairline from the object down to the ground (a streak to the horizon).
+  const passDrawn = store.settings.skyPaths && fp.mode === 'ground';
+  orbit.enabled = store.settings.orbitPath && !passDrawn;
+  track.nadirOn = !passDrawn;
   orbit.update(clock.time, realSeconds);
   track.update(clock.time, realSeconds, selEci);
   model.update(selScene, selVelocity, globe.sunDirection, realSeconds);
@@ -3200,6 +3206,9 @@ const app: App = {
   setFilter: (key, keep, about) => filters.setExtra(key, keep, about),
 
   position: (index, out) => sim.getPosition(index, out),
+  shownMask: () => cloud.visible,
+  dotColor: (index, out) => void cloud.colorOf(index, out),
+  addSkyControl: (control) => fp.addControl(control),
   earth: globe.earth,
   eciGroup: kit.eciGroup,
   camera: kit.camera,
@@ -3352,6 +3361,7 @@ const FEATURES: (() => Promise<Installer>)[] = [
   () => import('./features/bell.ts').then((m) => m.installBell),
   () => import('./features/ascent.ts').then((m) => m.installAscent),
   () => import('./features/dome.ts').then((m) => m.installDome),
+  () => import('./features/skyPaths.ts').then((m) => m.installSkyPaths),
 ];
 void Promise.all(FEATURES.map((load) => load().catch((error: unknown) => {
   console.error('A feature module failed to load', error);
