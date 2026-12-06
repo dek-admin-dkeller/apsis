@@ -22,8 +22,12 @@
  *
  *   NOTHING IS BIG ENOUGH TO SEE. From any view that holds two planets, both are far smaller
  *   than a pixel. So every body and craft whose disc is under ten pixels gets a MARKER of a
- *   fixed size on screen (a dot in the planet's own colour, a smaller white dot for a moon or
- *   dwarf planet, the craft's dot), which fades into the real disc as that grows. The marker and the
+ *   fixed size on screen, which fades into the real disc as that grows. A body's marker is a
+ *   small PICTURE of it: a little globe with the body's own map, lit by the Sun from the true
+ *   direction (so its phase shows) and turned as the body is, Saturn's with its rings; the same
+ *   size for every planet and smaller for a moon or dwarf planet, because it is a symbol and
+ *   not a claim about size. (Until 1.0.3 it was a dot of the planet's colour.) A craft's is an
+ *   amber dot. The marker and the
  *   name under it are what is seen and clicked; no body is ever drawn larger than it is (unless
  *   the visitor asks: Layers → "Enlarge bodies", every name then saying "×300"). Names give
  *   way to each other by rank (Sun, planets, craft and dwarf planets, moons, small bodies), a
@@ -44,8 +48,8 @@
  * picking, following and the 3D model of a selected craft are written once. ui/places.ts keeps
  * one view of each kind and moves between them (and the tracker).
  *
- * MOVING BETWEEN SCENES WITHOUT A CUT. A body looks the same in a place and as its dot on
- * the map (same shader, same map, same sunlight, same turn), and the stars behind are the
+ * MOVING BETWEEN SCENES WITHOUT A CUT. A body looks the same in a place and on the solar
+ * system (same shader, same map, same sunlight, same turn), and the stars behind are the
  * same stars. So if two scenes are drawn with the camera in the same position RELATIVE TO THE
  * BODY — same direction among the stars, same distance in body radii, same tilt — they show
  * the same picture apart from what surrounds the body, and a short dissolve from one to the
@@ -73,7 +77,7 @@ import { buildModel, MODEL_REACH, modelBase } from '../satModels.ts';
 import { GroundTiles } from '../tiles.ts';
 import { GUIDE_LAYER, type OtherView, type SceneKit } from '../scene.ts';
 import type { DomeLabel, DomeSolid } from '../dome.ts';
-import { addRing, createBody, glowTexture, MAX_OCCLUDERS, type BodyMesh } from './bodyMesh.ts';
+import { addRing, createBody, glowTexture, lookOf, MAX_OCCLUDERS, type BodyMesh } from './bodyMesh.ts';
 
 export type Where = { kind: 'system' } | { kind: 'place'; body: BodyId };
 export type Target = { kind: 'body'; body: Body } | { kind: 'craft'; craft: Craft };
@@ -162,6 +166,22 @@ const MAP_WHOLE = 32 * MAP_AU, MAP_INNER = 1.75 * MAP_AU;
 const QUIET_NEAR = 1 * MAP_AU;
 /** Below this radius on screen a body's own disc is too small to see or hit: its marker shows instead (fading in from 6 px). */
 const STAND_IN_PX = 10;
+/**
+ * A body's marker is a little globe this many pixels ACROSS: a planet's, and a moon's or dwarf
+ * planet's. One size for every planet, about the dot it replaced: a marker is a symbol, and
+ * eight sizes would read as the planets' proportions, which they could not be. Under the
+ * pointer (and for the one being looked at) a globe grows by a quarter and a craft's dot by
+ * half; nothing glows and nothing is ringed (the owner's rule).
+ */
+const GLOBE_PX = 11, MOON_PX = 7;
+const GLOBE_GROW = 0.25, DOT_GROW = 0.5;
+/**
+ * On the solar system a body starts on the 256-pixel copy of its map. Once its true disc is
+ * wider than this RADIUS on screen it is given the full map (sharpen), and the small one again
+ * when it has shrunk to the second figure and a little time has passed (soften), so that only
+ * the few bodies the camera is near hold a full map.
+ */
+const SHARP_PX = 50, SOFT_PX = 22, SHARP_HOLD_MS = 20000;
 /** A moon's marker and name appear once it is this far from its planet on screen; its orbit line once the orbit is this wide. */
 const MOON_CLEAR_PX = 20;
 /** A tap: the pointer moved no further than this, and was down no longer. */
@@ -237,6 +257,80 @@ const idle = (run: () => void): void => {
   else setTimeout(run, 60);
 };
 
+// ---- the markers' pictures -------------------------------------------------------------------
+//
+// A body's marker is a little globe with the body's own map on it (buildMarks). All the markers
+// are one draw call, so their maps are one texture: an ATLAS, each body's small map copied into
+// a cell of 64 × 32 pixels (a marker is a dozen pixels across: more would only shimmer). The
+// atlas has no smaller copies of itself (mipmaps would mix neighbouring cells), and each cell has
+// a gutter that repeats the map's far edge, so that the join at longitude 180° reads across it.
+// One atlas for every view, painted as the small maps arrive.
+const CELL_W = 64, CELL_H = 32, CELL_PAD = 2, ATLAS_COLS = 8;
+const ATLAS_IDS = BODY_LIST.filter((body) => IMAGERY[body.id]).map((body) => body.id);
+const ATLAS_ROWS = Math.ceil(ATLAS_IDS.length / ATLAS_COLS);
+const ATLAS_W = ATLAS_COLS * (CELL_W + 2 * CELL_PAD), ATLAS_H = ATLAS_ROWS * (CELL_H + 2 * CELL_PAD);
+let ATLAS: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; texture: THREE.CanvasTexture; painted: Map<BodyId, string> } | null = null;
+let ATLAS_CLOUDS: CanvasImageSource | null = null; // the Earth's cloud cover, small (painted over its map: from far off the Earth is blue and white)
+let ATLAS_EARTH: { address: string; image: CanvasImageSource } | null = null;
+function atlas(): NonNullable<typeof ATLAS> {
+  if (ATLAS) return ATLAS;
+  const canvas = document.createElement('canvas');
+  canvas.width = ATLAS_W;
+  canvas.height = ATLAS_H;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  ctx.imageSmoothingQuality = 'high';
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.flipY = false; // row 0 is north, as in the maps themselves (bodyMesh.ts)
+  texture.generateMipmaps = false;
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  ATLAS = { canvas, ctx, texture, painted: new Map() };
+  return ATLAS;
+}
+/** Which cell of the atlas holds a body's map now (−1: none yet, or a body that has no map). */
+function atlasCell(id: BodyId): number {
+  return ATLAS?.painted.has(id) ? ATLAS_IDS.indexOf(id) : -1;
+}
+/** Copy a body's small map (fetched from `address`) into its cell. */
+function paintCell(id: BodyId, address: string, image: CanvasImageSource): void {
+  const index = ATLAS_IDS.indexOf(id);
+  if (index < 0) return;
+  const { ctx, canvas, texture, painted } = atlas();
+  if (id === 'earth') ATLAS_EARTH = { address, image };
+  const key = id === 'earth' && ATLAS_CLOUDS ? address + '+clouds' : address;
+  if (painted.get(id) === key) return;
+  const x = (index % ATLAS_COLS) * (CELL_W + 2 * CELL_PAD) + CELL_PAD, y = Math.floor(index / ATLAS_COLS) * (CELL_H + 2 * CELL_PAD) + CELL_PAD;
+  try {
+    ctx.drawImage(image, x, y, CELL_W, CELL_H);
+    if (id === 'earth' && ATLAS_CLOUDS) {
+      // White cloud over the map, by the cover's grey level (as BODY_FRAGMENT lays it on the globe).
+      const scratch = document.createElement('canvas');
+      scratch.width = CELL_W;
+      scratch.height = CELL_H;
+      const small = scratch.getContext('2d')!;
+      small.imageSmoothingQuality = 'high';
+      small.drawImage(ATLAS_CLOUDS, 0, 0, CELL_W, CELL_H);
+      const cover = small.getImageData(0, 0, CELL_W, CELL_H).data;
+      const map = ctx.getImageData(x, y, CELL_W, CELL_H);
+      for (let i = 0; i < cover.length; i += 4) {
+        const share = (cover[i] / 255) * 0.92;
+        for (let c = 0; c < 3; c++) map.data[i + c] += (242 - map.data[i + c]) * share;
+      }
+      ctx.putImageData(map, x, y);
+    }
+    // The gutter: the map's far edge on either side (it joins up round the body), its own edge above and below.
+    ctx.drawImage(canvas, x + CELL_W - CELL_PAD, y, CELL_PAD, CELL_H, x - CELL_PAD, y, CELL_PAD, CELL_H);
+    ctx.drawImage(canvas, x, y, CELL_PAD, CELL_H, x + CELL_W, y, CELL_PAD, CELL_H);
+    ctx.drawImage(canvas, x - CELL_PAD, y, CELL_W + 2 * CELL_PAD, 1, x - CELL_PAD, y - CELL_PAD, CELL_W + 2 * CELL_PAD, CELL_PAD);
+    ctx.drawImage(canvas, x - CELL_PAD, y + CELL_H - 1, CELL_W + 2 * CELL_PAD, 1, x - CELL_PAD, y + CELL_H, CELL_W + 2 * CELL_PAD, CELL_PAD);
+  } catch {
+    return; // (a picture that cannot be drawn: the marker keeps the body's plain colour)
+  }
+  painted.set(id, key);
+  texture.needsUpdate = true;
+}
+const drawingSize = new THREE.Vector2();
+
 interface Item {
   target: Target;
   key: string;
@@ -254,8 +348,9 @@ interface Item {
   /** Is it drawn at all right now (far probes seen from the Sun's place are not; nor an asteroid outside its pass). */
   shown: boolean;
   centre: boolean;
-  /** Has it been given its full map (the solar system starts every body on a small one)? */
+  /** Has it been given its full map (the solar system starts every body on a small one)? And when (performance.now). */
   sharp: boolean;
+  sharpAt: number;
   /** Its true radius in scene units, and how many times that it is drawn (1, or the solar system's "Enlarge bodies"). */
   base: number;
   grow: number;
@@ -467,7 +562,8 @@ export class SpaceView {
       // A finger has no hover: what it comes down on lights up and shows its card while it is down.
       if (event.pointerType === 'touch' && event.isPrimary) this.point(this.pick(event.clientX, event.clientY, true), event.clientX, event.clientY);
     });
-    // Pointing at something that can be clicked: its MARKER grows a little (updateMarks), its
+    // Pointing at something that can be clicked: its MARKER grows a little (updateMarks; a
+    // globe by a quarter, a craft's dot by half), its
     // name turns white, the hand cursor and a hover card show (the same test as a click, at most
     // every 50 ms). The owner asked for the marker to grow rather than glow (6 Dec 2026). Only
     // the marker, a symbol of a fixed size on screen, changes: a body's own disc never does.
@@ -742,7 +838,7 @@ export class SpaceView {
     const ring = IMAGERY[body.id]?.ring;
     const bulge = spheroid ? spheroid[0] : 1;
     const item: Item = {
-      target: { kind: 'body', body }, key: `body:${body.id}`, at: new THREE.Vector3(), pos: new THREE.Vector3(), radius, tag: null, mesh, shown: true, centre, sharp: false,
+      target: { kind: 'body', body }, key: `body:${body.id}`, at: new THREE.Vector3(), pos: new THREE.Vector3(), radius, tag: null, mesh, shown: true, centre, sharp: false, sharpAt: 0,
       base: radius, grow: 1, bulge, reach: Math.max(bulge, ring ? ring.outerKm / body.radiusKm : 1), quiet: false,
       rank: body.kind === 'star' ? 0 : body.kind === 'planet' ? 1 : body.kind === 'dwarf' ? 2 : 3, planet: null, family: [], label: body.name,
       sx: 0, sy: 0, disc: 0, clear: false, seen: false, marked: false, crowded: false, named: false, drop: 0, width: 0,
@@ -750,20 +846,54 @@ export class SpaceView {
     const map = this.where?.kind === 'system';
     if (!centre) item.tag = this.makeTag(item, body.name, body.kind === 'moon' && map ? 'is-minor' : 'is-body');
     this.items.push(item);
-    if (detail === 'full') this.sharpen(item);
-    else if (detail === 'small') {
+    if (detail === 'full') {
+      this.sharpen(item);
+      if (!centre) this.small(item, false); // (its marker's picture, for when it is far off)
+    } else if (detail === 'small') {
       // The solar system starts every body on a small copy of its map (a few kilobytes each); the
-      // one the camera goes up to is given the full one then. If there is no small copy, the full one.
-      const imagery = IMAGERY[body.id];
-      if (imagery) {
-        this.loadMap(this.smallFace(body.id), (texture) => {
-          if (texture && this.items.includes(item) && !item.sharp) mesh.setMap(texture);
-          else if (!texture) this.sharpen(item);
-        });
-      }
+      // one the camera comes close to is given the full one then (sharpen, soften). If there is
+      // no small copy, the full one.
+      this.small(item, true);
       this.ringFor(item); // (Saturn without its rings is not Saturn, from however far)
     }
     return item;
+  }
+
+  /**
+   * Fetch the small copy of a body's map: for its marker's picture (the atlas), and with `wear`
+   * for the body itself while it has no full map. The Earth gets a small copy of its cloud cover
+   * with it, on the marker and on the globe alike: from far off the Earth is blue and WHITE.
+   */
+  private small(item: Item, wear: boolean): void {
+    if (item.target.kind !== 'body' || !item.mesh || !IMAGERY[item.target.body.id]) return;
+    const id = item.target.body.id, mesh = item.mesh;
+    const address = this.smallFace(id);
+    this.loadMap(address, (texture) => {
+      if (texture) paintCell(id, address, texture.image as CanvasImageSource);
+      if (!wear || !this.items.includes(item) || item.sharp) return;
+      if (texture) mesh.setMap(texture);
+      else this.sharpen(item);
+    });
+    if (id !== 'earth') return;
+    this.loadMap('textures/clouds_s.webp', (clouds) => {
+      if (!clouds) return;
+      ATLAS_CLOUDS = clouds.image as CanvasImageSource;
+      if (ATLAS_EARTH) paintCell('earth', ATLAS_EARTH.address, ATLAS_EARTH.image);
+      if (wear && this.items.includes(item) && !item.sharp) mesh.setExtras(null, clouds);
+    });
+  }
+
+  /**
+   * Back to the small map, for a body of the solar system that was given its full one while the
+   * camera was close (sharpen) and is far off again. Nothing is freed here: the full map is then
+   * in use by no body, and the table of maps lets the oldest such go once it is over its limit
+   * (loadMap), so memory stays bounded however many worlds are visited.
+   */
+  private soften(item: Item): void {
+    if (!item.sharp || !item.mesh || item.target.kind !== 'body') return;
+    item.sharp = false;
+    item.mesh.setExtras(null, null);
+    this.small(item, true);
   }
 
   /** Saturn's rings: a flat annulus at its true radii, a child of the planet's mesh. */
@@ -806,15 +936,11 @@ export class SpaceView {
   private refreshUnseen(): void {
     for (const item of this.items) {
       if (item.target.kind !== 'body' || !item.mesh || !UNSEEN[item.target.body.id]) continue;
-      const mesh = item.mesh, id = item.target.body.id;
       if (item.sharp) {
         item.sharp = false;
         this.sharpen(item);
-      } else {
-        this.loadMap(this.smallFace(id), (texture) => {
-          if (texture && this.items.includes(item) && !item.sharp) mesh.setMap(texture);
-        });
       }
+      if (!item.centre) this.small(item, !item.sharp); // (the marker's picture too)
     }
   }
 
@@ -826,6 +952,7 @@ export class SpaceView {
       if (item.target.kind !== 'body' || !item.mesh || !IMAGERY[item.target.body.id]?.clouds || item.target.body.id === 'earth') continue;
       item.sharp = false;
       this.sharpen(item);
+      if (!item.centre) this.small(item, false); // (the marker's picture too)
     }
     if (this.ground && this.where?.kind === 'place') this.ground.enabled = this.groundWanted(this.where.body);
   }
@@ -837,10 +964,11 @@ export class SpaceView {
   private sharpen(item: Item): void {
     if (item.sharp || !item.mesh || item.target.kind !== 'body') return;
     item.sharp = true;
+    item.sharpAt = performance.now();
     const body = item.target.body, mesh = item.mesh;
     const imagery = IMAGERY[body.id];
     if (!imagery) return;
-    const here = () => this.items.includes(item);
+    const here = () => this.items.includes(item) && item.sharp; // (still here, and not gone back to its small map: soften)
     // The sharpest copy only where it can be seen and afforded: the body being visited, on the
     // High setting, on a computer (a 4096-pixel map is 85 MB of graphics memory with its mipmaps).
     const best = item.centre && this.kit.quality === 'high' && !this.host.isPhone() ? imagery.baseHigh : undefined;
@@ -870,7 +998,7 @@ export class SpaceView {
   private addCraft(craft: Craft): Item {
     const quiet = this.where?.kind === 'system' && !HEADLINE.has(craft.id);
     const item: Item = {
-      target: { kind: 'craft', craft }, key: `craft:${craft.id}`, at: new THREE.Vector3(), pos: new THREE.Vector3(), radius: 0, tag: null, mesh: null, shown: true, centre: false, sharp: false,
+      target: { kind: 'craft', craft }, key: `craft:${craft.id}`, at: new THREE.Vector3(), pos: new THREE.Vector3(), radius: 0, tag: null, mesh: null, shown: true, centre: false, sharp: false, sharpAt: 0,
       base: 0, grow: 1, bulge: 1, reach: 1, quiet,
       rank: quiet || craft.passing || craft.site ? 4 : 2, planet: null, family: [], label: craft.short,
       sx: 0, sy: 0, disc: 0, clear: false, seen: false, marked: false, crowded: false, named: false, drop: 0, width: 0,
@@ -1263,14 +1391,29 @@ export class SpaceView {
   /**
    * The markers: every body and craft as a mark of a FIXED SIZE ON SCREEN, in one draw call. At
    * true scale this is what there is to see of nearly everything: from a view that holds two
-   * planets, both are far smaller than a pixel. A craft is a soft amber dot (as it always was),
-   * a planet a dot in its own colour, a moon or dwarf planet a smaller white dot; the two dots
-   * have a dark rim so they still read in front of a sunlit planet. (Planets had a coloured ring
-   * at first; the owner found it looked like a highlight round every planet.) The vertex
-   * shader works out how big the body's real disc is for whichever camera is drawing (the
-   * planetarium dome has its own) and fades the mark out between 6 and 10 pixels, as the disc
-   * becomes something to look at; nothing is ever drawn larger than it is. What the pointer is
-   * on, and what is being looked at, has its mark grown by half (`aLit`, eased in updateMarks);
+   * planets, both are far smaller than a pixel.
+   *
+   * A craft is a soft amber dot (as it always was). A BODY is a small picture of itself, drawn
+   * in the fragment shader: the square of the point sprite is read as a sphere seen from the
+   * camera (its normal from gl_PointCoord), that normal is turned into the body's own axes to
+   * find the place on its map (the atlas, above), and the place is lit as bodyMesh.ts lights
+   * the body, with the Sun where it truly is from that body. So a marker shows the body's
+   * phase and the side it is showing, and the hand-over to the real disc changes nothing but
+   * the size. Saturn's has its rings, in proportion: where the line of sight through a pixel
+   * meets the ring plane, and whether the globe is in front. A body with no map (and every
+   * body on the 'fast' setting, which loads none) is the same lit ball in its plain colour.
+   * The night side has a faint fill, more than the body's own, so a thin crescent still reads
+   * as a round world; and each globe has a soft dark edge so that a moon's still reads in front
+   * of its sunlit planet. (Until 1.0.3 a planet was a dot in its own colour and a moon a white
+   * one; before that planets had a coloured ring, which the owner found looked like a highlight
+   * round every planet.) Every planet's globe is the same size and every moon's a smaller one
+   * (GLOBE_PX, MOON_PX): a marker is a symbol, not a size.
+   *
+   * The vertex shader works out how big the body's real disc is for whichever camera is
+   * drawing (the planetarium dome's cube faces as well as this window: `uPxPerRad` is set for
+   * each as it draws) and fades the mark out between 6 and 10 pixels, as the disc becomes
+   * something to look at; nothing is ever drawn larger than it is. What the pointer is on, and
+   * what is being looked at, has its mark grown a little (`aLit`, eased in updateMarks);
    * nothing is brightened.
    *
    * No depth test: a mark at the centre of a sphere would be hidden by that sphere's own near
@@ -1279,7 +1422,7 @@ export class SpaceView {
   private buildMarks(): void {
     const count = this.items.length;
     if (count === 0) return;
-    const colors = new Float32Array(count * 3), shapes = new Float32Array(count);
+    const colors = new Float32Array(count * 3), shapes = new Float32Array(count), looks = new Float32Array(count * 2), rings = new Float32Array(count * 2);
     this.items.forEach((item, i) => {
       if (item.target.kind === 'craft') {
         const craft = item.target.craft;
@@ -1287,66 +1430,152 @@ export class SpaceView {
         return;
       }
       const body = item.target.body;
-      const ringed = body.kind === 'planet' || body.kind === 'star';
-      shapes[i] = ringed ? 1 : 2;
-      const top = Math.max(body.color[0], body.color[1], body.color[2], 1e-3);
-      colors.set(ringed ? [body.color[0] / top, body.color[1] / top, body.color[2] / top] : [0.93, 0.95, 1], i * 3);
+      shapes[i] = body.kind === 'planet' || body.kind === 'star' ? 1 : 2;
+      colors.set(body.color, i * 3);
+      const look = lookOf(body.id);
+      looks.set([look.haze, look.gain], i * 2);
     });
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
     geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
     geometry.setAttribute('aShape', new THREE.BufferAttribute(shapes, 1));
+    geometry.setAttribute('aLook', new THREE.BufferAttribute(looks, 2));
+    geometry.setAttribute('aRing', new THREE.BufferAttribute(rings, 2));
     geometry.setAttribute('aRadius', new THREE.BufferAttribute(new Float32Array(count), 1));
     geometry.setAttribute('aShow', new THREE.BufferAttribute(new Float32Array(count), 1));
     geometry.setAttribute('aLit', new THREE.BufferAttribute(new Float32Array(count), 1));
-    this.marks = new THREE.Points(geometry, new THREE.ShaderMaterial({
+    geometry.setAttribute('aCell', new THREE.BufferAttribute(new Float32Array(count).fill(-1), 1));
+    // The body's own axes (longitude 0, north, and the third) and the way to the Sun, this frame.
+    for (const name of ['aAxisX', 'aAxisY', 'aAxisZ', 'aSun']) geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    const uniforms: Record<string, THREE.IUniform> = {
       // (uPixelRatio by that name: the dome finds point sprites by it and draws them larger.)
-      uniforms: { uPixelRatio: { value: 1 }, uPxPerRad: { value: 1000 } },
+      uPixelRatio: { value: 1 },
+      uPxPerRad: { value: 1000 },
+      uAtlas: { value: atlas().texture },
+      uRingMap: { value: null },
+      uHasRing: { value: 0 },
+    };
+    this.marks = new THREE.Points(geometry, new THREE.ShaderMaterial({
+      uniforms,
       vertexShader: /* glsl */ `
         attribute vec3 aColor;
-        attribute float aShape;   // 0 a craft's dot, 1 a planet's dot, 2 a moon's or dwarf planet's dot
+        attribute float aShape;   // 0 a craft's dot, 1 a planet's globe, 2 a moon's or dwarf planet's smaller globe
+        attribute vec2 aLook;     // the body's haze and gain (bodyMesh.ts, LOOKS)
+        attribute vec2 aRing;     // its rings' inner and outer radius, in radii of the globe (0: none)
         attribute float aRadius;  // the body's drawn radius, scene units (0 for a craft)
         attribute float aShow;    // 0: switched off (hidden behind something, a moon not yet clear of its planet…)
         attribute float aLit;     // 0…1: how far it has grown (pointed at, or the one being looked at; eased in updateMarks)
+        attribute float aCell;    // which cell of the atlas holds its map (−1: none, its plain colour)
+        attribute vec3 aAxisX;
+        attribute vec3 aAxisY;
+        attribute vec3 aAxisZ;
+        attribute vec3 aSun;
         uniform float uPixelRatio;
         uniform float uPxPerRad;
         varying vec3 vColor;
-        varying float vShape;
-        varying float vAlpha;
+        varying vec4 vKind;       // shape, opacity, atlas cell, the sprite's half-width in radii of the globe
+        varying vec4 vLook;       // haze, gain, the rings' inner and outer radius
+        varying float vEdge;      // the globe's radius in pixels of the picture being drawn (to soften its edge by one pixel)
+        varying vec3 vToX;        // the sprite's right, up and towards-the-eye, in the body's own axes
+        varying vec3 vToY;
+        varying vec3 vToZ;
+        varying vec3 vSun;        // the way to the Sun and the body's north pole, in the sprite's axes
+        varying vec3 vPole;
         void main() {
           vColor = aColor;
-          vShape = aShape;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           // The real disc's radius on screen, pixels: the mark gives way to it between 6 and 10.
           float disc = aRadius * uPxPerRad / max(length(mv.xyz), 1.0e-9);
-          vAlpha = aShow * (1.0 - smoothstep(6.0, 10.0, disc));
-          float size = aShape < 0.5 ? 7.0 : aShape < 1.5 ? 11.0 : 9.0;
-          gl_PointSize = size * (1.0 + 0.5 * aLit) * uPixelRatio;
-          gl_Position = vAlpha > 0.004 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); // (off: outside the picture)
+          float alpha = aShow * (1.0 - smoothstep(6.0, 10.0, disc));
+          float globe = aShape < 0.5 ? 7.0 : (aShape < 1.5 ? ${GLOBE_PX.toFixed(1)} : ${MOON_PX.toFixed(1)}) * (1.0 + ${GLOBE_GROW.toFixed(2)} * aLit);
+          // A globe's sprite has room for its rings, and two pixels all round for its soft edge.
+          float reach = aShape < 0.5 ? 1.0 : max(1.0, aRing.y) + 4.0 / globe;
+          vKind = vec4(aShape, alpha, aCell, reach);
+          vLook = vec4(aLook, aRing);
+          vEdge = 0.5 * globe * uPixelRatio;
+          // The sprite's own axes, in the camera's: towards the eye, and the picture's right and
+          // up square to that. Then in the world's (the camera's turn undone), for whichever
+          // camera this is; then in the body's.
+          vec3 zc = -mv.xyz / max(length(mv.xyz), 1.0e-9);
+          vec3 xc = vec3(1.0, 0.0, 0.0) - zc * zc.x;
+          xc = xc / max(length(xc), 1.0e-6);
+          vec3 yc = cross(zc, xc);
+          vec3 xw = xc * mat3(viewMatrix), yw = yc * mat3(viewMatrix), zw = zc * mat3(viewMatrix); // (v * M: by M's transpose, the turn's inverse)
+          vToX = vec3(dot(xw, aAxisX), dot(xw, aAxisY), dot(xw, aAxisZ));
+          vToY = vec3(dot(yw, aAxisX), dot(yw, aAxisY), dot(yw, aAxisZ));
+          vToZ = vec3(dot(zw, aAxisX), dot(zw, aAxisY), dot(zw, aAxisZ));
+          vSun = vec3(dot(aSun, xw), dot(aSun, yw), dot(aSun, zw));
+          vPole = vec3(dot(aAxisY, xw), dot(aAxisY, yw), dot(aAxisY, zw));
+          gl_PointSize = (aShape < 0.5 ? 7.0 * (1.0 + ${DOT_GROW.toFixed(2)} * aLit) : globe * reach) * uPixelRatio;
+          gl_Position = alpha > 0.004 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); // (off: outside the picture)
         }`,
       fragmentShader: /* glsl */ `
+        uniform sampler2D uAtlas;
+        uniform sampler2D uRingMap;
+        uniform float uHasRing;
         varying vec3 vColor;
-        varying float vShape;
-        varying float vAlpha;
+        varying vec4 vKind;
+        varying vec4 vLook;
+        varying float vEdge;
+        varying vec3 vToX;
+        varying vec3 vToY;
+        varying vec3 vToZ;
+        varying vec3 vSun;
+        varying vec3 vPole;
         void main() {
-          float r = length(gl_PointCoord - 0.5) * 2.0;
-          vec3 col;
-          float a;
-          if (vShape < 0.5) {
+          vec2 q = (gl_PointCoord - 0.5) * 2.0;
+          if (vKind.x < 0.5) {
+            float r = length(q);
             float core = 1.0 - smoothstep(0.45, 0.7, r);
             float halo = (1.0 - smoothstep(0.5, 1.0, r)) * 0.35;
-            col = vColor * (core * 1.25 + halo);
-            a = max(core, halo);
-          } else {
-            // A planet's colour or a moon's white, with a dark rim so that it still reads in
-            // front of a sunlit planet. A planet's dot is the larger, and fuller within its square.
-            float planet = step(vShape, 1.5);
-            float core = 1.0 - smoothstep(mix(0.4, 0.5, planet), mix(0.6, 0.7, planet), r);
-            float rim = (1.0 - smoothstep(mix(0.6, 0.7, planet), 0.95, r)) * 0.5;
-            col = vColor * core;
-            a = max(core, rim);
+            gl_FragColor = vec4(clamp(vColor * (core * 1.25 + halo), 0.0, 2.0), clamp(max(core, halo) * vKind.y, 0.0, 1.0));
+            return;
           }
-          gl_FragColor = vec4(clamp(col, 0.0, 2.0), clamp(a * vAlpha, 0.0, 1.0));
+          // A globe. p: this pixel, in radii of the globe, x to the right and y up.
+          vec2 p = vec2(q.x, -q.y) * vKind.w;
+          float r = length(p);
+          float height = sqrt(max(1.0 - r * r, 0.0));              // how far towards the eye the sphere's surface is here
+          vec3 n = r < 1.0 ? vec3(p, height) : vec3(p / max(r, 1.0e-6), 0.0);
+          // The place on the map, as three.js lays a sphere out (bodyMesh.ts): longitude 0 on the
+          // body's +X in the middle of the map, north at the top.
+          vec3 local = n.x * vToX + n.y * vToY + n.z * vToZ;
+          float east = abs(local.x) + abs(local.z) > 1.0e-6 ? atan(local.z, -local.x) : 0.0;
+          vec2 uv = vec2(fract(east / 6.2831853 + 1.0), acos(clamp(local.y, -1.0, 1.0)) / 3.14159265);
+          float cell = max(vKind.z, 0.0);
+          vec2 corner = vec2(mod(cell, ${ATLAS_COLS.toFixed(1)}), floor(cell / ${ATLAS_COLS.toFixed(1)})) * vec2(${(CELL_W + 2 * CELL_PAD).toFixed(1)}, ${(CELL_H + 2 * CELL_PAD).toFixed(1)}) + ${CELL_PAD.toFixed(1)};
+          vec3 map = texture2D(uAtlas, (corner + uv * vec2(${CELL_W.toFixed(1)}, ${CELL_H.toFixed(1)})) / vec2(${ATLAS_W.toFixed(1)}, ${ATLAS_H.toFixed(1)})).rgb;
+          vec3 albedo = vKind.z < -0.5 ? vColor : map;
+          // Lit as the body is (BODY_FRAGMENT in bodyMesh.ts: change both), without its shadows
+          // and its rim, and with more fill on the night side: a symbol must still read as round.
+          float ndl = dot(n, vSun);
+          float hard = pow(max(ndl, 0.0), 0.75);
+          float soft = clamp((ndl + 0.12) / 1.12, 0.0, 1.0);
+          float lit = mix(hard, soft * soft * (3.0 - 2.0 * soft), vLook.x);
+          float limb = mix(1.0, 0.42 + 0.58 * pow(max(n.z, 0.0), 0.55), vLook.x);
+          vec3 col = albedo * (lit * limb * vLook.y + 0.07);
+          float disc = clamp((1.0 - r) * vEdge + 0.5, 0.0, 1.0);    // the globe, its edge one pixel soft
+          float rim = (1.0 - smoothstep(1.0, 1.0 + 2.0 / max(vEdge, 1.0), r)) * 0.45; // …and the dark edge beyond it
+          // Colour times cover, and cover: the rings are laid over that, then the two divided again.
+          vec3 sum = col * disc;
+          float cover = max(disc, rim);
+          // The rings. The line of sight through this pixel meets the ring plane (square to the
+          // pole) at depth h towards the eye; the picture is read for every pixel and masked
+          // afterwards (bodyMesh.ts says why).
+          float tilt = abs(vPole.z) > 1.0e-3 ? vPole.z : 1.0e-3;
+          float h = -dot(p, vPole.xy) / tilt;
+          vec3 hit = vec3(p, h);
+          float across = (length(hit) - vLook.z) / max(vLook.w - vLook.z, 1.0e-6);
+          vec4 ring = texture2D(uRingMap, vec2(clamp(across, 0.0, 1.0), 0.5));
+          float inFront = r < 1.0 && h < height ? 0.0 : 1.0;      // (behind the globe: hidden by it)
+          float there = uHasRing * step(1.0e-6, vLook.w) * step(0.0, across) * step(across, 1.0) * step(1.0e-3, abs(vPole.z)) * inFront;
+          float along = dot(hit, vSun);
+          float shade = along < 0.0 ? smoothstep(0.97, 1.03, length(hit - vSun * along)) : 1.0; // the planet's shadow across them
+          float sunSide = dot(vSun, vPole);
+          float sameFace = sunSide * vPole.z >= 0.0 ? 1.0 : 0.3 * (1.0 - ring.a * 0.6);
+          float ringCover = ring.a * there;
+          sum = mix(sum, ring.rgb * shade * sameFace * (0.5 + 0.6 * abs(sunSide)), ringCover);
+          cover = mix(cover, 1.0, ringCover);
+          gl_FragColor = vec4(clamp(sum / max(cover, 1.0e-4), 0.0, 2.0), clamp(cover * vKind.y, 0.0, 1.0));
         }`,
       transparent: true,
       depthWrite: false,
@@ -1354,7 +1583,29 @@ export class SpaceView {
     }));
     this.marks.frustumCulled = false;
     this.marks.renderOrder = 5;
+    // How many pixels a radian is for the camera about to draw, in the pixels the marks are
+    // sized in: this window's, a face of the dome's cube (which also draws the marks larger, by
+    // its dot scale), the small buffer of prewarm. The hand-over to the true disc is then at the
+    // same share of a mark's size in every picture.
+    this.marks.onBeforeRender = (renderer, _scene, camera) => {
+      const target = renderer.getRenderTarget();
+      const height = target ? target.height : renderer.getDrawingBufferSize(drawingSize).y;
+      uniforms.uPxPerRad.value = ((height / 2) * camera.projectionMatrix.elements[5]) / Math.max(uniforms.uPixelRatio.value as number, 1e-6);
+    };
     this.content.add(this.marks);
+    // Saturn's rings on its marker: the same strip its globe wears (not on 'fast', which gives the globe none).
+    const marks = this.marks;
+    this.items.forEach((item, i) => {
+      const body = item.target.kind === 'body' ? item.target.body : null;
+      const ring = body ? IMAGERY[body.id]?.ring : undefined;
+      if (!body || !ring || this.kit.quality === 'fast') return;
+      this.loadMap(ring.strip, (strip) => {
+        if (!strip || this.marks !== marks) return;
+        (geometry.getAttribute('aRing') as THREE.BufferAttribute).setXY(i, ring.innerKm / body.radiusKm, ring.outerKm / body.radiusKm).needsUpdate = true;
+        uniforms.uRingMap.value = strip;
+        uniforms.uHasRing.value = 1;
+      });
+    });
   }
 
   /** Is a map in use by any body of this view? */
@@ -2758,6 +3009,18 @@ export class SpaceView {
       const model = item === focusItem && this.modelHolder.visible; // a craft shown as its model needs no dot
       item.marked = item.seen && !item.centre && item !== this.sun && item.disc < STAND_IN_PX && !item.crowded && !model;
     }
+    // More to see close up: a body whose disc has grown wide is given its full map, as the one
+    // the camera is sent to always was (setFocus); on the solar system it goes back to the
+    // small one when it is far off again. Not on 'fast', which loads no maps of its own accord;
+    // not the one being looked at or just made sharp (a body is made sharp ahead of the camera's
+    // arrival: Places.prepare); and never during a flight, whose frames must stay smooth.
+    if (this.kit.quality === 'fast') return;
+    const now = performance.now();
+    for (const item of this.items) {
+      if (!item.mesh || item.centre || item.target.kind !== 'body' || !IMAGERY[item.target.body.id]) continue;
+      if (!item.sharp && item.shown && item.disc > SHARP_PX) this.sharpen(item);
+      else if (item.sharp && this.where?.kind === 'system' && item !== focusItem && !this.flight && item.disc < SOFT_PX && now - item.sharpAt > SHARP_HOLD_MS) this.soften(item);
+    }
   }
 
   /** The markers' buffers for this frame (the shader fades each one by the size of its body's disc: buildMarks). */
@@ -2769,6 +3032,9 @@ export class SpaceView {
     const radius = geometry.getAttribute('aRadius') as THREE.BufferAttribute;
     const show = geometry.getAttribute('aShow') as THREE.BufferAttribute;
     const lit = geometry.getAttribute('aLit') as THREE.BufferAttribute;
+    const cell = geometry.getAttribute('aCell') as THREE.BufferAttribute;
+    const axisX = geometry.getAttribute('aAxisX') as THREE.BufferAttribute, axisY = geometry.getAttribute('aAxisY') as THREE.BufferAttribute, axisZ = geometry.getAttribute('aAxisZ') as THREE.BufferAttribute;
+    const toSun = geometry.getAttribute('aSun') as THREE.BufferAttribute;
     if (position.count !== this.items.length) return;
     // A mark grows under the pointer over about a tenth of a second, and shrinks back the same way.
     const now = performance.now();
@@ -2784,11 +3050,23 @@ export class SpaceView {
       show.setX(i, item.clear && !item.centre && item !== this.sun && !item.crowded && !model ? 1 : 0);
       grow[i] += ((item === this.pointed || item === focusItem ? 1 : 0) - grow[i]) * ease;
       lit.setX(i, grow[i]);
+      if (!item.mesh || item.target.kind !== 'body') return;
+      // Its picture: the map only once the body itself wears one (so marker and disc agree on
+      // 'fast', which has none), turned as the body is, lit from where the Sun is from it.
+      cell.setX(i, item.mesh.uniforms.uUseMap.value === 1 ? atlasCell(item.target.body.id) : -1);
+      const turn = item.mesh.mesh.quaternion, sun = item.mesh.uniforms.uSunDir.value as THREE.Vector3;
+      this.scratch.set(1, 0, 0).applyQuaternion(turn);
+      axisX.setXYZ(i, this.scratch.x, this.scratch.y, this.scratch.z);
+      this.scratch.set(0, 1, 0).applyQuaternion(turn);
+      axisY.setXYZ(i, this.scratch.x, this.scratch.y, this.scratch.z);
+      this.scratch.set(0, 0, 1).applyQuaternion(turn);
+      axisZ.setXYZ(i, this.scratch.x, this.scratch.y, this.scratch.z);
+      toSun.setXYZ(i, sun.x, sun.y, sun.z);
     });
     position.needsUpdate = radius.needsUpdate = show.needsUpdate = lit.needsUpdate = true;
-    const uniforms = (marks.material as THREE.ShaderMaterial).uniforms;
-    uniforms.uPixelRatio.value = this.kit.pixelRatio;
-    uniforms.uPxPerRad.value = this.pixelsPerRadian;
+    cell.needsUpdate = axisX.needsUpdate = axisY.needsUpdate = axisZ.needsUpdate = toSun.needsUpdate = true;
+    // (uPxPerRad is set for each camera as it draws: buildMarks.)
+    (marks.material as THREE.ShaderMaterial).uniforms.uPixelRatio.value = this.kit.pixelRatio;
   }
 
   /**
@@ -2824,7 +3102,7 @@ export class SpaceView {
       // Where the name goes, from the centre: under the body's disc or its marker; if a name
       // that matters more is already there, above it instead (Jupiter's, beside the Sun's, from
       // the whole solar system); if that is taken too, this one goes without.
-      let drop = Math.max(item.disc, item.marked ? 7 : 0) + 5;
+      let drop = Math.max(item.disc, item.marked ? this.markReach(item) : 0) + 5;
       const width = item.label.length * 6.5 + 16;
       const free = (top: number) => !taken.some((box) => Math.abs(box.x - x) < (box.w + width) / 2 && Math.abs(box.y - (y + top)) < 18);
       if (visible && item !== focusItem && !free(drop)) {
@@ -2841,6 +3119,16 @@ export class SpaceView {
       taken.push({ x, y: y + drop, w: width });
       tag.style.transform = `translate(${Math.round(x)}px, ${Math.round(y + drop)}px) translate(-50%, 0)`;
     }
+  }
+
+  /** How far below its centre an item's marker reaches on screen, pixels: the dot or globe, or a ringed globe's rings where they hang lower. */
+  private markReach(item: Item): number {
+    const ring = item.target.kind === 'body' && item.mesh?.ring ? IMAGERY[item.target.body.id]?.ring : undefined;
+    if (!ring || item.target.kind !== 'body' || !item.mesh) return 7;
+    // A ring is a circle in the plane square to the planet's pole: seen at a slant, its lowest
+    // point is that share of its radius below the centre.
+    const lean = (item.mesh.uniforms.uPole.value as THREE.Vector3).dot(this.scratch.setFromMatrixColumn(this.camera.matrixWorld, 1));
+    return Math.max(7, (GLOBE_PX / 2) * (ring.outerKm / item.target.body.radiusKm) * Math.sqrt(Math.max(0, 1 - lean * lean)));
   }
 
   /** The pointer is on something (or a finger has come down on it), or on nothing: light its name and marker, show its card. */

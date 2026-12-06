@@ -53,6 +53,11 @@ const LOOKS: Partial<Record<BodyId, Look>> = {
   triton: { haze: 0.04, rim: [0.6, 0.7, 1.0], rimStrength: 0.05, gain: 1.1 },
 };
 
+/** How soft a body's edge of night is and how bright its day: what the markers need to be lit as their bodies are (spaceView.ts, buildMarks). */
+export function lookOf(id: BodyId): { haze: number; gain: number } {
+  return LOOKS[id] ?? AIRLESS;
+}
+
 const VERTEX = /* glsl */ `
   varying vec3 vNormalW;
   varying vec3 vPosW;
@@ -112,7 +117,8 @@ const BODY_FRAGMENT = /* glsl */ `
 
     // Dusty airless ground scatters light back, so its lit disc is nearly evenly bright with a
     // hard edge; a thick atmosphere wraps the light a little way round into the night.
-    // (render/tiles.ts repeats this lighting for the close-up ground of a body: change both.)
+    // (render/tiles.ts repeats this lighting for the close-up ground of a body, and the markers'
+    // shader in spaceView.ts for a body too small to see: change all three.)
     float hard = pow(max(ndl, 0.0), 0.75);
     float soft = clamp((ndl + 0.12) / 1.12, 0.0, 1.0);
     float lit = mix(hard, soft * soft * (3.0 - 2.0 * soft), uHaze);

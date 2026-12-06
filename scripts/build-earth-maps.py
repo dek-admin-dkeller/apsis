@@ -31,6 +31,8 @@ examples of the three-globe library, which states no source or licence for its i
                       the old map's levels at the same quantiles where clouds could be measured).
                       (NASA also published this cloud layer on its own, Visible Earth record 57747,
                       "cloud_combined"; no copy of it could be reached in Dec 2026.)
+  clouds_s.webp       256 x 128: the same cover, small, for the Earth seen from far off on the
+                      solar system, where it is a globe a dozen pixels across (spaceView.ts).
   earth-topology.png  2048 x 1024, grey. NOAA's ETOPO1 global relief model (ice surface: the top
                       of the Greenland and Antarctic ice sheets), every tenth sample (10 arc-
                       minutes), read from NOAA CoastWatch ERDDAP (dataset etopo180). Grey =
@@ -127,6 +129,7 @@ def clouds(cache: Path) -> None:
     cover = np.interp(opacity, measured, drawn)
     grey = Image.fromarray(np.round(cover * 255).astype(np.uint8)).convert('RGB')
     grey.save(OUT / 'clouds.webp', quality=88, method=6)
+    grey.resize((256, 128), Image.BOX).save(OUT / 'clouds_s.webp', quality=88, method=6)
 
 
 def topology(cache: Path) -> None:
@@ -154,7 +157,7 @@ def main() -> None:
     for step in (night, clouds, topology, water):
         print(step.__name__)
         step(cache)
-    print('done: public/textures/earth-night.jpg, clouds.webp, earth-topology.png, earth-water.png')
+    print('done: public/textures/earth-night.jpg, clouds.webp, clouds_s.webp, earth-topology.png, earth-water.png')
 
 
 if __name__ == '__main__':
