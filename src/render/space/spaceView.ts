@@ -1552,8 +1552,9 @@ export class SpaceView {
           vPole = vec3(dot(aAxisY, xw), dot(aAxisY, yw), dot(aAxisY, zw));
           // (The plain dots, with pictures off, are the marks as they were before 1.0.3: a planet's
           // 11 px, a moon's 9, grown by half under the pointer.)
-          float dot = aShape < 0.5 ? 7.0 : aShape < 1.5 ? 11.0 : 9.0;
-          gl_PointSize = (aShape < 0.5 || uPictures < 0.5 ? dot * (1.0 + ${DOT_GROW.toFixed(2)} * aLit) : globe * reach) * uPixelRatio;
+          // (Not named "dot": that is a built-in function, and a stricter compiler refuses to hide it.)
+          float dotPx = aShape < 0.5 ? 7.0 : aShape < 1.5 ? 11.0 : 9.0;
+          gl_PointSize = (aShape < 0.5 || uPictures < 0.5 ? dotPx * (1.0 + ${DOT_GROW.toFixed(2)} * aLit) : globe * reach) * uPixelRatio;
           gl_Position = alpha > 0.004 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); // (off: outside the picture)
         }`,
       fragmentShader: /* glsl */ `
