@@ -2250,7 +2250,7 @@ beside "Visible tonight"'s eye).
 - **The selected pass** is worked out on the main thread (`passArc`: one object, a few ms, at
   most four times a second and only when the clock leaves the pass), with rise and set where
   `findPasses` puts them (the card's Passes tab agrees). Shown from 10 min before rise to set;
-  two thirds as bright in shadow; the selected object's orbit line (`orbitPath`) is not drawn in the sky view while the paths are on (`updateSelection` in main.ts: the orbit in space, a few degrees off the pass, only confused); ticks on whole minutes (fewer on a long pass), a chevron at the
+  two thirds as bright in shadow; the selected object's orbit line (`orbitPath`) and its hairline down to the ground (`GroundTrack.nadirOn`) are not drawn in the sky view while the paths are on (`updateSelection` in main.ts: the orbit in space, a few degrees off the pass, only confused, and the hairline read as a stray streak to the horizon); ticks on whole minutes (fewer on a long pass), a chevron at the
   highest point, and "Rises 21:04", "Highest 21:09, 62°", "Sets 21:14" as `.sky-label`s on the
   chosen clock. A satellite that never sets (geostationary) has no pass, and its streak is a dot.
 - **Only in the tracker's sky view** (`app.ground()`): leaving it, or the layer going off,

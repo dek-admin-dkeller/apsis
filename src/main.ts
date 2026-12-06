@@ -2635,8 +2635,11 @@ function updateSelection(realSeconds: number): void {
     return;
   }
   // In the sky view with satellite paths on, the pass is drawn as the ground sees it
-  // (features/skyPaths.ts): the orbit in space beside it, a few degrees off, would only confuse.
-  orbit.enabled = store.settings.orbitPath && !(store.settings.skyPaths && fp.mode === 'ground');
+  // (features/skyPaths.ts): the orbit in space beside it, a few degrees off, would only confuse,
+  // and so would the hairline from the object down to the ground (a streak to the horizon).
+  const passDrawn = store.settings.skyPaths && fp.mode === 'ground';
+  orbit.enabled = store.settings.orbitPath && !passDrawn;
+  track.nadirOn = !passDrawn;
   orbit.update(clock.time, realSeconds);
   track.update(clock.time, realSeconds, selEci);
   model.update(selScene, selVelocity, globe.sunDirection, realSeconds);
