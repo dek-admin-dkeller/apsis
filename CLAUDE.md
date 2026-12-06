@@ -1058,8 +1058,8 @@ like the rest of the product, with no scores or game screens.
   (EMR > 40 J/g is catastrophic; N(≥Lc) = 0.1·M^0.75·Lc^−1.6), with `TYPICAL_MASS` per model kind.
 - **The lab** (`ui/designer.ts`): any of the 127 models (`MODEL_OVERRIDE` in describe.ts makes
   the custom object drawn as it), mass, perigee / apogee / tilt / node / argument of perigee /
-  start; the orbit is drawn live while the section is open (`designPreview` in main.ts, a dashed
-  line in `eciGroup`); nine readouts. The 24-hour check is unchanged.
+  start; the orbit is drawn live while the section is open and on screen (`designPreview` in
+  main.ts, a dashed line in `eciGroup`; `sync` in designer.ts: it stayed after Tools closed until 1.0.4); nine readouts. The 24-hour check is unchanged.
 - **The collision course**: target = the selected object (any object); impact in 2–120 min;
   catch-up / crossing / head-on (the impactor's velocity is the target's turned about the radial
   by 12° / 90° / 178°). The element set is solved by fixed-point correction against SGP4 itself

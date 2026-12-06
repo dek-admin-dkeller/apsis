@@ -28,6 +28,8 @@ and a new Cupola aboard the Space Station).
 
 - The search at the top of a computer's screen is a little wider, so its "/" key no longer
   covers the end of the word "Search". On a touch screen, which shows no key, it is narrower.
+- The designer's dashed preview orbit no longer stays on the globe after Tools is closed; it
+  comes back when the designer is opened again. A spacecraft you launched stays where it is.
 
 ## 1.0.3 - not yet released
 

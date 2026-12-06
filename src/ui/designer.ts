@@ -382,13 +382,24 @@ export class Designer {
     this.el('.d-cells').addEventListener('click', () => this.host.setGrid(true));
     this.el('.d-clear').addEventListener('click', () => this.host.remove());
 
-    // The live preview is drawn while the section is open.
+    // The live preview is drawn while the section is ON SCREEN: open, in its menu's panel while
+    // that panel shows, with the interface showing. Closing Tools (its button, Escape, another
+    // menu, a phone's sheet put away, going to another world) leaves the <details> open for next
+    // time, so its `toggle` alone is not enough: the preview line used to stay on the globe after
+    // Tools had closed. The panel's class and the page's say the rest. Only the preview: a
+    // designed spacecraft that was launched, and a collision, stay.
     const section = container.closest('details');
-    section?.addEventListener('toggle', () => {
-      this.open = section.open;
-      if (this.open) this.drawThumb();
+    const panel = container.closest<HTMLElement>('section.panel');
+    const sync = () => {
+      const hidden = document.body.classList;
+      const open = !!section?.open && !panel?.classList.contains('is-hidden') && !hidden.contains('ui-hidden') && !hidden.contains('touring') && !hidden.contains('home-open');
+      if (open === this.open) return;
+      this.open = open;
+      if (open) this.drawThumb();
       this.drawPreview();
-    });
+    };
+    section?.addEventListener('toggle', sync);
+    for (const element of [panel, document.body]) if (element) new MutationObserver(sync).observe(element, { attributes: true, attributeFilter: ['class'] });
 
     this.refreshUnits();
     this.syncLaunched();
