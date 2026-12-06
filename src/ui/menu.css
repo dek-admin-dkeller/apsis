@@ -395,7 +395,7 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
      list's height is animated through its grid row (0fr to 1fr): the one layout property that
      moves in the menu, on a strip 80 px wide. */
   .rail-views { flex: none; display: flex; flex-direction: column; width: 100%; }
-  .rail-view-list { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 200ms ease; }
+  .rail-view-list { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--mid) var(--enter); }
   .rail-views.is-open .rail-view-list { grid-template-rows: 1fr; }
   .rail-view-inner { min-height: 0; overflow: hidden; margin: 0 5px; border-radius: 16px; background: rgba(255, 255, 255, 0.045); }
   .rail-view-inner .rail-key { right: 4px; }
@@ -426,9 +426,8 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   #hud > .dock-left { top: var(--top); bottom: 40px; left: calc(var(--edge) + var(--rail)); width: var(--dock-left); }
   .dock-left > .panel {
     height: 100%; max-height: none; border: 1px solid var(--line); border-left: 0; border-radius: 0 22px 22px 0;
-    background: var(--glass); box-shadow: none; animation: side-in var(--fast) ease-out;
+    background: var(--glass); box-shadow: none;
   }
-  @keyframes side-in { from { opacity: 0; } }
   .dock-left .panel-head { min-height: 0; gap: 8px; padding: 12px 10px 0 16px; border-bottom: 0; flex-wrap: wrap; }
   .dock-left .panel-head h2 { flex: 1 1 auto; font: 700 17px/32px var(--font-ui); letter-spacing: -0.01em; }
   .dock-left .panel-head > :first-child { flex: 1 1 auto; }
@@ -640,4 +639,67 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   .bell-notify { min-height: 32px; gap: 10px; font-size: 13px; }
   .bell-notify svg { width: 18px; height: 18px; }
   .dome-panel .dome-state { font-size: 13px; }
+}
+
+/* ================================================================ 5. motion
+ *
+ * One set of movements, all of them answers to what the visitor did: what opened, from where, and
+ * what took the place of what. Nothing moves when the page loads and nothing loops. The lengths and
+ * curves are style.css's tokens (--fast 140 ms, --mid 200 ms, --slow 280 ms; --enter for what comes
+ * in, --leave, quicker, for what goes). Only `transform`, `opacity` and `scale` move, with two
+ * small exceptions that are heights and widths of small things: the views' list (its grid row) and
+ * the search field. `prefers-reduced-motion` takes all of it away (style.css).
+ *
+ * Closing moves too: `display` waits for the fade (`transition-behavior: allow-discrete`), and what
+ * opens starts from `@starting-style`. A browser without them shows and hides at once, as before.
+ */
+
+/* A menu's list gives way to one of its sections, and back: the new one comes from the side it was reached from. */
+.panel-body.went-in { animation: step-in var(--mid) var(--enter); }
+.panel-body.went-back { animation: step-back var(--mid) var(--enter); }
+@keyframes step-in { from { opacity: 0; transform: translateX(var(--shift)); } }
+@keyframes step-back { from { opacity: 0; transform: translateX(calc(-1 * var(--shift))); } }
+
+/* A card's tabs: the body chosen fades in over the one that went. */
+.card .tab-body:not(.is-hidden) { animation: tab-in var(--mid) var(--enter); }
+@keyframes tab-in { from { opacity: 0; } }
+
+/* The bell's popup grows from the bell (bell.ts sets where that is) and goes back into it. */
+.bell-pop { transition: opacity var(--fast) var(--enter), transform var(--fast) var(--enter), display var(--fast) allow-discrete; }
+.bell-pop.is-hidden { opacity: 0; transform: scale(var(--pop)); transition-timing-function: var(--leave); }
+@starting-style { .bell-pop:not(.is-hidden) { opacity: 0; transform: scale(var(--pop)); } }
+
+/* The search's list opens from the field. */
+#suggestions { transform-origin: 40px 0; transition: opacity var(--fast) var(--enter), transform var(--fast) var(--enter), display var(--fast) allow-discrete; }
+#suggestions:not(.is-open) { opacity: 0; transform: scale(var(--pop)); transition-timing-function: var(--leave); }
+@starting-style { #suggestions.is-open { opacity: 0; transform: scale(var(--pop)); } }
+
+@media (max-width: 760px) {
+  /* A phone's row of speeds opens from its button. */
+  .timebar.m-speeds-open:not(.is-open) #speeds { transform-origin: 20% 100%; animation: pop-in var(--fast) var(--enter); }
+  @keyframes pop-in { from { opacity: 0; transform: scale(var(--pop)); } }
+}
+
+@media (min-width: 761px) {
+  /* The sidebar comes out of the column and goes back into it; a card comes from the right edge and leaves by it. */
+  .dock-left > .panel, .dock-right > .panel, #hud #place-card {
+    animation: none;
+    transition: opacity var(--mid) var(--enter), transform var(--mid) var(--enter), display var(--mid) allow-discrete;
+  }
+  .dock-left > .panel { --from: calc(-1 * var(--shift)); }
+  .dock-right > .panel, #hud #place-card { --from: var(--shift); }
+  @starting-style {
+    .dock > .panel:not(.is-hidden), #hud #place-card:not(.is-hidden) { opacity: 0; transform: translateX(var(--from)); }
+  }
+  .dock > .panel.is-hidden, #hud #place-card.is-hidden {
+    opacity: 0; transform: translateX(var(--from)); pointer-events: none;
+    transition-duration: var(--fast); transition-timing-function: var(--leave);
+  }
+  /* The one leaving is out of the way of the one arriving (one menu opened from another). */
+  .dock > .panel.is-hidden { position: absolute; top: 0; left: 0; right: 0; }
+
+  /* The day's scrubber rises out of the time capsule, and sinks back. */
+  body.quiet-ui .timebar .tl { transition: opacity var(--mid) var(--enter), transform var(--mid) var(--enter), display var(--mid) allow-discrete; }
+  body.quiet-ui .timebar:not(.is-open) .tl { opacity: 0; transform: translateY(8px); transition-duration: var(--fast); transition-timing-function: var(--leave); }
+  @starting-style { body.quiet-ui .timebar.is-open .tl { opacity: 0; transform: translateY(8px); } }
 }

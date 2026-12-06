@@ -114,13 +114,21 @@ export class Sidebar {
     panel.addEventListener('toggle', (event) => {
       if ((event.target as HTMLElement).dataset?.section) this.layout(menu);
     }, true);
-    this.layout(menu);
+    this.layout(menu, false);
     return menu;
   }
 
   /** Decide what a menu shows: its list of rows, or the one section opened from it. */
-  private layout(menu: Menu): void {
+  private layout(menu: Menu, moved = true): void {
     const opened = menu.sections.find((section) => section.open);
+    // The step between the list and a section shows which way it went (menu.css, "motion").
+    if (moved && menu.panel.classList.contains('has-open') !== !!opened) {
+      const body = menu.panel.querySelector<HTMLElement>('.panel-body')!;
+      body.classList.remove('went-in', 'went-back');
+      void body.offsetWidth; // so the same step, taken twice running, plays twice
+      body.classList.add(opened ? 'went-in' : 'went-back');
+      body.addEventListener('animationend', () => body.classList.remove('went-in', 'went-back'), { once: true });
+    }
     menu.panel.classList.toggle('has-open', !!opened);
     for (const section of menu.sections) section.classList.toggle('is-hidden', section !== opened);
     menu.back.classList.toggle('is-hidden', !opened);
