@@ -10,7 +10,9 @@
  * `essential` resolves and the home page lets the globe show through; then the night lights,
  * the terrain and the clouds, which are held back until the caller says the catalogue has
  * downloaded (they would otherwise share the connection with it). The night lights and the
- * clouds fade in when they arrive instead of appearing between one frame and the next.
+ * clouds fade in when they arrive instead of appearing between one frame and the next. The
+ * Earth drawn beyond the tracker (render/space) wears this same night-lights texture
+ * (`nightLights`), so it is loaded and held on the graphics card once.
  *
  * Sizes (a speed pass, Nov 2026): the first day map is a 2048-pixel copy (`_m`, 0.38 MB rather
  * than 1.5 MB), so the globe shows sooner; on a computer the full 4096-pixel map replaces it in
@@ -335,6 +337,14 @@ export interface Globe {
   setEclipse(moonWorld: THREE.Vector3 | null, sunWorld: THREE.Vector3 | null): void;
   /** The node that turns with the planet — parent map overlays to it so they rotate too. */
   readonly earth: THREE.Object3D;
+  /**
+   * The night lights, for the Earth where render/space draws it (the Earth as a place, its
+   * globe on the solar system), which borrows this texture rather than load the same 4096-pixel
+   * picture again (43 MB of graphics memory). Resolves once it has arrived (null: it failed),
+   * which is after the catalogue (see "Loading order"). The borrower must never dispose of it:
+   * this globe is drawing with it. (The clouds are not lent: see spaceView.ts, sharpen.)
+   */
+  readonly nightLights: Promise<THREE.Texture | null>;
 }
 
 /**
@@ -358,6 +368,8 @@ export function createGlobe(scene: THREE.Scene, onProgress: () => void, holdRest
   };
   const loader = new THREE.TextureLoader();
   const settled = new Set<string>(); // textures that have arrived or failed: either way, no longer awaited
+  let nightSettled: () => void = () => undefined;
+  const nightLights = new Promise<void>((resolve) => (nightSettled = resolve)).then(() => uniforms.uNight.value as THREE.Texture | null);
   const names = Object.keys(TEXTURES) as (keyof typeof TEXTURES)[];
   for (const name of names) {
     uniforms[name] = { value: null };
@@ -380,6 +392,7 @@ export function createGlobe(scene: THREE.Scene, onProgress: () => void, holdRest
     ).then(() => {
       settled.add(name);
       onProgress();
+      if (name === 'uNight') nightSettled();
     });
   };
   const essential = Promise.all(names.filter((name) => ESSENTIAL.has(name)).map(load)).then(() => undefined);
@@ -438,6 +451,7 @@ export function createGlobe(scene: THREE.Scene, onProgress: () => void, holdRest
   const globe: Globe = {
     earth,
     sunDirection,
+    nightLights,
     setClouds: (on) => (uniforms.uCloudsOn.value = on ? 1 : 0),
     setAtmosphere: (on) => (atmosphere.visible = on),
     setEclipse: (moonWorld, sunWorld) => {

@@ -97,6 +97,7 @@ const BODY_FRAGMENT = /* glsl */ `
   uniform float uUseNight;
   uniform sampler2D uCloudMap;   // cloud cover in its grey level (textures/clouds.webp)
   uniform float uUseClouds;
+  uniform float uNightFlip;      // 1 = the night lights are stored south row first (the tracker's own texture, borrowed)
   varying vec3 vNormalW;
   varying vec3 vPosW;
   varying vec2 vUv;
@@ -151,8 +152,10 @@ const BODY_FRAGMENT = /* glsl */ `
     }
 
     vec3 col = albedo * (lit * limb * sun * uGain + uNight);
-    // City lights where it is night, dimmer under cloud.
-    col += texture2D(uNightMap, vUv).rgb * uUseNight * (1.0 - smoothstep(-0.12, 0.08, ndl)) * (1.0 - cloud * 0.7) * 0.85;
+    // City lights where it is night, dimmer under cloud. The picture is the tracker's own texture
+    // (spaceView.ts, sharpen), which was loaded the ordinary way: turned back over here.
+    vec2 nightUv = vec2(vUv.x, mix(vUv.y, 1.0 - vUv.y, uNightFlip));
+    col += texture2D(uNightMap, nightUv).rgb * uUseNight * (1.0 - smoothstep(-0.12, 0.08, ndl)) * (1.0 - cloud * 0.7) * 0.85;
     float edge = 1.0 - mu;
     col += uRim * (edge * edge * edge) * smoothstep(-0.15, 0.4, ndl) * sun;
     gl_FragColor = vec4(clamp(col, 0.0, 4.0), 1.0);
@@ -267,7 +270,7 @@ export interface BodyMesh {
   ringUniforms: Record<string, THREE.IUniform> | null;
   /** Give it its map (or take it away again with null). */
   setMap(texture: THREE.Texture | null): void;
-  /** The Earth's two extra pictures: lights on its night side, and cloud cover (in the alpha channel). */
+  /** The Earth's two extra pictures: lights on its night side, and cloud cover (its grey level). */
   setExtras(night: THREE.Texture | null, clouds: THREE.Texture | null): void;
   dispose(): void;
 }
@@ -301,6 +304,7 @@ export function createBody(id: BodyId, color: [number, number, number], radius: 
     uUseNight: { value: 0 },
     uCloudMap: { value: blank },
     uUseClouds: { value: 0 },
+    uNightFlip: { value: 0 },
   };
   const geometry = new THREE.SphereGeometry(radius, segments, Math.max(8, segments >> 1));
   if (spheroid) {
@@ -349,6 +353,9 @@ export function createBody(id: BodyId, color: [number, number, number], radius: 
       uniforms.uUseNight.value = night ? 1 : 0;
       uniforms.uCloudMap.value = clouds ?? blank;
       uniforms.uUseClouds.value = clouds ? 1 : 0;
+      // This view's own maps are bitmaps, north row first and never flipped; the tracker's night
+      // lights (borrowed) are a picture flipped on its way to the graphics card.
+      uniforms.uNightFlip.value = night?.flipY ? 1 : 0;
     },
     dispose() {
       geometry.dispose();

@@ -142,6 +142,8 @@ export interface SpaceHost {
   isPhone(): boolean;
   /** Turn slowly round the body while nothing is being touched (the tracker's own setting). */
   drift(): boolean;
+  /** The tracker's globe's night-lights texture, once it is in (render/globe.ts; null: it failed): borrowed, never freed here. */
+  earthNight(): Promise<THREE.Texture | null>;
 }
 
 export const R = 6.371; // radius of a place's body, scene units (the Earth's in the tracker)
@@ -224,6 +226,13 @@ const MAPS = new Map<string, THREE.Texture>();
 const WAITING = new Map<string, ((texture: THREE.Texture | null) => void)[]>();
 const VIEWS: SpaceView[] = [];
 /**
+ * The Earth's night lights are not in MAPS: they are the tracker's globe's own texture (a
+ * 4096-pixel map, 43 MB on the graphics card), borrowed once it has arrived and kept here so
+ * that a view built later has it at once (undefined: not yet known; null: it failed to load).
+ * Nothing here may free it.
+ */
+let EARTH_NIGHT: THREE.Texture | null | undefined;
+/**
  * Fill in the parts of a world no camera has seen (Settings → "Fill in unseen ground"): such a
  * map is asked for as "<file>?guess" and goes through worker/unseen.worker.ts once it is decoded.
  */
@@ -260,6 +269,34 @@ const idle = (run: () => void): void => {
   if (ask) ask(run, { timeout: 600 });
   else setTimeout(run, 60);
 };
+/**
+ * Has a line been drawn by a renderer other than this window's (the planetarium dome's window,
+ * render/dome.ts, when it shows orbit lines)? Each renderer keeps its own copy of a buffer, and
+ * three.js clears the ranges to send as soon as ONE of them has sent them: the other would then
+ * get only a later frame's part and keep stale points. So from then on whole buffers are sent.
+ */
+let SHARED = false;
+/**
+ * Say that values `start` … `start + count` of a buffer have changed, so that only that part of
+ * it is sent to the graphics card at the next draw (a planet's orbit line is hundreds of points,
+ * and a frame moves only the few threaded through the planet: threadOrbit). Ranges ADD UP until
+ * three.js has sent them, and it clears them then: a part changed earlier in the same frame, or
+ * the whole buffer, is never left out. A range already covered is not added again, so a line
+ * that is not drawn for a while does not pile them up.
+ */
+function changed(attribute: THREE.BufferAttribute, start: number, count: number): void {
+  if (SHARED) {
+    attribute.clearUpdateRanges(); // (no ranges: the whole buffer)
+    attribute.needsUpdate = true;
+    return;
+  }
+  const ranges = attribute.updateRanges;
+  if (!ranges.some((range) => range.start <= start && range.start + range.count >= start + count)) {
+    if (start === 0 && count >= attribute.array.length) attribute.clearUpdateRanges(); // (the whole buffer covers any part)
+    attribute.addUpdateRange(start, count);
+  }
+  attribute.needsUpdate = true;
+}
 
 // ---- the markers' pictures -------------------------------------------------------------------
 //
@@ -899,16 +936,17 @@ export class SpaceView {
   /**
    * Back to the small map, for a body of the solar system that was given its full one while the
    * camera was close (survey) and is far off again; and once the small one is on, the full map
-   * (and the Earth's night lights and clouds) is freed, unless a view is still showing it (the
-   * place just left: a view that has been left is kept). So the full maps held on the graphics
-   * card are those of the bodies the camera is near, however many have been visited; coming
-   * back fetches the map again from the browser's cache, off the main thread.
+   * is freed, unless a view is still showing it (the place just left: a view that has been left
+   * is kept). So the full maps held on the graphics card are those of the bodies the camera is
+   * near, however many have been visited; coming back fetches the map again from the browser's
+   * cache, off the main thread. (The Earth's clouds are freed with it; its night lights are only
+   * taken off: they are the tracker's, see EARTH_NIGHT.)
    */
   private soften(item: Item): void {
     if (!item.sharp || !item.mesh || item.target.kind !== 'body') return;
     item.sharp = false;
     const id = item.target.body.id, mesh = item.mesh;
-    const full = [this.face(id), ...(id === 'earth' ? ['textures/earth-night.jpg', 'textures/clouds.webp'] : [])];
+    const full = [this.face(id), ...(id === 'earth' ? ['textures/clouds.webp'] : [])];
     const best = IMAGERY[id]?.baseHigh;
     if (best) full.push(guessed(id, best));
     mesh.setExtras(null, null);
@@ -1015,12 +1053,32 @@ export class SpaceView {
       });
     }
     if (body.id === 'earth' && this.kit.quality !== 'fast' && !this.host.isPhone()) {
-      // The same two pictures the tracker's globe uses (already in the browser's cache).
-      this.loadMap('textures/earth-night.jpg', (night) => {
+      // The night lights are the tracker's globe's own texture, not a copy (see EARTH_NIGHT);
+      // once known it goes on at once, as a map already fetched does, so that a view rebuilt on
+      // screen does not lose its city lights for a moment. The CLOUDS are this view's own copy,
+      // and must stay so: the globe keeps its cover as plain numbers, this shader reads it as
+      // sRGB, which the graphics card turns into linear light texel by texel BEFORE averaging.
+      // Turned into linear light after the card has averaged plain numbers, the cover came out a
+      // tenth fainter in the place's usual view and a third to a half fainter on a far-off Earth
+      // (worked out from the picture's own mip levels, Dec 2026).
+      const wear = (night: THREE.Texture | null) => {
         this.loadMap('textures/clouds.webp', (clouds) => {
           if (night && clouds && here()) mesh.setExtras(night, clouds);
         });
-      });
+      };
+      if (EARTH_NIGHT !== undefined) wear(EARTH_NIGHT);
+      else {
+        void this.host.earthNight().then((night) => {
+          // The globe loads it after the catalogue and draws it only while the tracker is on
+          // screen: handed to the graphics card in an idle moment if it has not been yet, as
+          // loadMap does, so that no frame of a camera move pays for that.
+          idle(() => {
+            if (night) this.kit.renderer.initTexture(night);
+            EARTH_NIGHT = night;
+            wear(night);
+          });
+        });
+      }
     }
     this.ringFor(item);
   }
@@ -1319,7 +1377,11 @@ export class SpaceView {
     const samples = orbit.samples, times = orbit.data.times;
     const stretch = orbitStretch(orbit.data, tMs);
     const at = stretch < 0 ? 0 : stretch + 1; // how many samples come before the threaded points
-    if (stretch !== orbit.stretch) {
+    // The whole line is written again only when the body has moved on to another stretch of it,
+    // or the line was sampled or measured afresh (renewOrbit, rebaseOrbit: both leave stretch at
+    // −2); otherwise only the threaded points change, and only they are sent (changed).
+    const whole = stretch !== orbit.stretch;
+    if (whole) {
       array.set(samples.subarray(0, at * 3), 0);
       array.set(samples.subarray(at * 3), (at + THREADED) * 3);
       orbit.stretch = stretch;
@@ -1327,7 +1389,7 @@ export class SpaceView {
     if (stretch < 0) {
       // Off the sampled trip (until the line is renewed): every threaded point doubles the first sample.
       for (let i = 0; i < THREADED; i++) array.set(samples.subarray(0, 3), i * 3);
-      position.needsUpdate = true;
+      changed(position, 0, whole ? array.length : THREADED * 3);
       return;
     }
     const middle = at + THREAD_STEPS;
@@ -1358,7 +1420,8 @@ export class SpaceView {
         }
       }
     }
-    position.needsUpdate = true;
+    if (whole) changed(position, 0, array.length);
+    else changed(position, at * 3, THREADED * 3);
   }
 
   /** Renew the paths only (a long way on in time); the worlds, their maps and the camera stay as they are. */
@@ -1412,6 +1475,9 @@ export class SpaceView {
     const line = closed ? new THREE.LineLoop(geometry, material) : new THREE.Line(geometry, material);
     line.frustumCulled = false;
     line.layers.set(GUIDE_LAYER); // a guide, not a thing: the dome's picture can leave it out
+    line.onBeforeRender = (renderer) => {
+      if (renderer !== this.kit.renderer) SHARED = true; // (see changed)
+    };
     this.content.add(line);
     const path: Path = { line, key, anchor, base: new THREE.Vector3(), span: 0, orbit: null };
     this.lines.push(path);
