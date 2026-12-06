@@ -941,6 +941,10 @@ export class Places {
   get moving(): boolean {
     return this.busy;
   }
+  /** The camera is on its way somewhere: a journey between scenes, or a flight inside the one on show. */
+  get flying(): boolean {
+    return this.busy || (this.current?.flying ?? false);
+  }
 
   /** Enter (the key, or the prompt on the solar system): go in to the world the camera has gone up to. */
   enter(): void {

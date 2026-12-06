@@ -117,10 +117,27 @@ button { font: inherit; color: inherit; cursor: pointer; }
 body.ui-hidden #hud, body.ui-hidden #labels { opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
 body.ui-hidden #hud > *, body.ui-hidden .dock > * { pointer-events: none; }
 /* The guided overview (ui/spaceTour.ts): the menus fade like the autopilot's, the cards stay. */
-#hud > .topbar, #hud > .rail, #hud > .timebar, #hud > .statusbar, #hud > .dock-left, #m-place, #place-hud { transition: opacity 0.4s ease; }
 body.touring #hud > .topbar, body.touring #hud > .rail, body.touring #hud > .timebar, body.touring #hud > .statusbar,
 body.touring #hud > .dock-left, body.touring #m-place, body.touring #place-hud,
-body.touring #filter-banner { opacity: 0; pointer-events: none; }
+body.touring #filter-banner { opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
+
+/* ---- the idle fade: what stands at the edges steps back while nobody is using it ----
+   EVERY opacity transition of these elements is written here, and nowhere else. (They were in
+   three places once, and a rule from `#hud >` outweighed the ones meant for resting: the dim took
+   0.4 s instead of 2.6 s, and "gone" cut everything off at once.) main.ts (`updateRest`) puts
+   `ui-rest` on <body> after four seconds without input while nothing is open, and `ui-gone`
+   `GONE_AFTER_MS` later. Three steps, the same at the Earth, at a world and on the solar system:
+     1. dim to --rest-to over --rest-dim (a little on a computer; a phone sets them fainter, mobile.css 2i);
+     2. fade to nothing over --rest-gone, slowly at first;
+     3. only then `visibility: hidden`, so a button that cannot be seen cannot be pressed.
+   Any input takes both classes off: visibility is back at once and the opacity eases in over
+   --rest-back. Cards and panels are not in the list: resting cannot begin while one is open. */
+:root { --rest-to: 0.62; --rest-dim: 2.6s; --rest-gone: 10s; --rest-back: 180ms; }
+#hud > :is(.topbar, .rail, .timebar, .statusbar, .dock-left, .filter-banner), #m-place, #place-hud { transition: opacity var(--rest-back) ease-out; }
+body.ui-rest #hud > :is(.topbar, .rail, .timebar, .statusbar, .filter-banner), body.ui-rest #m-place { opacity: var(--rest-to); transition: opacity var(--rest-dim) ease; }
+body.ui-rest.ui-gone #hud > :is(.topbar, .rail, .timebar, .statusbar, .filter-banner), body.ui-rest.ui-gone #m-place {
+  opacity: 0; visibility: hidden; transition: opacity var(--rest-gone) ease-in, visibility 0s linear var(--rest-gone);
+}
 
 .panel {
   background: var(--glass);
@@ -321,15 +338,7 @@ body.touring #filter-banner { opacity: 0; pointer-events: none; }
 
 /* ---------- status bar ---------- */
 
-/* ---- the bars step back while the globe turns by itself ----
-   Left alone in a whole-Earth view the globe starts its slow drift; main.ts then puts `ui-rest`
-   on <body> and the bars around the picture dim a little. (A phone dims its controls much
-   further: mobile.css, "the controls step back".) Moving the pointer brings them back at once. */
-.topbar, .rail, .statusbar { transition: opacity 0.25s ease; }
-body.ui-rest .topbar, body.ui-rest .rail, body.ui-rest .statusbar { opacity: 0.62; transition: opacity 2.6s ease; }
-/* … and five seconds after that, they fade away completely over ten seconds (`ui-gone`, main.ts);
-   once gone (visibility, after the fade) they cannot be clicked by accident. Any input: back at once. */
-body.ui-rest.ui-gone :is(.topbar, .rail, .statusbar) { opacity: 0; visibility: hidden; transition: opacity 10s ease-in, visibility 0s linear 10s; }
+/* (The idle fade of the bars is with the frame, above: "the idle fade".) */
 
 .statusbar {
   position: absolute;

@@ -2803,11 +2803,16 @@ function watchFrameRate(now: number): void {
   }
 }
 
-// ---- the interface steps back while the globe turns by itself ----
-// Left alone in a whole-Earth view the globe starts its slow drift (cameraRig). The bars around
-// the picture then dim (`ui-rest` on <body>): a little on a computer (style.css), nearly away
-// on a phone, where the screen is small (mobile.css, "the controls step back"). Any touch, key or movement
-// of the pointer brings them straight back; nothing is switched off, a dimmed button still works.
+// ---- the interface steps back while nobody is using it ----
+// Four seconds without a touch, a key or a movement of the pointer, with nothing open, and what
+// stands at the edges of the picture dims (`ui-rest` on <body>): the top capsules, the column, the
+// time capsule, the status line, a phone's pills. A little on a computer, nearly away on a phone,
+// where the screen is small (style.css, "the idle fade"; mobile.css 2i sets how faint). It is the
+// same rule at the Earth, at every world and on the solar system: idleness is what counts, not
+// whether the camera happens to be drifting. (It used to wait for the drift at the Earth, so a
+// held view or "Drift round the Earth" switched off meant it never came; and away from the
+// Earth it began under an open card.) Any input brings everything straight back; nothing is
+// switched off, a dimmed button still works.
 let lastTouchMs = performance.now();
 let resting = false;
 const noteTouch = () => {
@@ -2816,11 +2821,13 @@ const noteTouch = () => {
 };
 for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown']) window.addEventListener(kind, noteTouch, { capture: true, passive: true });
 /**
- * The second step of resting (the owner's request): DIM_MS after the bars have dimmed, they fade
- * out completely over ten seconds (`ui-gone`, the CSS beside `ui-rest`); once gone they cannot be
- * hit by accident. The same input that ends resting brings them back at once.
+ * The second step of resting (the owner's request): once the bars have dimmed and five seconds
+ * more have passed, they fade out completely over ten seconds (`ui-gone`, the CSS beside
+ * `ui-rest`); once gone they cannot be hit by accident. The same input that ends resting brings
+ * them back at once.
  */
-const DIM_MS = 2600; // the dimming itself (style.css)
+const REST_AFTER_MS = 4000; // without input, before resting begins
+const DIM_MS = 2600; // the dimming itself (--rest-dim in style.css)
 const GONE_AFTER_MS = DIM_MS + 5000;
 let restingSince = 0;
 function setResting(on: boolean): void {
@@ -2829,27 +2836,30 @@ function setResting(on: boolean): void {
   document.body.classList.toggle('ui-rest', on);
   if (!on) document.body.classList.remove('ui-gone');
 }
-function updateRest(now: number): void {
-  updateCalm(now);
-  if (resting && now - restingSince > GONE_AFTER_MS && !document.body.classList.contains('ui-gone')) document.body.classList.add('ui-gone');
+const canHover = window.matchMedia('(hover: hover)');
+/**
+ * THE list of what holds resting off: something is open, in use or on its way. One list for every
+ * place; add to it here when a new thing can be open.
+ */
+function restBlocked(): boolean {
+  const body = document.body.classList;
+  if (landing.showing || openPanelName !== null) return true; // the home page; a menu's panel (a phone's sheet)
+  // A card: the inspector, a close approach, a launch, or a world's or craft's away from the Earth.
+  if (document.querySelector('.dock-right > .panel:not(.is-hidden), #place-card:not(.is-hidden)')) return true;
+  // A page over everything, the command bar, or a popup.
+  if (document.querySelector('.overlay:not(.is-hidden), .cmd:not(.is-hidden)')) return true;
+  if (body.contains('m-search-open') || timeBar.classList.contains('m-speeds-open') || timeBar.classList.contains('is-open')) return true; // the search, the speeds, the time controls
+  if (document.activeElement?.matches('input:not([type=checkbox], [type=radio], [type=range]), textarea, select')) return true; // something is being typed
+  if (tour.isRunning || spaceTour.isPlaying || cinema.isPlaying || fp.mode !== 'off') return true; // a tour, the autopilot, a first-person view
+  if (rig.flying || places.flying) return true; // the camera is on its way somewhere
+  // The pointer is resting ON a menu: it is being read. (Not on a touch screen, where "hover" stays behind after a tap.)
+  if (canHover.matches && document.querySelector('#hud > :is(.topbar, .rail):hover')) return true;
+  return false;
 }
-/** A phone's search field or its row of speeds is open: something is in use. */
-const restBlocked = (): boolean => document.body.classList.contains('m-search-open') || timeBar.classList.contains('m-speeds-open');
-function updateCalm(now: number): void {
-  if (places.elsewhere) {
-    const calm = places.drifting && now - lastTouchMs > 4000 && !landing.showing && openPanelName === null && !timeBar.classList.contains('is-open') &&
-      !restBlocked() && document.activeElement?.id !== 'search' &&
-      !document.querySelector('.overlay:not(.is-hidden)');
-    if (calm !== resting) setResting(calm);
-    return;
-  }
-  const rest =
-    rig.drifting && now - lastTouchMs > 4000 && fp.mode === 'off' && !landing.showing && !tour.isRunning &&
-    openPanelName === null && !inspector.isOpen && !encPanel.isOpen && // something is being read
-    !restBlocked() && !timeBar.classList.contains('is-open') &&
-    document.activeElement?.id !== 'search' &&
-    !document.querySelector('.overlay:not(.is-hidden), .cmd:not(.is-hidden)'); // a page, a menu (the bell's too) or the command bar is open
+function updateRest(now: number): void {
+  const rest = now - lastTouchMs > REST_AFTER_MS && !restBlocked();
   if (rest !== resting) setResting(rest);
+  if (resting && now - restingSince > GONE_AFTER_MS && !document.body.classList.contains('ui-gone')) document.body.classList.add('ui-gone');
 }
 
 let uiHidden = false; // interface hidden (H key, autopilot): skip work that only updates panels

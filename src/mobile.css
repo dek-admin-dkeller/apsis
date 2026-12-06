@@ -534,14 +534,13 @@
 
   /* ---------- 2i. the controls step back ---------- */
 
-  /* Left alone in a whole-world view the picture starts to turn slowly; main.ts then puts `ui-rest`
-     on <body> and the capsule, the pills and the tab bar dim (the owner asked for fainter than
-     half), slowly, so the picture has the screen to itself. Five seconds on (`ui-gone`) they fade to
-     nothing over ten and cannot be pressed by accident. The next touch anywhere brings them back
-     at once. Never while a sheet, the search, the speeds or the time controls are open. */
-  #hud > .topbar, #hud > .rail, #hud > .timebar, #m-place { transition: opacity 0.22s ease; }
-  body.ui-rest :is(#hud > .topbar, #hud > .rail, #hud > .timebar, #m-place) { opacity: 0.28; transition: opacity 2.2s ease; }
-  body.ui-rest.ui-gone :is(#hud > .topbar, #hud > .rail, #hud > .timebar, #m-place) { opacity: 0; visibility: hidden; transition: opacity 10s ease-in, visibility 0s linear 10s; }
+  /* Left alone for four seconds with nothing open, main.ts puts `ui-rest` on <body> and the
+     capsule, the pills and the tab bar dim (the owner asked for fainter than half), slowly, so the
+     picture has the screen to itself. Five seconds on (`ui-gone`) they fade to nothing over ten and
+     cannot be pressed by accident. The next touch anywhere brings them back at once. Never while a
+     sheet, the search, the speeds or the time controls are open. The rules themselves are in
+     style.css ("the idle fade"), the one place for them; a phone only sets how faint and how fast. */
+  :root { --rest-to: 0.28; --rest-dim: 2.2s; }
 }
 
 /* Short phones: a smaller picture leaves more of the card for its figures. */
