@@ -604,7 +604,11 @@ How the pieces fit:
   - **Depth is set every frame** (`tuneDepth`): near plane at `NEAR_SHARE` (a tenth) of the way
     to the nearest surface, far plane beyond the farthest thing; the camera is flagged
     `userData.depth` so `SceneKit.tuneNear` leaves it alone (the dome's cameras set their own
-    near plane from it, `render/dome.ts`). Half the way gave finer
+    near plane from it, `render/dome.ts`). **Only on the solar system**: a place keeps the
+    ordinary range `buildPlace` gives it, with `tuneNear` following the camera in. `build()`
+    once ran `tuneDepth` for places too, which froze a place's near plane at its first value
+    (over 1,000 km at Mars) and cut a clicked craft, its model and the ground out of the
+    picture (the owner: "the camera moves into the planet"). Half the way gave finer
     depth but cut off orbit lines that ran towards the camera. Saturn's rings work out in their
     own shader which part the planet hides, because from beside Phoebe one step of depth is
     wider than Saturn.

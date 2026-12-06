@@ -678,7 +678,12 @@ export class SpaceView {
     this.focus = focus && this.items.some((item) => item.key === targetKey(focus)) ? focus : null;
     if (!keepCamera) this.homeCamera();
     this.limits();
-    this.tuneDepth();
+    // Only the solar system sets its own depth range. A place keeps the ordinary one that
+    // buildPlace gave it, with SceneKit moving the near plane as the camera closes in: run here
+    // for a place too, this froze the near plane at its first value (a tenth of the way to the
+    // ground from the usual view, over 1,000 km at Mars), and a click on a craft then cut the
+    // craft, its model and the ground under it out of the picture.
+    if (where.kind === 'system') this.tuneDepth();
   }
 
   /** Put everything away (the view is then not drawn or updated). */
