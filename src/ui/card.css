@@ -286,9 +286,29 @@ label.act:has(input:focus-visible) { outline: 2px solid var(--text); outline-off
 .card #enc-note { margin: 0; }
 
 @media (min-width: 761px) {
-  /* Full height on the right, as tall as the menu column. */
-  :root { --dock-right: 380px; }
+  /* Full height on the right, as tall as the menu column, and --card-w wide (menu.css sets the
+     layout's numbers on :root; main.ts reads the same ones). */
   .dock-right > .card { height: 100%; max-height: none; }
+  /* A computer's sizes, one step down from the phone's above (the polish of 1.0.3): the name and
+     the large figures 17 px, the cells 15, everything a little closer. Nothing under 12 px. */
+  .insp-head { padding: 8px 6px 0 14px; }
+  .insp-top { min-height: 32px; }
+  .insp-head h2 { font: 700 17px/24px var(--font-ui); }
+  .insp-sub { font-size: 12px; }
+  .card > .tabs { margin: 10px 14px 0; padding: 3px; }
+  .card > .tabs button { height: 28px; }
+  .card .insp-body { padding: 10px 14px 20px; }
+  .card .insp-body, .card .tab-body, #pc-body, #lc-body { gap: 12px; }
+  .insp-hero { height: 128px; }
+  .hero-switch, .hero-ride { height: 32px; }
+  .hero-switch button { height: 26px; padding: 0 10px; }
+  .bigs dt, .bigs > div > span, .card .telemetry dt { font-size: 12px; }
+  .bigs dd, .bigs b { font: 700 17px/24px var(--font-ui); }
+  .bigs dd small { font-size: 12px; }
+  .card .telemetry dd { font: 700 15px/22px var(--font-ui); }
+  .insp-where b { font-size: 13px; }
+  .rows dt, .rows dd, .card .radio-main, .card .pc-blurb, .card .lc-goal, .card .lc-stage { font-size: 13px; }
+  .card .pc-list button { min-height: 34px; padding: 4px 0; font-size: 13px; }
   #hud #place-card { bottom: 40px; max-height: none; }
   /* The fold of the list at the foot is soft, not a line. */
   .card .insp-body { -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent); mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }

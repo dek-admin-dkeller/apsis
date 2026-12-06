@@ -158,6 +158,25 @@ let lastTraceAt = -Infinity;
 
 // ---------------------------------------------------------------- modules
 
+/**
+ * A computer's layout, in pixels: the edge, the menu column, the sidebar and the card. The
+ * stylesheet is where they are set (`:root` in ui/menu.css) and this reads them from it, so the
+ * picture is centred in what the menu really leaves free. (They were written out here as 476, 396
+ * and 412, and had to be kept in step with the stylesheet by hand.)
+ */
+const chrome = { edge: 16, rail: 72, side: 340, card: 352 };
+function readChrome(): void {
+  const style = getComputedStyle(document.documentElement);
+  const px = (name: string, fallback: number): number => {
+    const value = parseFloat(style.getPropertyValue(name));
+    return Number.isFinite(value) ? value : fallback;
+  };
+  chrome.edge = px('--edge', 16);
+  chrome.rail = px('--rail', 72);
+  chrome.side = px('--side-w', 340);
+  chrome.card = px('--card-w', 352);
+}
+readChrome();
 const canvas = $<HTMLCanvasElement>('scene');
 // The column's "View" item (ui/viewMenu.ts): it shows the view the camera is in until the camera is moved by hand.
 const viewMenu = new ViewMenu();
@@ -664,9 +683,12 @@ function showPanels(): void {
     $(`panel-${panel}`).classList.toggle('is-hidden', !on || (away && (panel === 'objects' || panel === 'conj')));
   }
   // Away from the tracker the views move their own picture clear of the sidebar (and ease it themselves).
-  places.setSide(Sheets.isPhone || openPanelName === null ? 0 : -238 / window.innerWidth);
+  places.setSide(Sheets.isPhone || openPanelName === null ? 0 : -(chrome.edge + chrome.rail + chrome.side) / 2 / window.innerWidth);
 }
-window.addEventListener('resize', () => showPanels());
+window.addEventListener('resize', () => {
+  readChrome(); // (a narrow window has a narrower sidebar and card)
+  showPanels();
+});
 const togglePanel = (name: PanelName) => openPanel(openPanelName === name ? null : name);
 const sidebar = new Sidebar({
   away: () => places.elsewhere,
@@ -709,14 +731,16 @@ function updateViewShift(dt: number): void {
   heroShift = Math.abs(target - heroShift) < 0.002 ? target : heroShift + (target - heroShift) * Math.min(1, dt * 2.6);
   const width = window.innerWidth, height = window.innerHeight;
   const narrow = width <= 860; // the home page stacks its picture over its words below this width
-  // A computer's sidebar covers the left of the picture (the menu column and the panel, 476 px);
-  // a card on the right covers 396. The picture's centre goes to the middle of what is left.
+  // A computer's sidebar covers the left of the picture (the edge, the menu column and the panel);
+  // a card on the right covers its width and the edge. The picture's centre goes to the middle of
+  // what is left. (The numbers are the stylesheet's: `chrome`, read by readChrome.)
   // (Up to 1000 px wide the two do not fit side by side, and the card steps aside for the sidebar: menu.css.)
   // There a card alone covers half of the picture, so the centre goes to the middle of what the column and the card leave.
   const anyCard = inspector.isOpen || encPanel.isOpen || sideCardOpen;
   const cardOpen = width > 1000 && anyCard;
   const chromeOff = isPhone() || landing.showing || document.body.classList.contains('ui-hidden');
-  const side = chromeOff ? 0 : openPanelName !== null ? (476 - (cardOpen ? 396 : 0)) / 2 : anyCard && width <= 1000 ? (96 - 412) / 2 : 0;
+  const menuWide = chrome.edge + chrome.rail + chrome.side, cardWide = chrome.card + chrome.edge;
+  const side = chromeOff ? 0 : openPanelName !== null ? (menuWide - (cardOpen ? cardWide : 0)) / 2 : anyCard && width <= 1000 ? (chrome.edge + chrome.rail - cardWide - 16) / 2 : 0;
   sideShift = Math.abs(side - sideShift) < 0.5 ? side : sideShift + (side - sideShift) * Math.min(1, dt * 6);
   const dx = Math.round(heroShift * (narrow ? 0 : -0.21 * width) - sideShift); // a negative offset moves the picture right
   const dy = Math.round(heroShift * (narrow ? 0.17 * height : 0) + sheet / 2); // a positive one moves it up

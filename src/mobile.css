@@ -68,12 +68,19 @@
 /* A tablet, or a computer with a touch screen: the menu of a computer, at a finger's size. */
 @media (pointer: coarse) and (min-width: 761px) {
   .rail .rail-key, .row kbd, .search-key { display: none; } /* no keyboard: no key hints */
-  .timebar .tb, .timebar .play, .tb-pin { width: 44px; height: 44px; }
+  .timebar .tb, .timebar .play, .tb-pin, .tb-bell { width: 44px; height: 44px; }
+  .timebar .tb-row { height: 52px; }
   .timebar #speeds button, .timebar .now { height: 40px; }
+  #dome-chip .dome-remote { height: 44px; }
   #dome-chip .dome-remote button { height: 40px; }
+  /* The top capsules and the column, at the height they had before the computer's were made smaller. */
+  :root { --top-h: 48px; --top: 80px; --rail: 80px; --timebar: 52px; }
   .top-actions .tool { width: 44px; height: 44px; }
   #search { height: 40px; }
   .topbar .path-seg { height: 44px; }
+  .rail-pill { width: 44px; height: 32px; }
+  .rail .rail-btn, .rail .rail-view { min-height: 48px; }
+  .timebar .clock { height: 44px; }
 }
 
 @media (hover: none) {
