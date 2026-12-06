@@ -495,7 +495,7 @@ body:not(.away) .foot-note.away-only { display: none; }
   .side-filter { margin: 8px 12px 0; }
   .panel-foot { padding: 8px 12px 10px; }
   .pin { display: none; }
-  /* Picture, video and the autopilot's row are a computer's (the autopilot is in the phone's own menu). */
-  .tool-item:has(> #shot), .tool-item:has(> #record), .tool-item:has(> #autopilot) { display: none; }
+  /* Picture and video are a computer's. */
+  .tool-item:has(> #shot), .tool-item:has(> #record) { display: none; }
   .tool-item > .row, .menu-list > .row { min-height: 44px; }
 }

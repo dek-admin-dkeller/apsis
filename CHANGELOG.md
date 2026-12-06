@@ -14,6 +14,71 @@ Work towards **1.1.0**, planned for the next review at the Culp Planetarium. The
 numbered on the way (1.0.1 is the first); the live site stays at 1.0.0 until 1.1.0 goes out in one
 update.
 
+## 1.0.3 - not yet released
+
+A new menu on a computer, the third step towards 1.1.0. This step is the layout and where
+everything lives. The object's card and the phone layout follow in later steps; a phone keeps
+the layout it had, in the new colours and type.
+
+### Added
+
+- **The same menus at every place.** The column on the left (Explore, Live, Monitor, Tools,
+  Layers, Settings, Help) is the same at the Earth, at every other world and on the solar
+  system. The planetarium dome, the autopilot tour, pictures and video, the layers and the
+  settings can now be reached from anywhere, not only at the Earth.
+- **Earth-only items take you there.** What exists only at the Earth (the lists of satellites,
+  the designer, constellations and so on) stays in the menu everywhere with a small "Earth"
+  tag. Choosing one goes to the Earth and opens it on arrival.
+- **Live**, a menu for what is happening now and what is coming up, followed by every live
+  list as a row: visible tonight, meteor showers, fireballs, launches, newest in orbit,
+  satellite trains, orbit changes, lowest orbits, the Deep Space Network and asteroid fly-bys.
+- **Tools**, a menu for the dome, the autopilot tour, save a picture, record a video,
+  constellations, growth by year, the contact timeline, the spacecraft catalogue and the
+  designer, with a field to filter them.
+- **Pins.** Each tool has a pin. A pinned tool sits in the time bar at the bottom, one click
+  away. The dome and Save a picture are pinned to begin with.
+- **Help**, a menu for How it works, the tour, keyboard shortcuts, About and credits, and the
+  home page. The `?` key opens it.
+- Explore on the solar system lists the spacecraft in flight round the Sun, and shows the
+  worlds as a grid of globes when asked.
+- A filter field in Layers.
+
+### Changed
+
+- **A new layout on a computer.** Two small capsules at the top (the logo, the search and the
+  path on the left; share and full screen on the right), one labelled column of menus on the
+  left, and a menu opens as a sidebar joined to it. The picture moves over to stay in the
+  middle of the room that is left.
+- **A new look.** Graphite surfaces, white for what is selected, one blue for what is on, red
+  only for alerts and one warm tone for a clock that is not at the present. The typeface is
+  Manrope. Labels are in sentence case. A control under the pointer grows a little and nothing
+  glows.
+- **Every item has one home.** The Objects panel's three tabs of tiles are gone: Browse became
+  Explore, Activity became the rows of Live, and Tools became the Tools menu.
+- The bell at the top became the top of Live. Its count is a badge on the Live button, and the
+  notifications switch is at the foot of that menu.
+- Save a picture, Record a video and the autopilot tour moved from the top bar to Tools. The
+  keys `P`, `M` and `A` work as before.
+- About, keyboard shortcuts, the tour and the home page moved to Help. My location moved to
+  Explore.
+- **A slimmer time bar.** One capsule with the transport, the clock, the speeds, Now and the
+  pinned tools. The day-long scrubber appears above it while the bar is pointed at. When
+  there is little room only the running speed shows, and the others come back under the
+  pointer.
+- The date is written in words ("Sat 5 Dec 2026").
+- **The status line** at the bottom is plain words on the picture: where the camera is on the
+  left; the object count, the age of the tracking data and the frame rate on the right. The
+  figures that used to sit in the top bar are here.
+- **The dome's controls** are in two tabs: Show, for what is used during a show, and Setup, for
+  what is set once for a room. While a dome is on, Freeze and Cut are a chip in the time bar
+  at every place (it used to be a strip beside the menu).
+- Layers are rows with switches, and Settings are flat groups with one line each.
+
+### Removed
+
+- The bell, the camera menu and the readouts in the top bar (each has a new home, above).
+- The rate shown in the status line (the time bar shows it).
+
 ## 1.0.2 - not yet released
 
 Dome and About changes for the review at the Culp Planetarium, the second step towards 1.1.0.
