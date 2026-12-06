@@ -3601,6 +3601,9 @@ async function boot(): Promise<void> {
   } catch (error) {
     loading.fail(error instanceof Error ? error.message : String(error));
     landing.status('The tracker could not load. Open it to see why.');
+    // The rest of the site still works: its icons and the solar system were only waiting for this.
+    startGlobeIcons();
+    places.started();
   }
 }
 

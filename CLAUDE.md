@@ -1653,9 +1653,9 @@ so the site works from any sub-path.
   `#color-help`), and "Show everything" (`#browse-reset`).
 - **One lit globe per world** (`ui/globeIcon.ts`: the world's small map projected onto a sphere,
   drawn once in an idle moment and kept) is shared by the phone's worlds sheet and the planets'
-  hover cards on the solar system. Only the phone's place pill asks for its globe at once
-  (`globeIcon(id, true)`); every other one waits until loading is done (`startGlobeIcons`, called
-  by `boot()`), and it is painted on a canvas in main memory (`willReadFrequently`), which reads
+  hover cards on the solar system. Only what is on screen asks for its globe at once
+  (`globeIcon(id, true)`: the phone's place pill, the hover card); every other one waits until
+  loading is done (`startGlobeIcons`, called by `boot()`, or by its `catch` if loading failed), and it is painted on a canvas in main memory (`willReadFrequently`), which reads
   back as a PNG without waiting on the graphics card.
 - **Phone home page, How it works**: only the scene on show takes room (`.hs-slide:not(.is-on)`
   is laid over it, out of the flow), so no scene ends in a screen of empty grid; the stage is

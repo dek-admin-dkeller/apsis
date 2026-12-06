@@ -660,8 +660,9 @@ export class Places {
         const [r, g, b] = body.color.map((c) => Math.round(c * 255));
         picture.style.setProperty('--orb', `rgb(${r}, ${g}, ${b})`);
         // The world itself, rendered from its map (ui/globeIcon.ts), as soon as it is ready (at once after the first time).
+        // The tip is on screen: its icon never waits for the start-up to end.
         const orb = picture;
-        void globeIcon(body.id).then((url) => {
+        void globeIcon(body.id, true).then((url) => {
           if (!url) return;
           orb.style.setProperty('--globe', `url("${url}")`);
           orb.classList.add('is-rendered');
