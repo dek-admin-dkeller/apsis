@@ -403,7 +403,10 @@ text, an AI feel"): keep a row to an icon, a name and a short figure.
   Settings and Help stay open across the move.
 - **Pins** (`.pin` on each `.tool-item`; `apsis.pins`, to begin with the dome and Save a picture):
   a pinned tool is a button in the time capsule that presses the tool's own row.
-- The filter fields (`.side-filter`) of Tools and Layers hide what does not match (`is-filtered`).
+- The filter fields (`.side-filter`) of Tools and Layers hide what does not match (`is-filtered-out`;
+  NOT `is-filtered`, which `filters.ts` puts on `<body>` while a catalogue filter hides objects: a
+  shared name once set the whole page to `display: none`). Escape empties the field; a second one
+  closes the menu (the field does it itself: the window's key handler ignores text fields).
 - A new feature gets a row and a section in the right menu. Never an eighth menu.
 
 The look (tokens on `:root` in `style.css`; the computer's chrome in `menu.css`): graphite
@@ -457,12 +460,16 @@ keep it small, and keep the rest of the time controls out of sight until asked f
 
 Sheets (section 2e; `src/ui/sheet.ts` sets `--sheet`): every menu panel and every card floats
 above the pills, under the top capsule, draggable by its header, "tucked" to its grip when
-dragged down (class `sheet-tucked` on `<html>`). One sheet at a time. A sheet is a column: its
+dragged down (class `sheet-tucked` on `<html>`). One sheet at a time: a menu's sheet hides a card
+(`body.panel-open`), so whatever opens a card closes the menu first (`select()` at the Earth;
+`PlacesHost.cardChosen`, called by `Places.pick` and `showCraft`, everywhere else), and so do the
+full time controls. A sheet is a column: its
 head (and a card's tabs) fixed, ONE body scrolling under them (`.panel-body`, `.insp-body`);
 nothing in it is `position: sticky` (the sticky tabs let text show through behind them).
 `main.ts` (`updateViewShift`) moves the camera's view offset up while a sheet is open.
-`sheet.ts`'s `COLLAPSED`, `DEFAULT_SHARE`, `ABOVE` and `BELOW` repeat the tokens of section 2a
-(`--top`, `--dock-bottom`, `--sheet`): change them together. Every target is at least 44 px;
+`sheet.ts`'s `COLLAPSED`, `UPRIGHT` and `SIDEWAYS` repeat the tokens of section 2a and, for a phone
+held sideways, section 3 (`--top`, `--dock-bottom`, `--sheet`): change them together. Every target
+is at least 44 px (a smaller chip is drawn inside it with `::before`: the speed, Now, Photo / 3D);
 key hints, pins, and the picture and video tools are hidden (no keyboard, nothing to pin to).
 
 Tablets and touch laptops (over 760 px, `pointer: coarse`; `mobile.css` section 1) get the
