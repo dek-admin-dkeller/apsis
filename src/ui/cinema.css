@@ -85,7 +85,7 @@
   .cinema-caption { left: 16px; right: 16px; bottom: max(6vh, 28px); max-width: none; }
   .cinema-title { font-size: 21px; }
   .cinema-text { font-size: 15px; }
-  .cinema-rec { top: 58px; right: 8px; }
+  .cinema-rec { top: var(--top); right: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

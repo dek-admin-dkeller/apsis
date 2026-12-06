@@ -117,9 +117,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 body.ui-hidden #hud, body.ui-hidden #labels { opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
 body.ui-hidden #hud > *, body.ui-hidden .dock > * { pointer-events: none; }
 /* The guided overview (ui/spaceTour.ts): the menus fade like the autopilot's, the cards stay. */
-#hud > .topbar, #hud > .rail, #hud > .timebar, #hud > .statusbar, #hud > .dock-left, #m-stack, #place-hud { transition: opacity 0.4s ease; }
+#hud > .topbar, #hud > .rail, #hud > .timebar, #hud > .statusbar, #hud > .dock-left, #m-place, #place-hud { transition: opacity 0.4s ease; }
 body.touring #hud > .topbar, body.touring #hud > .rail, body.touring #hud > .timebar, body.touring #hud > .statusbar,
-body.touring #hud > .dock-left, body.touring #m-stack, body.touring #m-views, body.touring #place-hud,
+body.touring #hud > .dock-left, body.touring #m-place, body.touring #place-hud,
 body.touring #filter-banner { opacity: 0; pointer-events: none; }
 
 .panel {
@@ -324,12 +324,12 @@ body.touring #filter-banner { opacity: 0; pointer-events: none; }
 /* ---- the bars step back while the globe turns by itself ----
    Left alone in a whole-Earth view the globe starts its slow drift; main.ts then puts `ui-rest`
    on <body> and the bars around the picture dim a little. (A phone dims its controls much
-   further: mobile.css section 11.) Moving the pointer brings them back at once. */
+   further: mobile.css, "the controls step back".) Moving the pointer brings them back at once. */
 .topbar, .rail, .statusbar { transition: opacity 0.25s ease; }
 body.ui-rest .topbar, body.ui-rest .rail, body.ui-rest .statusbar { opacity: 0.62; transition: opacity 2.6s ease; }
 /* … and five seconds after that, they fade away completely over ten seconds (`ui-gone`, main.ts);
    once gone (visibility, after the fade) they cannot be clicked by accident. Any input: back at once. */
-body.ui-rest.ui-gone :is(.topbar, .rail, .statusbar, .path, #m-stack) { opacity: 0; visibility: hidden; transition: opacity 10s ease-in, visibility 0s linear 10s; }
+body.ui-rest.ui-gone :is(.topbar, .rail, .statusbar) { opacity: 0; visibility: hidden; transition: opacity 10s ease-in, visibility 0s linear 10s; }
 
 .statusbar {
   position: absolute;
@@ -1382,7 +1382,6 @@ details[data-feature]:has(> div:empty) { display: none; }
 @keyframes fb-pulse { 50% { opacity: 0.55; } } /* a blink, not a ring: nothing in the interface glows */
 @media (prefers-reduced-motion: reduce) { .filter-banner.is-pulse { animation: none; } }
 
-#m-views-open { position: relative; }
 
 /* The hover card away from the Earth (ui/places.ts): a world is a small lit ball of its own colour. */
 .tip-orb { flex: none; width: 40px; height: 40px; margin: 8px; border-radius: 50%; background: radial-gradient(circle at 34% 32%, color-mix(in srgb, var(--orb, #888) 60%, white), var(--orb, #888) 45%, color-mix(in srgb, var(--orb, #888) 35%, black) 100%); box-shadow: 0 0 12px color-mix(in srgb, var(--orb, #888) 35%, transparent); }
@@ -1527,9 +1526,8 @@ body.browsing .filter-banner { display: none; } /* the bar says what is shown */
 .br-done:hover { background: #ffc677; }
 @media (max-width: 760px) {
   /* Under the search pill: the bottom of a phone holds the object's sheet. */
-  .browse, body:not(.quiet-ui) .browse, body:has(.timebar.is-open) .browse { top: calc(60px + env(safe-area-inset-top, 0px)); bottom: auto; width: calc(100vw - 20px); animation-name: br-in-top; }
+  .browse, body:not(.quiet-ui) .browse, body:has(.timebar.is-open) .browse { top: var(--top); bottom: auto; width: calc(100vw - 20px); animation-name: br-in-top; }
   @keyframes br-in-top { from { opacity: 0; transform: translate(-50%, -6px); } }
-  body.browsing .world-pill { display: none !important; }
 }
 @media (prefers-reduced-motion: reduce) { .browse { animation: none; } }
 
@@ -1550,7 +1548,7 @@ html.intro #landing .ld-top { visibility: hidden; } /* the bar would show throug
 #tb-done:hover { background: #b6f0ff; }
 /* Both on at once: the train's banner under the filter's. */
 .filter-banner:not(.is-hidden) ~ .train-banner { top: calc(var(--top) + 56px); }
-@media (max-width: 760px) { .train-banner { top: calc(60px + env(safe-area-inset-top, 0px)); } }
+@media (max-width: 760px) { .filter-banner, .train-banner { top: var(--top); } }
 
 /* Your own spacecraft (main.ts, updateYoursChip): a readout like the others in the top bar
    (a small label over a value), with a plain Remove, while there is one. */
@@ -1609,7 +1607,7 @@ body:not(.is-filtered) #browse-reset { visibility: hidden; }
 .ih-gap { color: var(--text); font-size: 12px; }
 .ih-facts { margin-top: 2px; }
 @media (max-width: 760px) {
-  .impact-hud { top: calc(62px + var(--safe-top, 0px)); }
+  .impact-hud { top: var(--top); }
   body.m-time-open .impact-hud { display: none; } /* the time bar takes the top of the screen while a sheet is up */
 }
 

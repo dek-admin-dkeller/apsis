@@ -1,19 +1,21 @@
 /**
- * Phones: the tool panels, the inspector and the card of a world or craft (#place-card) are bottom sheets resting on the tab bar. This
- * makes them draggable — grab a sheet by its header and slide it to any height, from tucked
- * away (only its grip shows above the tab bar, so the globe and the 3D model have the whole
- * screen) up to nearly full screen. A tap on the grip brings it back.
+ * Phones: the menus' panels, the inspector and the card of a world or craft (#place-card) are
+ * sheets that float above the two pills and the tab bar. This makes them draggable: grab a sheet
+ * by its header and slide it to any height, from tucked away (only its grip shows, so the globe
+ * and the 3D model have the screen) up to just under the top capsule. A tap on the grip brings it back.
  *
  * The height lives in the CSS variable --sheet (src/mobile.css reads it), so there is
  * nothing to re-lay-out here: dragging just changes one number.
  */
 
 const PHONE_MAX_WIDTH = 760;
-const COLLAPSED = 22; // px: tucked away — only the grip shows, sitting on the tab bar (matches min-height in mobile.css)
-const DEFAULT_SHARE = 0.54; // of the screen height (matches --sheet in mobile.css)
+const COLLAPSED = 22; // px: tucked away, only the grip shows (matches min-height in mobile.css)
+const DEFAULT_SHARE = 0.56; // of the screen height (matches --sheet in mobile.css)
+const ABOVE = 72; // px: the top capsule and the gap under it (--top in mobile.css)
+const BELOW = 144; // px: the tab bar, the pills and the gaps round them (--dock-bottom in mobile.css)
 
 export class Sheets {
-  private height: number | null = null; // px once dragged; null = the stylesheet's default (58% of the screen)
+  private height: number | null = null; // px once dragged; null = the stylesheet's default (DEFAULT_SHARE of the screen)
   private readonly onResize: () => void;
 
   constructor(onResize: () => void) {
@@ -32,11 +34,11 @@ export class Sheets {
 
   /** Height of an open sheet right now, in pixels (what the 3D view should make room for). */
   get current(): number {
-    return this.height ?? Math.round(window.innerHeight * DEFAULT_SHARE);
+    return this.height ?? Math.min(this.tallest, Math.round(window.innerHeight * DEFAULT_SHARE));
   }
 
   private get tallest(): number {
-    return Math.max(COLLAPSED, window.innerHeight - 56 - 54 - 10); // below the search field, above the tab bar the sheet rests on (see mobile.css)
+    return Math.max(COLLAPSED, window.innerHeight - ABOVE - BELOW); // under the top capsule, above the pills and the tab bar (see mobile.css)
   }
 
   /** A sheet that is being opened always starts at its normal height, whatever the last one was dragged to. */

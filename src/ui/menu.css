@@ -8,7 +8,8 @@
  *
  *   1. The menus' own pieces (rows, pins, the Live list, the dome's tabs …). They are new markup,
  *      so they are styled at every width: on a phone they show inside the same bottom sheets.
- *   2. The computer's layout and its controls, inside `@media (min-width: 761px)`. Rules there are
+ *   2. The controls in the new shapes, at every width; 3. the computer's layout, inside
+ *      `@media (min-width: 761px)`. Rules there are
  *      written from `#hud` where a feature's stylesheet (loaded later) would otherwise win.
  *
  * The look, in one place: graphite surfaces, one accent (--accent) for state only, red for alerts,
@@ -181,71 +182,111 @@ body:not(.away) .foot-note.away-only { display: none; }
 #fb-clear { background: var(--text); color: var(--ink); }
 #fb-clear:hover { background: #fff; }
 
-/* ================================================================ 2. a computer's layout */
+/* ================================================================ 2. the controls, at every width
+   Buttons, switches, chips, fields and the Layers rows in the shapes of the menu. A phone uses the
+   same ones a little larger (mobile.css, loaded after this file, gives them a finger's height). */
+
+/* ---- controls, in the new shapes (everything inside the tracker and its windows) ---- */
+.btn {
+  height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--lift);
+  font: 600 13px var(--font-ui); transition: transform var(--fast), background var(--fast), color var(--fast);
+}
+.btn:hover { background: #383a40; border-color: transparent; transform: scale(1.03); }
+.btn:active { transform: scale(0.98); }
+.btn:disabled, .btn:disabled:hover { background: var(--lift); transform: none; }
+.btn[aria-expanded='true'] { background: var(--lift); color: var(--accent); }
+.btn-primary { height: 44px; background: var(--text); color: var(--ink); font-size: 15px; }
+.btn-primary:hover { background: #fff; }
+.btn-primary:disabled:hover { background: var(--text); }
+.icon-btn { width: 36px; height: 36px; border: 0; border-radius: 50%; transition: transform var(--fast), color var(--fast), background var(--fast); }
+.icon-btn:hover { border-color: transparent; background: var(--lift); transform: scale(1.05); }
+kbd {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border: 0; border-radius: 6px;
+  background: var(--lift); color: var(--muted); font: 600 12px var(--font-ui);
+}
+.segmented { padding: 3px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.05); overflow: visible; }
+.segmented button { min-height: 30px; padding: 0 12px; border-radius: 999px; font: 600 13px var(--font-ui); transition: color var(--fast), background var(--fast), transform var(--fast); }
+.segmented button + button { border-left: 0; }
+.segmented button:hover { background: none; color: var(--text); transform: scale(1.03); }
+.segmented button.is-on { background: var(--lift); color: var(--text); }
+.set-row .segmented button { padding: 0 12px; }
+/* A switch: the same one for a layer, a setting, the monitor and the dome. */
+.row-toggle { min-height: 40px; font: 600 15px var(--font-ui); }
+.row-toggle:hover > span { color: var(--text); }
+.row-toggle input, .layer-tile input {
+  flex: none; position: relative; inset: auto; width: 40px; height: 24px; margin: 0; border: 0; border-radius: 999px;
+  background: #44474d; transition: background var(--fast);
+}
+.row-toggle input::before, .layer-tile input::before {
+  content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--text);
+  transition: transform var(--fast);
+}
+.row-toggle input:checked, .layer-tile input:checked { background: var(--accent); border: 0; }
+.row-toggle input:checked::before, .layer-tile input:checked::before { transform: translateX(16px); background: var(--text); }
+.row-toggle input:focus-visible, .layer-tile input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.switch { width: 40px; height: 24px; padding: 3px; border: 0; background: #44474d; }
+.switch i { width: 18px; height: 18px; background: var(--text); }
+.switch[aria-checked='true'] { background: var(--accent); border: 0; }
+.switch[aria-checked='true'] i { transform: translateX(16px); background: var(--text); }
+.set-row { min-height: 44px; font: 600 15px var(--font-ui); }
+#panel-settings .row-toggle { min-height: 40px; }
+.group-label, .pc-label { margin: 18px 0 4px; font: 600 13px var(--font-ui); color: var(--muted); }
+.panel-body > .group-label:first-child, .menu-list > .group-label:first-child { margin-top: 0; }
+.field-label, .note, .sec-help { font-size: 13px; }
+output { color: var(--text); font: 600 13px var(--font-ui); }
+.link, #browse-reset { color: var(--muted); font: 600 13px var(--font-ui); }
+.link:hover, #browse-reset:hover { color: var(--text); }
+
+/* ---- Layers: rows with switches ---- */
+.layer-tiles { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.layer-tile { min-height: 40px; padding: 0; gap: 12px; color: var(--text); }
+.layer-tile svg { order: 0; width: 20px; height: 20px; stroke-width: 1.7; color: var(--muted); }
+.layer-tile span { order: 1; flex: 1 1 auto; font: 600 15px var(--font-ui); color: var(--text); transition: transform var(--fast); transform-origin: left center; }
+.layer-tile small { order: 2; margin-left: 0; font: 500 13px var(--font-ui); color: var(--muted); }
+.layer-tile input { order: 3; }
+.layer-tile:hover span { transform: scale(1.03); }
+.layer-tile:hover input { border: 0; }
+.layer-tile input:checked ~ svg { color: var(--text); }
+
+/* ---- sections and lists inside the sidebar ---- */
+.dock-left .sec > summary { font: 600 13px var(--font-ui); }
+.dock-left .pc-list { border-top: 0; }
+.dock-left .pc-list button { min-height: 40px; padding: 6px 0; border-bottom: 0; align-items: center; font: 600 15px var(--font-ui); }
+.dock-left .pc-list b { font-weight: 600; transition: transform var(--fast); transform-origin: left center; }
+.dock-left .pc-list span { font: 500 13px var(--font-ui); }
+.dock-left .pc-list button:hover b { color: var(--text); transform: scale(1.03); }
+.dock-left .pc-chip { height: 32px; padding: 0 14px; border: 0; background: var(--lift); font: 600 13px var(--font-ui); transition: transform var(--fast); }
+.dock-left .pc-chip:hover { color: var(--text); transform: scale(1.03); }
+.dock-left .pc-label, #here-body > .pc-label:first-child { margin: 18px 0 4px; }
+#system-body > .pc-label:first-child { margin-top: 12px; }
+/* Chips (the notable objects, the types, the orbits) and text fields, in the round shapes. */
+.quick { gap: 6px; }
+.quick button { height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--lift); color: var(--text); font: 600 13px var(--font-ui); transition: transform var(--fast), background var(--fast); }
+.quick button:hover { background: #383a40; color: var(--text); border: 0; transform: scale(1.03); }
+.chip-grid { gap: 6px; }
+.chip { min-height: 36px; border: 0; border-radius: 999px; background: var(--lift); font: 600 13px var(--font-ui); transition: transform var(--fast), background var(--fast), opacity var(--fast); }
+.chip:hover { background: #383a40; border: 0; transform: scale(1.02); }
+.chip .count { font: 500 13px var(--font-ui); }
+.chip.is-off { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.orbit-grid .chip { padding: 0 14px; }
+.text-field > span { font-size: 13px; }
+.text-field input { height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--lift); font: 500 15px var(--font-ui); }
+.text-field input[type='number'] { font-family: var(--font-ui); }
+.text-field input:focus { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.dock-left .tabs { padding: 0 20px; border-bottom: 0; gap: 16px; }
+.dock-left .tabs button { flex: none; padding: 8px 0 6px; font: 600 13px var(--font-ui); }
+.dock-left .tabs button.is-on { border-bottom-color: var(--text); }
+.dome-panel .set-row > span { font: 500 13px var(--font-ui); color: var(--muted); }
+.dome-panel .group-label { margin-top: 18px; }
+.dome-open-row { gap: 8px; margin-top: 4px; }
+.dome-panel .dome-hold.is-on, .dome-panel .dome-link-reload.is-on { color: var(--accent); }
+.dome-link-row input { height: 36px; border: 0; border-radius: 999px; background: var(--lift); padding: 0 14px; }
+.dome-link { color: var(--muted); font: 600 13px var(--font-ui); }
+
+/* ================================================================ 3. a computer's layout */
 
 @media (min-width: 761px) {
-  /* ---- controls, in the new shapes (everything inside the tracker and its windows) ---- */
-  .btn {
-    height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--lift);
-    font: 600 13px var(--font-ui); transition: transform var(--fast), background var(--fast), color var(--fast);
-  }
-  .btn:hover { background: #383a40; border-color: transparent; transform: scale(1.03); }
-  .btn:active { transform: scale(0.98); }
-  .btn:disabled, .btn:disabled:hover { background: var(--lift); transform: none; }
-  .btn[aria-expanded='true'] { background: var(--lift); color: var(--accent); }
-  .btn-primary { height: 44px; background: var(--text); color: var(--ink); font-size: 15px; }
-  .btn-primary:hover { background: #fff; }
-  .btn-primary:disabled:hover { background: var(--text); }
-  .icon-btn { width: 36px; height: 36px; border: 0; border-radius: 50%; transition: transform var(--fast), color var(--fast), background var(--fast); }
-  .icon-btn:hover { border-color: transparent; background: var(--lift); transform: scale(1.05); }
-  kbd {
-    display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border: 0; border-radius: 6px;
-    background: var(--lift); color: var(--muted); font: 600 12px var(--font-ui);
-  }
-  .segmented { padding: 3px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.05); overflow: visible; }
-  .segmented button { min-height: 30px; padding: 0 12px; border-radius: 999px; font: 600 13px var(--font-ui); transition: color var(--fast), background var(--fast), transform var(--fast); }
-  .segmented button + button { border-left: 0; }
-  .segmented button:hover { background: none; color: var(--text); transform: scale(1.03); }
-  .segmented button.is-on { background: var(--lift); color: var(--text); }
-  .set-row .segmented button { padding: 0 12px; }
-  /* A switch: the same one for a layer, a setting, the monitor and the dome. */
-  .row-toggle { min-height: 40px; font: 600 15px var(--font-ui); }
-  .row-toggle:hover > span { color: var(--text); }
-  .row-toggle input, .layer-tile input {
-    flex: none; position: relative; inset: auto; width: 40px; height: 24px; margin: 0; border: 0; border-radius: 999px;
-    background: #44474d; transition: background var(--fast);
-  }
-  .row-toggle input::before, .layer-tile input::before {
-    content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--text);
-    transition: transform var(--fast);
-  }
-  .row-toggle input:checked, .layer-tile input:checked { background: var(--accent); border: 0; }
-  .row-toggle input:checked::before, .layer-tile input:checked::before { transform: translateX(16px); background: var(--text); }
-  .row-toggle input:focus-visible, .layer-tile input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-  .switch { width: 40px; height: 24px; padding: 3px; border: 0; background: #44474d; }
-  .switch i { width: 18px; height: 18px; background: var(--text); }
-  .switch[aria-checked='true'] { background: var(--accent); border: 0; }
-  .switch[aria-checked='true'] i { transform: translateX(16px); background: var(--text); }
-  .set-row { min-height: 44px; font: 600 15px var(--font-ui); }
-  #panel-settings .row-toggle { min-height: 40px; }
-  .group-label, .pc-label { margin: 18px 0 4px; font: 600 13px var(--font-ui); color: var(--muted); }
-  .panel-body > .group-label:first-child, .menu-list > .group-label:first-child { margin-top: 0; }
-  .field-label, .note, .sec-help { font-size: 13px; }
-  output { color: var(--text); font: 600 13px var(--font-ui); }
-  .link, #browse-reset { color: var(--muted); font: 600 13px var(--font-ui); }
-  .link:hover, #browse-reset:hover { color: var(--text); }
-
-  /* ---- Layers: rows with switches ---- */
-  .layer-tiles { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .layer-tile { min-height: 40px; padding: 0; gap: 12px; color: var(--text); }
-  .layer-tile svg { order: 0; width: 20px; height: 20px; stroke-width: 1.7; color: var(--muted); }
-  .layer-tile span { order: 1; flex: 1 1 auto; font: 600 15px var(--font-ui); color: var(--text); transition: transform var(--fast); transform-origin: left center; }
-  .layer-tile small { order: 2; margin-left: 0; font: 500 13px var(--font-ui); color: var(--muted); }
-  .layer-tile input { order: 3; }
-  .layer-tile:hover span { transform: scale(1.03); }
-  .layer-tile:hover input { border: 0; }
-  .layer-tile input:checked ~ svg { color: var(--text); }
-
+  #m-more { display: none; } /* a phone's fifth tab (the rule that lays out the column's buttons would show it) */
   /* ---- the top: two capsules, 16 px from the edges ---- */
   #hud > .topbar {
     top: 16px; left: 16px; right: 16px; height: 48px; padding: 0; gap: 16px; justify-content: space-between;
@@ -316,6 +357,12 @@ body:not(.away) .foot-note.away-only { display: none; }
   .rail .rail-badge { display: none; } /* the phone's count: here the words under "Monitor" say it */
   #hud:has(#panel-conj.is-on) .rail-sub, .rail-btn[data-panel='conj'].is-screening .rail-sub { color: var(--text); }
   /* A short window: the views keep their icons and lose their words. */
+  /* A window a little short for the whole column (a tablet on its side): less air between its items. */
+  @media (max-height: 860px) {
+    .rail .rail-btn, .rail .rail-view { gap: 2px; padding: 3px 0; }
+    .rail-rule { margin: 3px 16px; }
+    #hud > .rail { padding: 4px 0; }
+  }
   @media (max-height: 800px) {
     .rail .rail-view .rail-name { display: none; }
     .rail .rail-view { padding: 4px 0; }
@@ -354,6 +401,12 @@ body:not(.away) .foot-note.away-only { display: none; }
   }
   body.panel-open #hud > .timebar { --tb-left: 492px; }
   #hud:has(.dock-right > .panel:not(.is-hidden)) > .timebar, body.place-card-open #hud > .timebar { --tb-right: 412px; }
+  /* A narrow window (a tablet upright) has no room for the sidebar and a card side by side: the card
+     steps aside while the sidebar is open, and is back when it closes. */
+  @media (max-width: 1000px) {
+    body.panel-open #hud > .dock-right, body.panel-open #hud #place-card { display: none; }
+    body.panel-open #hud#hud > .timebar { --tb-right: 16px; } /* the id twice: to outweigh the rule above */
+  }
   .timebar > * { pointer-events: auto; }
   .timebar .tb-row {
     display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 8px; min-width: 0;
@@ -443,6 +496,12 @@ body:not(.away) .foot-note.away-only { display: none; }
     .timebar .clock { height: 36px; padding: 0 8px; align-content: center; }
     .timebar .tb-row { gap: 4px; }
   }
+  /* Tighter still (a tablet with the sidebar and a card open): the clock, play, the speed and Now. */
+  @container (max-width: 400px) {
+    .timebar #reverse, .timebar .tb-rule, .timebar .tb-pins { display: none; }
+    .timebar .tb-row { gap: 2px; padding: 0 4px; }
+    .timebar .now { padding: 0 8px; }
+  }
   /* A dome's chip is wide. Whenever the capsule cannot hold it beside the clock and the speeds
      (a sidebar or a card open on a laptop), it rides above the capsule as one of its own. */
   @container (max-width: 1040px) {
@@ -465,57 +524,5 @@ body:not(.away) .foot-note.away-only { display: none; }
   /* What is said in the picture on the solar system stays clear of the capsule. */
   #place-hud { bottom: 150px; }
 
-  /* ---- sections and lists inside the sidebar ---- */
-  .dock-left .sec > summary { font: 600 13px var(--font-ui); }
-  .dock-left .pc-list { border-top: 0; }
-  .dock-left .pc-list button { min-height: 40px; padding: 6px 0; border-bottom: 0; align-items: center; font: 600 15px var(--font-ui); }
-  .dock-left .pc-list b { font-weight: 600; transition: transform var(--fast); transform-origin: left center; }
-  .dock-left .pc-list span { font: 500 13px var(--font-ui); }
-  .dock-left .pc-list button:hover b { color: var(--text); transform: scale(1.03); }
-  .dock-left .pc-chip { height: 32px; padding: 0 14px; border: 0; background: var(--lift); font: 600 13px var(--font-ui); transition: transform var(--fast); }
-  .dock-left .pc-chip:hover { color: var(--text); transform: scale(1.03); }
-  .dock-left .pc-label, #here-body > .pc-label:first-child { margin: 18px 0 4px; }
-  #system-body > .pc-label:first-child { margin-top: 12px; }
-  /* Chips (the notable objects, the types, the orbits) and text fields, in the round shapes. */
-  .quick { gap: 6px; }
-  .quick button { height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--lift); color: var(--text); font: 600 13px var(--font-ui); transition: transform var(--fast), background var(--fast); }
-  .quick button:hover { background: #383a40; color: var(--text); border: 0; transform: scale(1.03); }
-  .chip-grid { gap: 6px; }
-  .chip { min-height: 36px; border: 0; border-radius: 999px; background: var(--lift); font: 600 13px var(--font-ui); transition: transform var(--fast), background var(--fast), opacity var(--fast); }
-  .chip:hover { background: #383a40; border: 0; transform: scale(1.02); }
-  .chip .count { font: 500 13px var(--font-ui); }
-  .chip.is-off { background: none; box-shadow: inset 0 0 0 1px var(--line); }
-  .orbit-grid .chip { padding: 0 14px; }
-  .text-field > span { font-size: 13px; }
-  .text-field input { height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--lift); font: 500 15px var(--font-ui); }
-  .text-field input[type='number'] { font-family: var(--font-ui); }
-  .text-field input:focus { box-shadow: inset 0 0 0 1px var(--line-strong); }
-  .dock-left .tabs { padding: 0 20px; border-bottom: 0; gap: 16px; }
-  .dock-left .tabs button { flex: none; padding: 8px 0 6px; font: 600 13px var(--font-ui); }
-  .dock-left .tabs button.is-on { border-bottom-color: var(--text); }
-  .dome-panel .set-row > span { font: 500 13px var(--font-ui); color: var(--muted); }
-  .dome-panel .group-label { margin-top: 18px; }
-  .dome-open-row { gap: 8px; margin-top: 4px; }
-  .dome-panel .dome-hold.is-on, .dome-panel .dome-link-reload.is-on { color: var(--accent); }
-  .dome-link-row input { height: 36px; border: 0; border-radius: 999px; background: var(--lift); padding: 0 14px; }
-  .dome-link { color: var(--muted); font: 600 13px var(--font-ui); }
-
   /* The home page keeps its own look: nothing above may reach it. */
-}
-
-/* ================================================================ a phone keeps its own layout
-   (mobile.css): only what is new in the markup is put where the old layout expects it. */
-@media (max-width: 760px) {
-  .top-main, .rail-pill { display: contents; }
-  .rail-btn[data-panel='live'], .rail-btn[data-panel='tools'], .rail-btn[data-panel='help'],
-  .rail-rule, .rail-key, .rail-sub, .tb-rule, #pins, #dome-chip, #step-back svg, #step-fwd svg, .path-esc { display: none !important; }
-  .rail-btn .bell-dot { display: none; }
-  .panel-head .side-back { order: -1; }
-  .side-close svg { transform: rotate(-90deg); } /* a sheet closes downwards */
-  .side-filter { margin: 8px 12px 0; }
-  .panel-foot { padding: 8px 12px 10px; }
-  .pin { display: none; }
-  /* Picture and video are a computer's. */
-  .tool-item:has(> #shot), .tool-item:has(> #record) { display: none; }
-  .tool-item > .row, .menu-list > .row { min-height: 44px; }
 }

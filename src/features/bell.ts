@@ -97,7 +97,6 @@ export function installBell(app: App): void {
   const foot = $('live-foot');
   const list = $('bell-list');
   const dot = $('bell-dot');
-  const phoneDot = document.getElementById('m-live-dot');
   if (!button || !panel || !list) return;
   /** A phone shows one sheet at a time: going to see something puts the Live sheet away. */
   const isPhone = (): boolean => window.matchMedia('(max-width: 760px)').matches;
@@ -427,7 +426,6 @@ export function installBell(app: App): void {
     dot.textContent = events > 0 ? String(events) : '';
     dot.classList.toggle('is-hidden', events + ongoing === 0);
     dot.classList.toggle('is-quiet', events === 0);
-    phoneDot?.classList.toggle('is-hidden', events === 0);
     button!.classList.toggle('is-live', events > 0);
     button!.title = events > 0 ? `Live: ${events} happening now` : 'Live: what is happening now and coming up';
   }

@@ -1,7 +1,7 @@
 /*
  * Radio cards in the inspector (features/radio.ts): "last heard" on the Live tab,
  * transmitters and the Doppler readout on the Passes tab. Colours and radii are the design
- * tokens of style.css; the phone rules at the end follow section 5 of mobile.css.
+ * tokens of style.css; the phone rules at the end follow mobile.css.
  */
 
 #insp-heard:empty, #insp-radio:empty { display: none; }

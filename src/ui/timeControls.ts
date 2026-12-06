@@ -22,6 +22,9 @@ export interface SimClock {
 const STEP_MS = 10 * 60 * 1000;
 const HALF_WINDOW_MS = 12 * 3600 * 1000; // the timeline shows 12 hours either side of its centre
 
+/** A phone (mobile.css): the bar rests as a small pill whose buttons all work at once. */
+const onPhone = (): boolean => window.innerWidth <= 760;
+
 export class TimeControls {
   private readonly play = $('play');
   private readonly reverse = $('reverse');
@@ -80,6 +83,9 @@ export class TimeControls {
 
     // Clicking the clock swaps it for a date-time field, on the same clock (UTC or local) as the display.
     $('clock-btn').addEventListener('click', () => {
+      // A phone's pill: the first tap on the clock opens the full controls; the date field is in there.
+      const whole = this.play.closest<HTMLElement>('.timebar')!;
+      if (onPhone() && !whole.classList.contains('is-open')) return void whole.classList.add('is-open');
       this.input.value = wallIso(clock.time).slice(0, 19);
       this.input.setAttribute('aria-label', `Simulation date and time, ${zoneLabel(clock.time)}`);
       this.input.classList.remove('is-hidden');
@@ -119,31 +125,28 @@ export class TimeControls {
         else bar.classList.remove('is-open');
       }, 900);
     };
-    bar.addEventListener('pointerenter', (event) => {
-      // Touch: the first tap only opens the bar — it must not also press whichever button
-      // ends up under the finger once the bar has grown.
-      if (event.pointerType === 'touch' && !bar.classList.contains('is-open')) {
-        const swallow = (click: Event) => {
-          click.stopPropagation();
-          click.preventDefault();
-        };
-        bar.addEventListener('click', swallow, { capture: true, once: true });
-        setTimeout(() => bar.removeEventListener('click', swallow, { capture: true }), 350);
-      }
+    bar.addEventListener('pointerenter', () => {
+      // A phone's pill is small on purpose and each of its buttons works at once; only a tap on
+      // the clock opens the rest (above).
+      if (onPhone()) return;
       open();
     });
     // Touch has no "pointer left": tapping anywhere else closes the bar.
     document.addEventListener('pointerdown', (event) => {
-      if (event.pointerType === 'touch' && !bar.contains(event.target as Node) && this.input.classList.contains('is-hidden')) {
+      if ((event.pointerType === 'touch' || onPhone()) && !bar.contains(event.target as Node) && this.input.classList.contains('is-hidden')) {
         clearTimeout(closing);
         bar.classList.remove('is-open');
       }
     });
-    bar.addEventListener('pointerleave', close);
+    bar.addEventListener('pointerleave', () => {
+      if (!onPhone()) close();
+    });
     bar.addEventListener('focusin', (event) => {
       if ((event.target as HTMLElement).matches(':focus-visible')) open(); // keyboard users
     });
-    bar.addEventListener('focusout', close);
+    bar.addEventListener('focusout', () => {
+      if (!onPhone()) close();
+    });
   }
 
   private windowCentre(): number {
@@ -198,6 +201,7 @@ export class TimeControls {
     // In words, so a clock that is not the present can never be read as the time of day: the
     // owner once read a paused clock, 3 hours old, as the app showing the wrong time.
     $('clock-behind').textContent = live ? '' : clockBehind(offset, this.clock.paused, this.clock.speed);
+    $('clock-state').textContent = live ? '' : clockState(offset, this.clock.paused, this.clock.speed);
 
     // Timeline: normally centred on the real present; if the clock is taken more than
     // 12 hours away (a typed date, a long fast-forward) the window re-centres on the clock.
@@ -236,6 +240,19 @@ export function clockBehind(offset: number, paused: boolean, speed: number): str
   if (paused) parts.push('paused');
   else if (speed !== 1) parts.push(speed < 0 ? 'running backwards' : speedText(Math.abs(speed)).replace(' a second', '/s'));
   if (Math.abs(offset) >= 5000) parts.push(`${spanWords(offset)} ${offset < 0 ? 'behind' : 'ahead'}`);
+  return parts.join(', ');
+}
+
+/**
+ * The same in a word or two, for the line under the time in a phone's pill: "Paused", "2.9 h
+ * behind", "Paused, 3.0 d ahead". (The speed is on the button beside it.)
+ */
+function clockState(offset: number, paused: boolean, speed: number): string {
+  const parts: string[] = [];
+  if (paused) parts.push('Paused');
+  else if (speed < 0) parts.push('Backwards');
+  if (Math.abs(offset) >= 5000) parts.push(`${shortSpan(offset)} ${offset < 0 ? 'behind' : 'ahead'}`);
+  else if (parts.length === 0) parts.push(`${speedText(Math.abs(speed)).replace(' a second', '/s')}`);
   return parts.join(', ');
 }
 

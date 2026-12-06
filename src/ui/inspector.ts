@@ -164,10 +164,6 @@ export class Inspector {
   constructor(handlers: InspectorHandlers, getObserver: () => Observer) {
     this.handlers = handlers;
     this.getObserver = getObserver;
-    // On a phone the tabs pin themselves under the name (mobile.css), so the layout has to know
-    // how tall the name is: it is one line or two, with the Wikipedia link under it.
-    const head = this.root.querySelector<HTMLElement>('.insp-head')!;
-    new ResizeObserver(() => this.root.style.setProperty('--insp-head', `${Math.round(head.getBoundingClientRect().height)}px`)).observe(head);
     $('insp-close').addEventListener('click', handlers.onClose);
     $('insp-trace').addEventListener('click', handlers.onTrace);
     $('insp-star').addEventListener('click', handlers.onStar);

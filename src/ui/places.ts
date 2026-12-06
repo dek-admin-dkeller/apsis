@@ -297,12 +297,6 @@ export class Places {
 
   constructor(host: PlacesHost) {
     this.host = host;
-    // Phones: the card scrolls as one page with its name pinned and its tabs pinned under the
-    // name (mobile rules in space.css); the tabs need the name block's real height.
-    const head = this.card.querySelector<HTMLElement>('.insp-head');
-    if (head && typeof ResizeObserver === 'function') {
-      new ResizeObserver(() => this.card.style.setProperty('--pc-head', `${head.offsetHeight}px`)).observe(head);
-    }
     const side = (view: () => SpaceView): SpaceHost => ({
       tags: $('space-tags'),
       onPick: (target) => this.pick(view(), target),
@@ -922,6 +916,14 @@ export class Places {
   /** For the autoplay (ui/spaceTour.ts): go to a world, the Earth being the tracker, and resolve once there. */
   visit(body: BodyId): Promise<void> {
     return this.travel(body === 'earth' ? { kind: 'tracker' } : { kind: 'place', body });
+  }
+
+  /**
+   * A phone: the card of the world the visitor is at. A computer opens it on arriving at a place;
+   * a phone keeps the picture clear and opens it when asked (the place pill's "About Mars").
+   */
+  showWorld(): void {
+    if (this.spot === 'place' && !this.busy) this.show({ kind: 'body', body: BODIES[this.hereBody] });
   }
 
   /** For the autoplay: out to the whole solar system, and resolve once there. */

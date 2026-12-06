@@ -1,82 +1,5 @@
-/* The phone's way between worlds (ui/worldStrip.ts): one pill above the tab bar, and a sheet of worlds. */
-
-.world-pill, .world-sheet, .world-scrim { display: none; }
-
-@media (max-width: 760px) {
-  /* The path at the top is replaced by the pill on a phone. */
-  #path { display: none !important; }
-
-  /* The pill is the middle item of the tab bar: Objects · Layers · ‹ Earth › · Monitor · Settings.
-     It is shown everywhere (the tracker too), unless something else is using the bottom of the
-     screen: a panel (its sheet joins the bar), an object's or a craft's card, a close approach,
-     the time controls, the full-screen sky, the hidden interface, the home page, a search being
-     browsed. The bar is a little wider while it holds the pill. */
-  body:not(.home-open):not(.sky-immersive):not(.ui-hidden):not(.first-person):not(.panel-open):not(.place-card-open):not(.m-time-open):not(.browsing) .world-pill {
-    display: flex;
-  }
-  body:not(.home-open):not(.sky-immersive):not(.ui-hidden):not(.first-person):not(.panel-open):not(.place-card-open):not(.m-time-open):not(.browsing) #hud > .rail {
-    max-width: 420px;
-  }
-  body:has(#inspector:not(.is-hidden)) .world-pill, body:has(#encounter:not(.is-hidden)) .world-pill { display: none !important; }
-  .world-pill {
-    order: 3;
-    flex: 0 0 auto;
-    align-items: center;
-    align-self: center;
-    height: 40px;
-    margin: 0 2px;
-    padding: 0;
-    border-radius: 20px;
-    background: rgba(255, 255, 255, 0.055);
-    -webkit-tap-highlight-color: transparent;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-  .world-pill.is-beside { box-shadow: inset 0 0 0 1px rgba(90, 162, 255, 0.5); }
-  /* The tools either side of it. */
-  #hud > .rail > [data-panel='objects'] { order: 1; }
-  #hud > .rail > [data-panel='layers'] { order: 2; }
-  #hud > .rail > [data-panel='conj'] { order: 4; }
-  #hud > .rail > [data-panel='settings'] { order: 5; }
-}
-
-.wp-step {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-.wp-step::before { content: ''; width: 7px; height: 7px; border-left: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: translateX(2px) rotate(45deg); }
-.wp-step.is-next::before { transform: translateX(-2px) rotate(-135deg); }
-.wp-step:active { color: var(--text); }
-
-.wp-label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 104px;
-  max-width: 34vw;
-  height: 40px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-  touch-action: none; /* its swipes are its own */
-}
-.wp-label:active { background: rgba(255, 255, 255, 0.05); }
-.wp-text { display: grid; flex: 1; min-width: 0; line-height: 1.15; }
-.wp-caption { font: 500 9px var(--font-ui); color: var(--muted); letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.world-pill.is-beside .wp-caption { color: var(--accent); }
-.wp-name { font: 600 12.5px var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The worlds as small globes (ui/worldStrip.ts): the grid of a phone's place sheet, and of Explore
+   on the solar system on a computer. The place pill itself is laid out in mobile.css. */
 
 /* A little globe: the world's own small map, two-to-one, so half of it shows as the near side. */
 .ws-orb {
@@ -107,34 +30,6 @@
 .ws-orb.is-system { display: grid; place-items: center; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); color: var(--text); }
 .ws-orb.is-system svg { width: 62%; height: 62%; fill: none; stroke: currentColor; stroke-width: 1.2; }
 
-/* The sheet of worlds. */
-@media (max-width: 760px) {
-  .world-scrim:not(.is-hidden) { display: block; position: fixed; inset: 0; z-index: 44; background: rgba(0, 0, 0, 0.32); animation: ws-fade 200ms ease; }
-  .world-sheet:not(.is-hidden) {
-    display: block;
-    position: fixed;
-    left: 8px;
-    right: 8px;
-    bottom: calc(8px + var(--safe-bottom, 0px));
-    z-index: 45;
-    max-height: 70vh;
-    overflow-y: auto;
-    padding: 6px 14px 16px;
-    border: 1px solid var(--m-edge, rgba(255, 255, 255, 0.11));
-    border-radius: 24px;
-    background: rgba(26, 27, 30, 0.97);
-    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
-    animation: ws-up 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
-    transition: transform 120ms ease;
-    touch-action: none;
-    -webkit-tap-highlight-color: transparent;
-  }
-}
-@keyframes ws-up { from { transform: translateY(40%); opacity: 0.4; } }
-@keyframes ws-fade { from { opacity: 0; } }
-.ws-grip { width: 36px; height: 4px; margin: 4px auto 10px; border-radius: 2px; background: rgba(255, 255, 255, 0.22); }
-.ws-title { padding: 0 4px 8px; font: 600 14px var(--font-ui); color: var(--text); }
-.ws-title.is-sub { padding-top: 12px; font-size: 12px; color: var(--muted); font-weight: 500; }
 .ws-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 6px; }
 .ws-tile {
   display: grid;
@@ -151,10 +46,6 @@
 .ws-tile.is-here { color: var(--text); background: rgba(90, 162, 255, 0.08); }
 .ws-tile.is-here .ws-orb { box-shadow: 0 0 0 2px var(--accent), inset -3px -4px 8px rgba(0, 0, 0, 0.45); }
 .ws-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 11.5px var(--font-ui); }
-
-@media (prefers-reduced-motion: reduce) {
-  .world-sheet, .world-scrim { animation: none !important; }
-}
 
 /* The rendered globe (worldStrip.ts, globeIcon): the world's own map on a lit sphere. */
 .ws-orb.is-rendered { background: var(--globe) center / 100% 100% no-repeat; box-shadow: none; }

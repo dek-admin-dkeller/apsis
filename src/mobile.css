@@ -1,50 +1,58 @@
 /*
- * Apsis on a phone or small tablet. Loaded after style.css, so these rules win by order.
+ * Apsis on a phone, and on touch screens of any size. Loaded after style.css, menu.css and
+ * card.css, so these rules win by order.
  *
- *   1. touch devices at any width   bigger targets, no hover-only behaviour
- *   2. narrow screens (≤ 760 px)    tool rail → bottom tab bar, docks → bottom sheets,
- *                                   overlays → full-screen pages, compact top bar and time bar
- *   3. short landscape phones       the two sheets sit side by side
- *   4. elements added later         share / locate buttons, watchlist, look-ahead list
+ *   1. touch screens at any width   finger-sized targets, nothing that needs a pointer to hover
+ *   2. a phone (≤ 760 px)           the layout of 1.0.3 (the "Sidebar" design's phone board):
+ *        2a  tokens and sizes
+ *        2b  the top capsule: the mark, the path, search and share
+ *        2c  the tab bar: Explore, Live, Tools, Layers, More
+ *        2d  the two pills above it: time on the left, the place on the right
+ *        2e  sheets: the menus' panels and the cards, floating above the pills
+ *        2f  what is inside a sheet, at a finger's size
+ *        2g  the full time controls
+ *        2h  full-screen pages (How it works, About, …), things drawn over the picture
+ *        2i  the controls step back when the picture is left alone
+ *   3. a phone held sideways
+ *
+ * The owner's rule for a phone: the globe is the feature and the interface stays out of its
+ * way. At rest there are three things on the picture (the capsule at the top, the two pills and
+ * the tab bar at the thumb), and they fade when it is left alone. Everything else is asked for.
+ *
+ * The numbers of the layout are tokens (2a). `src/ui/sheet.ts` repeats three of them (COLLAPSED,
+ * ABOVE, BELOW) and `updateViewShift` in main.ts one (the 80 px by which a sheet's share of the
+ * screen is not centred): change them together.
  */
 
 @keyframes sheet-up { from { opacity: 0; transform: translateY(18px); } }
 
-/* ============================================================== 1. touch devices */
+/* ============================================================== 1. touch screens */
 
 @media (pointer: coarse) {
-  :root { --timebar: 98px; } /* the open time bar is taller with finger-sized controls */
-
   * { -webkit-tap-highlight-color: transparent; }
   button, a, label, summary, input { touch-action: manipulation; } /* no double-tap zoom delay */
   .rail, .timebar, .tabs, .acts, .segmented, .chip { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
-  /* at least ~40 px to press */
-  .btn { min-height: 40px; }
-  .tool { min-width: 36px; min-height: 36px; }
-  .icon-btn { min-width: 34px; min-height: 34px; }
-  .chip, .act, .segmented button { min-height: 38px; }
-  .tabs button { min-height: 40px; }
-  .row-toggle { min-height: 40px; }
-  .sec > summary { min-height: 34px; }
-  .quick button { min-height: 34px; padding: 0 12px; }
-  .hero-switch button { min-height: 28px; padding: 4px 10px; }
-  .enc-objects button { min-height: 40px; }
-  .link { min-height: 30px; }
-  .tb { min-height: 38px; }
-  #pair-list li { min-height: 44px; }
-  #pass-list li { padding-top: 9px; padding-bottom: 9px; }
+  /* A finger needs about 44 px. */
+  .btn { min-height: 44px; }
+  .icon-btn { min-width: 44px; min-height: 44px; }
+  .row, .layer-tile, .row-toggle, .set-row, .rows > div { min-height: 44px; }
+  .chip, .act, .quick button { min-height: 44px; }
+  .segmented button { min-height: 40px; }
+  .card > .tabs button { height: 40px; }
+  .side-filter, .side-find { height: 44px; }
+  .pin { width: 44px; height: 44px; }
+  .enc-objects button { min-height: 44px; }
+  .link { min-height: 32px; }
+  #pair-list li, #ahead-list li { min-height: 48px; }
+  #pass-list li { padding-top: 10px; padding-bottom: 10px; }
   #suggestions li { padding-top: 10px; padding-bottom: 10px; }
-  .text-field input { height: 38px; }
+  .text-field input { height: 44px; }
   .doc-nav a { padding-top: 9px; padding-bottom: 9px; }
-
-  /* switches */
-  .row-toggle input { width: 40px; height: 22px; }
-  .row-toggle input::before { width: 16px; height: 16px; }
-  .row-toggle input:checked::before { transform: translateX(18px); }
-  .switch { width: 44px; height: 24px; }
-  .switch i { width: 18px; height: 18px; }
-  .switch[aria-checked='true'] i { transform: translateX(20px); }
+  .watch-list li { min-height: 44px; }
+  .watch-list li button { min-height: 40px; min-width: 40px; }
+  #ahead .btn { min-height: 44px; }
+  .hero-switch button { min-height: 32px; }
 
   /* sliders: a thumb a finger can find */
   input[type='range'] { height: 28px; }
@@ -55,159 +63,421 @@
   .tl-track, .tl-track input[type='range'] { height: 24px; }
   .tl-track input[type='range']::-webkit-slider-thumb { width: 8px; height: 24px; margin-top: -11.5px; border-radius: 3px; }
   .tl-track input[type='range']::-moz-range-thumb { width: 8px; height: 24px; border-radius: 3px; }
+}
 
-  /* The open time bar grows to fit the larger controls … */
-  :is(body:not(.quiet-ui) .timebar, .timebar.is-open) { height: auto; min-height: var(--timebar); }
-  /* … and the resting pill stays a pill. */
-  body.quiet-ui .timebar:not(.is-open) :is(.tb, #speeds button) { min-height: 0; }
+/* A tablet, or a computer with a touch screen: the menu of a computer, at a finger's size. */
+@media (pointer: coarse) and (min-width: 761px) {
+  .rail .rail-key, .row kbd, .search-key { display: none; } /* no keyboard: no key hints */
+  .timebar .tb, .timebar .play, .tb-pin { width: 44px; height: 44px; }
+  .timebar #speeds button, .timebar .now { height: 40px; }
+  #dome-chip .dome-remote button { height: 40px; }
+  .top-actions .tool { width: 44px; height: 44px; }
+  #search { height: 40px; }
+  .topbar .path-seg { height: 44px; }
 }
 
 @media (hover: none) {
   /* Nothing can hover, so the name tooltip would only ever flash under a finger. */
   #tooltip { display: none !important; }
-  /* A faded pill cannot be "pointed at" to bring it back: keep it readable. */
-  body.quiet-ui:not(.panel-open) .timebar { opacity: 0.7; }
-  body.quiet-ui:not(.panel-open) .timebar:is(:focus-within, .is-open) { opacity: 1; }
+  /* What a pointer brings back by resting on it is always there under a finger. */
+  .pin { opacity: 0.7; }
 }
 
-@media (hover: none) and (pointer: coarse) {
-  /* First tap on the resting pill only opens the bar: its tiny buttons are not targets
-     until it has opened (timeControls.ts adds .is-open on pointerenter). */
-  body.quiet-ui .timebar:not(.is-open) > * { pointer-events: none; }
-}
-
-/* ============================================================== 2. narrow screens */
+/* ============================================================== 2. a phone */
 
 @media (max-width: 760px) {
+  /* ---------- 2a. tokens and sizes ---------- */
   :root {
-    --top: 48px;
-    --rail: 0px; /* the rail no longer takes a column: it becomes the tab bar */
-    --status: calc(54px + env(safe-area-inset-bottom, 0px)); /* = height of the tab bar; the status line is hidden */
-    --timebar: 36px; /* the resting pill */
-    --gap: 8px;
-    --dock-bottom: var(--status); /* sheets sit directly on the tab bar */
-    --sheet: 58vh;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --rail: 0px; /* no column: the menus are the tab bar */
+    --gap: 12px;
+    --top: calc(72px + var(--safe-top)); /* the capsule (12 + 52) and the 8 px under it */
+    --status: calc(76px + var(--safe-bottom)); /* the top edge of the tab bar (12 + 64) */
+    --dock-bottom: calc(var(--status) + 68px); /* above the pills too (12 + 48 + 8): where a sheet rests */
+    --timebar: 48px;
+    --sheet: 56vh; /* a sheet's height until it is dragged (DEFAULT_SHARE in ui/sheet.ts) */
+    /* Names the other stylesheets use for a phone's surfaces (space.css, firstPerson.css, worldStrip.css). */
+    --m-glass: var(--glass);
+    --m-solid: rgba(26, 27, 30, 0.97);
+    --m-edge: var(--line);
+    --m-blur: var(--blur);
+    --m-ease: cubic-bezier(0.32, 0.72, 0, 1); /* the curve a phone's own sheets move on */
   }
   @supports (height: 1dvh) {
-    :root { --sheet: 58dvh; }
+    :root { --sheet: 56dvh; }
   }
+  body.no-glass { --m-glass: rgba(26, 27, 30, 0.96); --m-blur: none; }
 
   html, body { overscroll-behavior: none; } /* no pull-to-refresh while scrolling a sheet */
-
-  /* ---------- top bar: logo, search, two or three buttons ---------- */
-
-  .topbar { padding: 0 8px 0 10px; gap: 8px; }
-  .brand { gap: 7px; }
-  .brand-sub, .readouts, .search-key, #shot, #fullscreen, #keys-open { display: none; }
-  .search { flex: 1 1 auto; min-width: 0; }
-  #search { height: 34px; padding: 0 8px 0 30px; font-size: 16px; } /* 16 px stops iOS zooming in on focus */
-  /* Suggestions span the screen under the bar instead of hanging off the narrow field.
-     (Fixed inside the top bar, which is its containing block and is itself full width.) */
-  #suggestions { position: fixed; top: calc(var(--top) + 4px); left: 8px; right: 8px; width: auto; max-height: 50vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-  .top-actions { gap: 2px; }
-  .top-actions .tool { width: 34px; height: 34px; }
-
-  /* ---------- tool rail → bottom tab bar ---------- */
-
+  .m-only { display: flex; }
+  .d-only { display: none !important; } /* what means nothing on a phone: key hints, the hover card, pins */
   .statusbar { display: none; }
-  .rail {
-    top: auto;
-    right: 0;
-    bottom: 0;
-    width: auto;
-    height: var(--status);
-    padding: 0 2px env(safe-area-inset-bottom, 0px);
-    flex-direction: row;
-    align-items: stretch;
+
+  /* Things give a little under the finger. */
+  .rail-btn, .chip, .act, .btn, .tool, .icon-btn, .quick button, .row, .m-pill, .m-view, #m-speed, .segmented button { transition: transform 90ms ease, background 140ms ease, color 140ms ease; }
+  :is(.rail-btn, .chip, .act, .btn, .quick button, .m-pill, .m-view, #m-speed, .tool):active { transform: scale(0.96); }
+
+  /* ---------- 2b. the top capsule ---------- */
+
+  #hud > .topbar {
+    top: calc(12px + var(--safe-top));
+    left: 12px;
+    right: 12px;
+    height: 52px;
+    padding: 0 4px;
     gap: 0;
-    border-right: 0;
-    border-top: 1px solid var(--line);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--m-glass);
+    backdrop-filter: var(--m-blur);
+    -webkit-backdrop-filter: var(--m-blur);
+  }
+  .top-main { display: contents; }
+  .brand { flex: none; width: 44px; height: 44px; justify-content: center; }
+  .brand h1 { display: none; }
+  .brand .logo { width: 24px; height: 24px; }
+  /* The path: "Solar system / Earth". The place you are at is never shortened; the steps out give way first. */
+  .topbar .path { flex: 1 1 auto; min-width: 0; height: 44px; margin: 0 0 0 2px; padding: 0; gap: 6px; border: 0; background: none; overflow: hidden; }
+  .topbar .path-seg { flex: 0 1 auto; min-width: 0; height: 44px; padding: 0; gap: 0; background: none; color: var(--muted); font: 500 15px var(--font-ui); }
+  .topbar .path-seg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .path-seg svg { display: none; }
+  .topbar .path-seg.is-here { flex: none; color: var(--text); font-weight: 700; }
+  .topbar .path-seg.is-next { flex: none; color: var(--accent); }
+  .topbar .path-sep { flex: none; color: var(--muted); font-size: 15px; }
+  .top-actions { flex: none; display: flex; align-items: center; gap: 0; margin: 0 0 0 auto; padding: 0; border: 0; }
+  .top-actions .tool { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--muted); }
+  .top-actions .tool svg { width: 22px; height: 22px; stroke-width: 1.7; }
+  #fullscreen, .search-key, .path-esc { display: none !important; }
+  /* Your own spacecraft's chip (main.ts, updateYoursChip): under the capsule, not squeezing it. */
+  .yours { position: absolute; top: calc(100% + 8px); left: 0; margin: 0; padding: 6px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--m-solid); }
+
+  /* The search: the same field, laid over the capsule while it is in use (main.ts, `m-search-open`).
+     It is always there to be focused (a field that is not displayed cannot be), only not seen. */
+  .search { position: absolute; inset: 0; z-index: 2; min-width: 0; opacity: 0; pointer-events: none; }
+  body.m-search-open .search { opacity: 1; pointer-events: auto; }
+  body.m-search-open :is(.brand, .path, .top-actions) { visibility: hidden; }
+  #search { width: 100%; height: 50px; padding: 0 52px 0 48px; border: 0; border-radius: 999px; background: none; font: 500 16px var(--font-ui); } /* 16 px stops an iPhone zooming in on focus */
+  #search:focus { border: 0; box-shadow: none; }
+  #search::placeholder { font-size: 15px; }
+  .search-icon { left: 16px; width: 20px; height: 20px; }
+  #m-search-close { position: absolute; right: 3px; top: 3px; place-items: center; display: grid; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
+  #m-search-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+  .search-filter { right: 50px; height: 30px; max-width: 46%; border: 0; border-radius: 999px; background: var(--text); color: var(--ink); font: 600 13px var(--font-ui); }
+  /* Its list: under the capsule, as wide as it. One field finds everything, so a row is two lines
+     (the name, then its note): they do not fit side by side at this width. */
+  #suggestions {
+    position: absolute; top: calc(100% + 8px); left: 0; right: 0; width: auto; max-height: 56vh; padding: 6px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    border: 1px solid var(--line); border-radius: 24px; background: var(--m-solid); box-shadow: none;
+  }
+  #suggestions li { min-height: 48px; padding: 5px 10px; border-radius: 14px; gap: 12px; font-size: 15px; }
+  #suggestions li.is-active { background: var(--lift); }
+  #suggestions li .thumb, #suggestions .sug-icon { width: 36px; height: 36px; border-radius: 10px; }
+  #suggestions .sug-icon svg { width: 18px; height: 18px; }
+  #suggestions li.sug-head { min-height: 0; padding: 10px 12px 2px; font-size: 13px; }
+  #suggestions li.empty { min-height: 0; padding: 12px; }
+  #suggestions.is-examples .sug-icon { height: 30px; }
+  #suggestions li[data-row] { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 12px; row-gap: 1px; align-items: center; min-height: 52px; }
+  #suggestions li[data-row] > :first-child { grid-row: 1 / span 2; }
+  #suggestions li[data-row] .name { align-self: end; }
+  #suggestions li[data-row] .name:last-child { grid-row: 1 / span 2; align-self: center; }
+  #suggestions li[data-row] .note { grid-column: 2; align-self: start; max-width: none; font-size: 12px; line-height: 1.25; }
+
+  /* ---------- 2c. the tab bar ---------- */
+
+  #hud > .rail {
+    top: auto;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + var(--safe-bottom));
+    width: auto;
+    height: 64px;
+    padding: 0 6px;
+    flex-direction: row;
+    align-items: center;
+    gap: 0;
+    overflow: visible;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: var(--m-glass);
+    backdrop-filter: var(--m-blur);
+    -webkit-backdrop-filter: var(--m-blur);
     z-index: 4;
   }
-  .rail-gap, .rail-label { display: none; }
-  .rail-btn, .rail-view { flex: 1 1 0; min-width: 0; justify-content: center; gap: 5px; padding: 0 1px; font-size: 9.5px; }
-  .rail-btn span, .rail-view span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rail-btn svg, .rail-view svg { width: 20px; height: 20px; flex: none; }
-  /* the "open" marker moves from the left edge to the top edge */
-  .rail-btn::before { left: 10px; right: 10px; top: 0; bottom: auto; width: auto; height: 2px; border-radius: 0 0 2px 2px; }
-  .rail-badge { top: 5px; left: calc(50% + 5px); }
-  .rail-label + .rail-view { border-left: 1px solid var(--line); } /* tools | camera views */
-
-  /* ---------- docks → bottom sheets ---------- */
-
-  #hud > .dock-left, #hud > .dock-right { top: auto; left: 0; right: 0; bottom: var(--dock-bottom); width: auto; }
-  #hud > .dock-right { z-index: 3; } /* inspector / close approach sits over a tool panel */
-  #hud > .dock > .panel {
-    max-height: min(var(--sheet), calc(100vh - var(--top) - var(--status) - 64px));
-    border-width: 1px 0 0;
-    border-radius: 14px 14px 0 0;
-    box-shadow: 0 -12px 34px rgba(0, 0, 0, 0.55);
-    animation-name: sheet-up;
-    animation-duration: 200ms;
+  /* Five of the column's buttons; Monitor, Settings and Help open from More, the views from the place pill. */
+  .rail > * { display: none; }
+  .rail > .rail-btn:is([data-panel='objects'], [data-panel='live'], [data-panel='tools'], [data-panel='layers'], [data-panel='more']) { display: flex; }
+  .rail .rail-btn {
+    position: relative; flex: 1 1 0; min-width: 0; height: 56px; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    padding: 0; border: 0; border-radius: 16px; background: none; color: var(--muted); font: 600 12px/16px var(--font-ui);
   }
-  .dock > .panel > .panel-body, .insp-body { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-  .panel-head { min-height: 44px; padding: 6px 8px 6px 14px; }
-  .panel-body, .insp-body { padding: 12px 14px 16px; }
+  .rail .rail-btn::before { content: none; }
+  .rail-pill { position: relative; display: grid; place-items: center; width: 52px; height: 30px; border-radius: 999px; transition: background 140ms ease, color 140ms ease; }
+  .rail .rail-pill svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .rail .rail-btn.is-on { background: none; color: var(--text); }
+  .rail .rail-btn.is-on .rail-pill { background: var(--text); color: var(--ink); }
+  .rail-key, .rail-sub, .rail-badge { display: none; }
+  .rail .bell-dot { top: -3px; right: 2px; }
+  .rail .bell-dot:empty { top: 0; right: 10px; }
 
-  /* Monitor: the pair list no longer scrolls on its own — the whole sheet does. */
-  #panel-conj .panel-body > #pair-list { flex: none; min-height: 0; margin-right: 0; padding-right: 0; overflow: visible; }
+  /* ---------- 2d. the two pills ---------- */
 
-  /* ---------- inspector / close approach inside a sheet ---------- */
-
-  .insp-head { padding: 10px 8px 8px 14px; }
-  .insp-hero { height: 110px; }
-  .hero-tag { left: 10px; bottom: 8px; }
-  .hero-tag.right { top: 8px; }
-  .hero-switch { top: 8px; right: 8px; }
-  .acts { padding: 8px 14px 4px; }
-  .tabs { padding: 0 14px; }
-  .telemetry dd { font-size: 13.5px; }
-  .enc-hero b { font-size: 20px; }
-  .enc-actions { flex-wrap: wrap; }
-  .enc-actions .btn { flex: 1 1 140px; }
-  canvas.chart.square { max-width: 220px; }
-
-  /* ---------- time bar ---------- */
-
-  .timebar { max-width: calc(100vw - 2 * var(--gap)); z-index: 2; }
-  /* Open: timeline on top, then clock + Now, then transport + speeds. Fits 344 px. */
-  :is(body:not(.quiet-ui) .timebar, .timebar.is-open) { width: calc(100vw - 2 * var(--gap)); height: auto; min-height: 0; padding: 10px 12px; gap: 8px; }
-  :is(body:not(.quiet-ui) .timebar, .timebar.is-open) .tb-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'clock now' 'transport speeds';
-    gap: 8px 10px;
+  /* Time, small: play or pause, the clock, the running speed, Now. A tap on the clock opens the
+     rest (2g); until then the scrubber, the steps and the date are out of sight. */
+  #hud > .timebar {
+    left: 12px;
+    right: auto;
+    top: auto;
+    bottom: calc(var(--status) + 12px);
+    z-index: 3;
+    transform: none;
+    width: auto;
+    max-width: calc(100vw - 24px - 70px);
+    height: 48px;
+    min-height: 0;
+    padding: 0 6px 0 2px;
+    display: flex;
+    align-items: center;
+    gap: 0;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--m-glass);
+    backdrop-filter: var(--m-blur);
+    -webkit-backdrop-filter: var(--m-blur);
+    box-shadow: none;
+    opacity: 1;
   }
-  :is(body:not(.quiet-ui) .timebar, .timebar.is-open) .tb-left { grid-area: clock; }
-  :is(body:not(.quiet-ui) .timebar, .timebar.is-open) .tb-right { display: contents; } /* lets Now and the speeds sit on different lines */
-  :is(body:not(.quiet-ui) .timebar, .timebar.is-open) .now { grid-area: now; justify-self: end; }
-  :is(body:not(.quiet-ui) .timebar, .timebar.is-open) .transport { grid-area: transport; justify-self: start; }
-  :is(body:not(.quiet-ui) .timebar, .timebar.is-open) #speeds { grid-area: speeds; justify-self: end; }
-  :is(body:not(.quiet-ui) .timebar, .timebar.is-open) .play { margin-left: 0; }
-  #step-back, #step-fwd, .tb-label { display: none; }
-  .tl { gap: 8px; }
-  .tl-end { min-width: 0; font-size: 10px; }
-  .clock { padding: 0 4px; }
-  #clock-time { font-size: 18px; }
-  #clock-input { width: 100%; min-width: 0; height: 38px; font-size: 16px; }
-  /* With a sheet open the bottom is taken: the time bar moves up under the top bar. */
-  body.panel-open .timebar,
-  #hud:has(#inspector:not(.is-hidden)) .timebar,
-  #hud:has(#encounter:not(.is-hidden)) .timebar { top: calc(var(--top) + var(--gap)); bottom: auto; }
+  .timebar .tl { display: none; }
+  .timebar .tb-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
+  .timebar :is(.transport, .tb-left, .tb-right) { display: contents; }
+  .timebar :is(#step-back, #reverse, #step-fwd, .clock-meta, .clock-behind, .tb-rule, #pins, #dome-chip, #speeds, .tb-text) { display: none; }
+  .timebar .play { flex: none; width: 44px; height: 44px; margin: 0; border: 0; border-radius: 50%; background: none; }
+  .timebar .play::before { box-sizing: content-box; width: 5px; height: 14px; border-left: 3px solid var(--text); border-right: 3px solid var(--text); }
+  .timebar .play.is-paused::before { width: 0; height: 0; margin-left: 4px; border: 7px solid transparent; border-left: 12px solid var(--warm); border-right: 0; }
+  .timebar .clock { flex: 0 1 auto; min-width: 0; display: grid; align-content: center; gap: 0; height: 44px; margin-right: 4px; padding: 0 2px; border: 0; border-radius: 12px; background: none; text-align: left; }
+  .timebar .clock span { font-family: var(--font-ui); }
+  .timebar #clock-time { min-width: 0; font: 700 17px/20px var(--font-ui); letter-spacing: 0; color: var(--text); }
+  .timebar.is-shifted #clock-time { color: var(--warm); }
+  /* Not the present: said in words under the time, in the warning tone (the owner once read a paused clock as the time of day). */
+  .clock-state { display: block; max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px/14px var(--font-ui); color: var(--warm); }
+  .clock-state:empty { display: none; }
+  .timebar #clock-input { width: 190px; min-width: 0; height: 40px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--lift); font: 500 16px var(--font-ui); }
+  #m-speed { flex: none; display: block; height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--lift); color: var(--text); font: 600 15px var(--font-ui); white-space: nowrap; }
+  .timebar[data-direction='back'] #m-speed { background: rgba(226, 170, 96, 0.16); color: var(--warm); }
+  .timebar .now { flex: none; display: flex; align-items: center; min-width: 0; height: 44px; padding: 0 8px; border: 0; border-radius: 999px; background: none; color: var(--text); font: 600 15px var(--font-ui); }
+  .timebar .now.is-live::before { width: 8px; height: 8px; margin-right: 6px; background: var(--accent); }
+  .timebar .now:not(.is-live) { height: 36px; margin-left: 4px; padding: 0 12px; background: rgba(226, 170, 96, 0.16); color: var(--warm); }
+  /* The speeds: a row above the pill, while the speed button asks for it. */
+  .timebar.m-speeds-open:not(.is-open) #speeds {
+    display: flex; flex-wrap: wrap; position: absolute; left: -1px; bottom: calc(100% + 8px); width: max-content; max-width: calc(100vw - 24px);
+    padding: 4px; gap: 2px; border: 1px solid var(--line); border-radius: 24px; background: var(--m-solid); overflow: visible;
+  }
+  .timebar #speeds button { min-width: 48px; height: 40px; min-height: 0; padding: 0 12px; border-radius: 999px; font: 600 15px var(--font-ui); color: var(--muted); }
+  .timebar #speeds button.is-on { background: var(--lift); color: var(--text); }
+  .timebar[data-direction='back'] #speeds button.is-on { background: rgba(226, 170, 96, 0.16); color: var(--warm); }
 
-  /* ---------- overlays → full-screen pages ---------- */
+  /* The place: its globe and its name. It opens this place's views and the worlds (#panel-place).
+     It takes what the time pill leaves of the row (--m-time, main.ts): its name shortens before the clock does. */
+  #m-place {
+    position: absolute;
+    right: 12px;
+    bottom: calc(var(--status) + 12px);
+    z-index: 3;
+    align-items: center;
+    gap: 8px;
+    height: 48px;
+    min-width: 62px;
+    max-width: calc(100vw - 32px - var(--m-time, 236px));
+    padding: 0 10px 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--m-glass);
+    backdrop-filter: var(--m-blur);
+    -webkit-backdrop-filter: var(--m-blur);
+    color: var(--text);
+    font: 600 15px var(--font-ui);
+  }
+  #m-place .ws-orb { width: 22px; height: 22px; }
+  .mp-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mp-chev { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform 200ms ease; }
+  #m-place[aria-expanded='true'] .mp-chev { transform: rotate(180deg); }
+  #m-place.is-tight .mp-name { display: none; }
+  /* A paused clock says so in words, which take the speed's room: the speeds are one tap away, behind the clock. */
+  .timebar:not(.is-open):has(.play.is-paused) #m-speed { display: none; }
+  /* The narrowest phones: a little less air, so that the place keeps its name. */
+  @media (max-width: 380px) {
+    #hud > .timebar { padding-right: 2px; }
+    .timebar .clock { margin-right: 2px; }
+    .timebar #clock-time { font-size: 16px; }
+    #m-speed { padding: 0 9px; }
+    .timebar .now { padding: 0 6px; }
+    .timebar .now.is-live::before { margin-right: 5px; }
+    #m-place { gap: 6px; padding: 0 8px 0 9px; font-size: 14px; }
+    .mp-chev { width: 14px; height: 14px; }
+  }
+  /* Not while something else has the bottom of the screen: the full time controls, the sky, a search being browsed. */
+  body:is(.m-time-open, .first-person, .browsing) #m-place { display: none; }
+
+  /* ---------- 2e. sheets ---------- */
+
+  /* A menu's panel, the card of what is selected, the card of a world or a craft: each is a sheet
+     that floats above the pills, one rounded surface, as tall as --sheet or its content, whichever
+     is less. Dragged by its header (ui/sheet.ts changes --sheet); dragged right down it is tucked
+     to its grip. The name and the tabs are fixed; what is under them scrolls. */
+  #hud > .dock-left, #hud > .dock-right { top: auto; left: 12px; right: 12px; bottom: var(--dock-bottom); width: auto; z-index: 3; }
+  #hud #place-card { top: auto; left: 12px; right: 12px; bottom: var(--dock-bottom); width: auto; z-index: 3; }
+  #hud > .dock > .panel, #hud #place-card {
+    position: relative;
+    max-height: min(var(--sheet), calc(100vh - var(--top) - var(--dock-bottom)));
+    min-height: 22px; /* tucked: just the grip (COLLAPSED in ui/sheet.ts) */
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: var(--m-glass);
+    backdrop-filter: var(--m-blur);
+    -webkit-backdrop-filter: var(--m-blur);
+    box-shadow: none;
+    animation: sheet-up 320ms var(--m-ease);
+  }
+  #hud #place-card { position: absolute; }
+  @supports (height: 1dvh) {
+    #hud > .dock > .panel, #hud #place-card { max-height: min(var(--sheet), calc(100dvh - var(--top) - var(--dock-bottom))); }
+  }
+  :root.sheet-gliding :is(#hud > .dock > .panel, #place-card) { transition: max-height 420ms var(--m-ease); }
+  /* One sheet at a time: a menu opened over a card has the place to itself, and the card is back when it closes. */
+  body.panel-open #hud > .dock-right, body.panel-open #place-card { visibility: hidden; }
+
+  /* The header is the handle: a grip shows it can be dragged. */
+  .dock > .panel > :is(.panel-head, .insp-head), #place-card > .insp-head { position: relative; touch-action: none; cursor: grab; border-bottom: 0; }
+  .dock > .panel > :is(.panel-head, .insp-head)::before, #place-card > .insp-head::before {
+    content: ''; position: absolute; left: 50%; top: 8px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px;
+    background: rgba(255, 255, 255, 0.28); pointer-events: none;
+  }
+  .dock-left .panel-head { flex-wrap: wrap; min-height: 0; gap: 0 10px; padding: 16px 8px 0 20px; }
+  .dock-left .panel-head h2 { flex: 0 1 auto; font: 700 22px/44px var(--font-ui); letter-spacing: -0.01em; }
+  .dock-left .panel-head > :first-child { flex: 0 1 auto; }
+  .dock-left .panel-head .head-note { margin-top: 5px; }
+  .dock-left .panel-head .side-close { margin-left: auto; }
+  .dock-left .panel-head .side-back { flex: 1 0 100%; order: -1; height: 24px; margin: 2px 0 -6px -4px; }
+  .dock-left .panel-head .side-back.is-hidden { display: none; }
+  .panel-head .icon-btn, .insp-head .icon-btn { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; }
+  .side-close svg { width: 22px; height: 22px; transform: rotate(-90deg); } /* a sheet closes downwards */
+  .dock-left > .panel > .panel-body { padding: 4px 16px 24px; }
+  .dock > .panel > .panel-body, .insp-body { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scrollbar-width: none; }
+  .dock > .panel > .panel-body::-webkit-scrollbar, .insp-body::-webkit-scrollbar { display: none; }
+  /* The fold of a list at the foot of a sheet is soft, not a line. */
+  .dock-left > .panel > .panel-body, .card .insp-body { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
+  .side-filter { margin: 4px 16px 4px; font-size: 15px; }
+  .side-find { margin: 0 0 4px; font-size: 15px; }
+  .side-filter input { font-size: 16px; }
+  .panel-foot { padding: 8px 16px 12px; }
+
+  /* A card: the grip, then the header as on a computer. */
+  .dock-right .insp-head, #place-card > .insp-head { padding: 18px 8px 0 16px; }
+  .insp-top { min-height: 44px; }
+  .card > .tabs { margin: 10px 16px 0; }
+  .card .insp-body { padding: 12px 16px 28px; }
+  .card .insp-hero { height: 138px; }
+  .card .act { min-height: 44px; }
+
+  /* Tucked away, the header's words would be cut in half: only the grip stays. */
+  :root.sheet-tucked :is(.dock > .panel, #place-card) > :is(.panel-head, .insp-head) > * { visibility: hidden; }
+  :root.sheet-tucked :is(.dock > .panel, #place-card) > :is(.panel-head, .insp-head)::before { top: 9px; }
+  :root.sheet-tucked :is(.dock > .panel, #place-card) > :not(.panel-head):not(.insp-head) { visibility: hidden; }
+
+  /* ---------- 2f. inside a sheet ---------- */
+
+  .row, .tool-item > .row, .menu-list > .row { min-height: 48px; }
+  .row.row-quiet { min-height: 44px; }
+  .row-toggle, .set-row, #panel-settings .row-toggle { min-height: 48px; }
+  .layer-tile { min-height: 48px; }
+  .group-label, .pc-label { margin: 18px 0 4px; font: 600 13px var(--font-ui); color: var(--muted); }
+  .panel-body > .group-label:first-child, .menu-list > .group-label:first-child { margin-top: 8px; }
+  .quick { gap: 8px; }
+  .quick button { height: 44px; padding: 0 16px; font-size: 15px; }
+  .chip-grid { gap: 8px; }
+  .chip { min-height: 44px; padding: 0 14px; font-size: 15px; }
+  .segmented button { min-height: 40px; }
+  .set-row .segmented button { padding: 0 12px; }
+  .btn { height: 44px; font-size: 15px; }
+  .text-field input { height: 44px; font-size: 16px; }
+  .field-label, .field-head, .note, .sec-help { font-size: 13px; line-height: 1.45; }
+  .bell-row { padding: 10px 0; }
+  .bell-notify { min-height: 44px; }
+  .watch-list { max-height: none; overflow: visible; } /* the sheet scrolls, not the list */
+  .watch-list li { min-width: 0; min-height: 48px; }
+  .watch-pick .name { font-size: 15px; }
+  :is(#pair-list, #ahead-list) li { min-height: 52px; }
+  .dock-left .pc-list button { min-height: 48px; }
+  .dock-left .pc-chip { height: 40px; padding: 0 16px; font-size: 15px; }
+  .browse-sliders { grid-template-columns: 1fr; }
+  /* Monitor: the lists no longer scroll on their own: the whole sheet does. */
+  #panel-conj .panel-body > #pair-list, #panel-conj .panel-body > #ahead-list, #ahead #ahead-list { flex: none; min-height: 0; max-height: none; margin-right: 0; padding-right: 0; overflow: visible; }
+  #ahead { min-width: 0; }
+  #ahead .segmented { width: 100%; }
+  /* Explore: plain groups; My location is one more of the Find chips. */
+  #panel-objects .sec.is-flat { padding: 0; border-top: 0; }
+  #panel-objects .sec.is-flat + .sec.is-flat { margin-top: 18px; }
+  #panel-objects .sec.is-flat > summary { margin-bottom: 8px; }
+  details[data-section='notable'] > .sec-help { display: none; } /* the field above says it */
+  #locate-top { display: inline-flex; width: auto; min-height: 44px; margin-top: 8px; padding: 0 16px 0 12px; gap: 6px; border-radius: 999px; background: var(--lift); color: var(--text); font: 600 15px var(--font-ui); }
+  #locate-top svg { width: 18px; height: 18px; }
+  /* Tools: a phone has no time capsule to pin a tool to, no dome and no second display; picture and
+     video are a computer's (the phone's own screenshot does it better). */
+  .pin, .tool-item:has(> #shot), .tool-item:has(> #record) { display: none; }
+  .row kbd { display: none; } /* no keyboard: no key hints */
+
+  /* The place pill's sheet: this place's views side by side, then the worlds. */
+  .m-views { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 4px; margin: 4px 0 6px; }
+  .m-view {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 64px; padding: 8px 0 6px;
+    border: 0; border-radius: 16px; background: var(--lift); color: var(--text); font: 600 12px/16px var(--font-ui);
+  }
+  .m-view svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  body:not(.away) #mp-about, body.on-map #mp-about { display: none; }
+  .ws-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 6px; }
+  .ws-name { font: 600 12px var(--font-ui); }
+
+  /* ---------- 2g. the full time controls ---------- */
+
+  /* Asked for by a tap on the clock (or the tour): one card in place of the two pills, with the
+     day-long scrubber, the steps, the date and every speed. A tap anywhere else puts it away. */
+  #hud > .timebar.is-open {
+    right: 12px; max-width: none; height: auto; padding: 14px 14px 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
+    border-radius: 24px; background: var(--m-solid); z-index: 5;
+  }
+  .timebar.is-open .tl { display: grid; gap: 8px; }
+  .timebar.is-open .tl-end { min-width: 0; font: 500 12px var(--font-ui); }
+  .timebar.is-open .tb-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'clock now' 'transport transport' 'speeds speeds'; gap: 10px; }
+  .timebar.is-open .tb-left { grid-area: clock; display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
+  .timebar.is-open .transport { grid-area: transport; display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .timebar.is-open .tb-right { display: contents; }
+  .timebar.is-open .now { grid-area: now; justify-self: end; }
+  .timebar.is-open #m-speed { display: none; }
+  .timebar.is-open #speeds { grid-area: speeds; display: flex; justify-content: space-between; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); }
+  .timebar.is-open #speeds button { flex: 1 1 0; min-width: 0; padding: 0 4px; }
+  .timebar.is-open .clock { grid-auto-flow: row; height: auto; padding: 2px 4px; }
+  .timebar.is-open .clock-meta { display: flex; gap: 0; font: 500 12px/1.3 var(--font-ui); color: var(--muted); }
+  .timebar.is-open .clock-meta > span:first-child::after { content: ','; margin-right: 4px; }
+  .timebar.is-open .clock-state { max-width: none; }
+  .timebar.is-open :is(#step-back, #reverse, #step-fwd) { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); }
+  .timebar.is-open .tb svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .timebar.is-open #reverse[aria-pressed='true'] { background: rgba(226, 170, 96, 0.16); color: var(--warm); }
+  .timebar.is-open .play { width: 52px; height: 52px; background: var(--lift); }
+
+  /* ---------- 2h. full-screen pages, and things over the picture ---------- */
 
   .overlay { padding: 0; place-items: stretch; background: var(--solid-strong); }
-  .overlay > .panel { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-  .overlay > .panel > .panel-head { position: sticky; top: 0; z-index: 2; padding: 8px 10px 8px 16px; background: var(--solid-strong); }
-
+  .overlay > .panel { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-bottom: var(--safe-bottom); }
+  .overlay > .panel > .panel-head { position: sticky; top: 0; z-index: 2; padding: calc(10px + var(--safe-top)) 10px 8px 16px; background: var(--solid-strong); }
   .overlay > .doc { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
   .doc-nav { display: none; }
-  .doc-main { padding: 18px 16px calc(36px + env(safe-area-inset-bottom, 0px)); font-size: 14px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .doc-main { padding: calc(18px + var(--safe-top)) 16px calc(36px + var(--safe-bottom)); font-size: 15px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   .doc-close { top: 6px; margin: -8px -6px 0 12px; }
   .doc-main section { padding: 22px 0; }
-  .doc-main h2 { font-size: 18px; }
+  .doc-main h2 { font-size: 17px; }
   .doc-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .doc-facts b { font-size: 19px; }
+  .doc-facts b { font-size: 22px; }
   .pipeline { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .pipeline li { padding: 1px 0 0 34px; }
   .pipeline li::after { display: none; }
@@ -219,723 +489,77 @@
   .doc-table, #bench-table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .doc-table td { min-width: 132px; }
   #bench-table { white-space: nowrap; }
-
-  .keys { padding: 6px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .keys { padding: 6px 16px calc(16px + var(--safe-bottom)); }
   .keys > div { grid-template-columns: 104px minmax(0, 1fr); }
   .bench-body { padding: 12px 16px 4px; }
-  .bench-foot { flex-wrap: wrap; padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .bench-foot { flex-wrap: wrap; padding: 10px 16px calc(14px + var(--safe-bottom)); }
+  canvas.chart.square { max-width: 220px; }
+  .enc-actions { flex-wrap: wrap; }
+  .enc-actions .btn { flex: 1 1 140px; }
 
-  /* ---------- things drawn over the globe ---------- */
-
-  .sat-label { font-size: 10.5px; }
-  .sat-label.is-notable { font-size: 11px; }
-  #range-tag { font-size: 11.5px; padding: 2px 8px; }
+  /* A quieter picture: no constellation names, smaller object names. */
+  .sky-label.is-figure { display: none !important; }
+  .sat-label { font-size: 12px; opacity: 0.85; }
+  #range-tag { font-size: 12px; padding: 2px 8px; }
   #reticle { width: 56px; height: 56px; margin: -28px 0 0 -28px; }
-  #toast { max-width: calc(100vw - 24px); padding: 7px 14px; border-radius: 14px; white-space: normal; text-align: center; line-height: 1.35; }
+  #toast { bottom: calc(var(--dock-bottom) + 8px); max-width: calc(100vw - 24px); padding: 10px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--m-solid); white-space: normal; text-align: center; font-size: 13px; line-height: 1.35; }
+  #loc-ask { left: 12px; right: 12px; bottom: calc(var(--dock-bottom) + 4px); width: auto; transform: none; animation: none; padding: 18px; border: 1px solid var(--line); border-radius: 24px; background: var(--m-solid); }
+  #loc-ask h2 { font-size: 17px; }
+  #loc-ask p { font-size: 15px; }
+  /* The tour explains from the top, clear of the sheets and the pills. */
+  .tour-card { top: var(--top) !important; bottom: auto !important; }
+  .fp-banner { top: var(--top); }
 
-  /* ---------- loading screen: rocket in the middle, text underneath ---------- */
-
-  .loading-inner { left: 24px; right: 24px; top: auto; bottom: calc(7vh + env(safe-area-inset-bottom, 0px)); width: auto; transform: none; }
+  /* The loading screen: the rocket in the middle, the words underneath. */
+  .loading-inner { left: 24px; right: 24px; top: auto; bottom: calc(7vh + var(--safe-bottom)); width: auto; transform: none; }
   .wordmark { gap: 11px; margin-bottom: 18px; }
   .wordmark .logo { width: 32px; height: 32px; }
   .wordmark span { font-size: 24px; }
+
+  /* ---------- 2i. the controls step back ---------- */
+
+  /* Left alone in a whole-world view the picture starts to turn slowly; main.ts then puts `ui-rest`
+     on <body> and the capsule, the pills and the tab bar dim (the owner asked for fainter than
+     half), slowly, so the picture has the screen to itself. Five seconds on (`ui-gone`) they fade to
+     nothing over ten and cannot be pressed by accident. The next touch anywhere brings them back
+     at once. Never while a sheet, the search, the speeds or the time controls are open. */
+  #hud > .topbar, #hud > .rail, #hud > .timebar, #m-place { transition: opacity 0.22s ease; }
+  body.ui-rest :is(#hud > .topbar, #hud > .rail, #hud > .timebar, #m-place) { opacity: 0.28; transition: opacity 2.2s ease; }
+  body.ui-rest.ui-gone :is(#hud > .topbar, #hud > .rail, #hud > .timebar, #m-place) { opacity: 0; visibility: hidden; transition: opacity 10s ease-in, visibility 0s linear 10s; }
 }
 
-/* Very narrow phones: the wordmark gives its room to the search field. */
-@media (max-width: 340px) {
-  .brand h1 { display: none; }
-}
-
-/* Short phones: a smaller picture leaves more of the sheet for data. */
+/* Short phones: a smaller picture leaves more of the card for its figures. */
 @media (max-width: 760px) and (max-height: 700px) {
-  .insp-hero { height: 84px; }
+  .card .insp-hero { height: 96px; }
 }
 
-/* ============================================================== 3. short landscape phones */
+/* ============================================================== 3. a phone held sideways
+ * There is little height: the tab bar is one slim row (icons beside their names), the pills sit
+ * beside it rather than above it, and a sheet takes the left half of the screen so the picture
+ * keeps the right. */
 
-@media (max-width: 760px) and (orientation: landscape) {
-  :root { --status: calc(46px + env(safe-area-inset-bottom, 0px)); }
-  .rail-btn, .rail-view { flex-direction: row; gap: 6px; font-size: 10.5px; }
-  .rail-btn svg, .rail-view svg { width: 17px; height: 17px; }
-
-  /* Tool panel on the left half, inspector / close approach on the right half. */
-  #hud > .dock-left { right: 50%; }
-  #hud > .dock-right { left: 50%; }
-  #hud > .dock > .panel { max-height: calc(100vh - var(--top) - var(--status) - 8px); border-radius: 12px 12px 0 0; }
-  #hud > .dock-left > .panel { border-right-width: 1px; }
-  .insp-hero { height: 72px; }
-
-  /* No spare height for the time bar once a sheet is up. */
-  body.panel-open .timebar,
-  #hud:has(#inspector:not(.is-hidden)) .timebar,
-  #hud:has(#encounter:not(.is-hidden)) .timebar { display: none; }
-
+@media (max-width: 760px) and (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --top: calc(60px + var(--safe-top));
+    --status: calc(8px + var(--safe-bottom));
+    --dock-bottom: calc(64px + var(--safe-bottom));
+    --sheet: 100vh;
+  }
+  #hud > .topbar { top: calc(8px + var(--safe-top)); height: 44px; right: auto; width: min(360px, 50vw); }
+  #search { height: 42px; }
+  #m-search-close { top: 0; }
+  #hud > .rail { left: 12px; right: auto; width: min(360px, 50vw); bottom: calc(8px + var(--safe-bottom)); height: 48px; border-radius: 16px; }
+  .rail .rail-btn { height: 44px; }
+  .rail .rail-name { display: none; }
+  #hud > .timebar { left: auto; right: 12px; bottom: calc(8px + var(--safe-bottom)); }
+  #hud > .timebar.is-open { left: 50%; }
+  #m-place { right: 12px; bottom: calc(64px + var(--safe-bottom)); max-width: 40vw; }
+  #hud > .dock-left, #hud > .dock-right, #hud #place-card { right: auto; width: min(360px, 50vw); }
+  .card .insp-hero { height: 84px; }
   .loading-inner { bottom: 5vh; }
 }
 
-/* ============================================================== 4. elements added later */
-
-/* Top-bar buttons: Share stays longer than Locate when the bar gets tight. */
-@media (max-width: 760px) {
-  #share { width: 34px; height: 34px; }
-}
-@media (max-width: 360px) {
-  #share { display: none; }
-}
-
-/* Watchlist rows (Objects panel) and the look-ahead block (monitor panel). */
-@media (pointer: coarse) {
-  .watch-list li { min-height: 40px; }
-  .watch-list li button { min-height: 36px; min-width: 36px; }
-  #ahead-list li { min-height: 44px; }
-  #ahead .btn { min-height: 40px; }
-}
-@media (max-width: 760px) {
-  .watch-list { max-height: none; overflow: visible; } /* the sheet scrolls, not the list */
-  .watch-list li { min-width: 0; }
-  #ahead { min-width: 0; }
-  #ahead .segmented { width: 100%; }
-  #ahead .ahead-bar { height: 4px; }
-  #panel-conj .panel-body > #ahead-list, #ahead #ahead-list { flex: none; min-height: 0; max-height: none; margin-right: 0; padding-right: 0; overflow: visible; }
-}
-
-/* ---------- draggable sheets (src/ui/sheet.ts changes --sheet) ---------- */
-
-@media (max-width: 760px) {
-  .dock > .panel { position: relative; }
-  /* The header is the handle: a grip bar shows it can be dragged. */
-  .dock > .panel > :is(.panel-head, .insp-head) { touch-action: none; cursor: grab; padding-top: 16px; }
-  .dock > .panel::before {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 6px;
-    z-index: 3;
-    width: 38px;
-    height: 4px;
-    margin-left: -19px;
-    border-radius: 2px;
-    background: var(--line-strong);
-    pointer-events: none;
-  }
-  #hud > .dock > .panel { max-height: min(var(--sheet), calc(100vh - var(--top) - var(--status) - 28px)); min-height: 58px; }
-  #autopilot, #record { display: none; }
-  #loc-ask { bottom: calc(var(--status) + 12px); }
-}
-
-/* The search field keeps a 16 px font (smaller makes iPhones zoom in on focus); only the hint text shrinks. */
-@media (max-width: 760px) {
-  #search::placeholder { font-size: 12.5px; }
-}
-
-/* ============================================================== 5. the phone look
- *
- * Laid out like a current map app rather than a shrunken desktop page:
- *   - the search field is a floating pill; view chips sit under it
- *   - a few round buttons float on the right edge (location, share, help)
- *   - the tab bar is a floating glass pill with four tools
- *   - panels are rounded floating sheets that can be dragged or flicked
- * Everything here overrides the earlier sections, so it comes last.
- */
-
-@media (max-width: 760px) {
-  :root {
-    --m-glass: rgba(11, 17, 29, 0.74);
-    --m-blur: blur(22px) saturate(170%);
-    --m-edge: rgba(255, 255, 255, 0.11);
-    --m-shadow: 0 10px 34px rgba(0, 0, 0, 0.5);
-    --m-ease: cubic-bezier(0.32, 0.72, 0, 1); /* the iOS sheet curve */
-    --safe-top: env(safe-area-inset-top, 0px);
-    --safe-bottom: env(safe-area-inset-bottom, 0px);
-    --top: calc(62px + var(--safe-top)); /* search pill + its margins */
-    --status: calc(84px + var(--safe-bottom)); /* floating tab bar + the gap under it */
-    --dock-bottom: var(--status);
-    --timebar: 44px;
-  }
-  body.no-glass { --m-glass: rgba(9, 14, 24, 0.95); --m-blur: none; }
-
-  html, body { font-size: 14px; }
-  .m-only { display: flex; }
-
-  /* pressed feedback: things give a little under the finger */
-  .rail-btn, .chip, .act, .btn, .tool, .icon-btn, .quick button, #m-chips button, #m-stack button, .watch-pick, .segmented button { transition: transform 90ms ease, background 140ms ease, color 140ms ease, border-color 140ms ease; }
-  :is(.rail-btn, .chip, .act, .btn, .quick button, #m-chips button, #m-stack button):active { transform: scale(0.96); }
-
-  /* ---------- top: logo button, search pill, help ---------- */
-
-  .topbar {
-    top: 0;
-    height: auto;
-    padding: calc(8px + var(--safe-top)) 10px 0;
-    gap: 8px;
-    background: none;
-    border: 0;
-    backdrop-filter: none;
-    pointer-events: none;
-  }
-  .topbar > * { pointer-events: auto; }
-  .brand {
-    flex: none;
-    width: 46px;
-    height: 46px;
-    justify-content: center;
-    border-radius: 50%;
-    background: var(--m-glass);
-    border: 1px solid var(--m-edge);
-    backdrop-filter: var(--m-blur);
-    box-shadow: var(--m-shadow);
-  }
-  .brand h1 { display: none; }
-  .brand .logo { width: 24px; height: 24px; }
-  .search { height: 46px; }
-  #search {
-    height: 46px;
-    padding: 0 16px 0 42px;
-    border-radius: 23px;
-    background: var(--m-glass);
-    border: 1px solid var(--m-edge);
-    backdrop-filter: var(--m-blur);
-    box-shadow: var(--m-shadow);
-    font-size: 16px;
-  }
-  #search::placeholder { font-size: 14px; }
-  .search-icon { left: 16px; width: 16px; height: 16px; z-index: 1; color: var(--muted); }
-  .top-actions { gap: 0; margin: 0; padding: 0; border: 0; }
-  .top-actions .tool { display: none; } /* location and share live in the round buttons on the right */
-  #suggestions {
-    top: calc(60px + var(--safe-top));
-    left: 10px;
-    right: 10px;
-    padding: 6px;
-    border-radius: 20px;
-    background: var(--m-glass);
-    border: 1px solid var(--m-edge);
-    backdrop-filter: var(--m-blur);
-    box-shadow: var(--m-shadow);
-  }
-  #suggestions li { min-height: 46px; padding: 5px 10px; border-radius: 14px; gap: 12px; font-size: 14.5px; }
-  #suggestions li .thumb, #suggestions .sug-icon { width: 36px; height: 36px; border-radius: 10px; }
-  #suggestions .sug-icon svg { width: 18px; height: 18px; }
-  #suggestions li .note { font-size: 12px; max-width: 44%; }
-  #suggestions li.sug-head { min-height: 0; padding: 10px 12px 2px; font-size: 11px; }
-  #suggestions li.empty { min-height: 0; padding: 12px; }
-  #suggestions.is-examples .sug-icon { height: 30px; }
-  .search-filter { right: 6px; height: 28px; border-radius: 14px; max-width: 54%; font-size: 12.5px; }
-
-  /* ---------- view chips under the search field ---------- */
-
-  #m-chips {
-    position: absolute;
-    top: calc(62px + var(--safe-top));
-    left: 0;
-    right: 0;
-    z-index: 3;
-    gap: 8px;
-    padding: 2px 10px 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    scroll-snap-type: x proximity;
-    pointer-events: auto;
-  }
-  #m-chips::-webkit-scrollbar { display: none; }
-  #m-chips button {
-    flex: none;
-    height: 36px;
-    padding: 0 15px;
-    border-radius: 18px;
-    background: var(--m-glass);
-    border: 1px solid var(--m-edge);
-    backdrop-filter: var(--m-blur);
-    color: var(--text);
-    font-size: 13px;
-    white-space: nowrap;
-    scroll-snap-align: start;
-  }
-
-  /* ---------- round buttons on the right edge ---------- */
-
-  #m-stack {
-    position: absolute;
-    right: 10px;
-    top: calc(116px + var(--safe-top));
-    z-index: 3;
-    flex-direction: column;
-    gap: 10px;
-    pointer-events: auto;
-  }
-  #m-stack button {
-    width: 46px;
-    height: 46px;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--m-glass);
-    border: 1px solid var(--m-edge);
-    backdrop-filter: var(--m-blur);
-    box-shadow: var(--m-shadow);
-    color: var(--text);
-  }
-  #m-stack svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-
-  /* With a sheet up, the chips make way for the time pill and the round buttons step back. */
-  body.panel-open #m-chips,
-  #hud:has(#inspector:not(.is-hidden)) #m-chips,
-  #hud:has(#encounter:not(.is-hidden)) #m-chips { display: none; }
-  body.first-person :is(#m-chips, #m-stack) { display: none; }
-
-  /* ---------- the tab bar: a floating glass pill ---------- */
-
-  .rail {
-    left: 10px;
-    right: 10px;
-    bottom: calc(10px + var(--safe-bottom));
-    height: 64px;
-    padding: 6px;
-    gap: 4px;
-    border: 1px solid var(--m-edge);
-    border-radius: 32px;
-    background: var(--m-glass);
-    backdrop-filter: var(--m-blur);
-    box-shadow: var(--m-shadow);
-  }
-  .rail-view { display: none; } /* views are the chips at the top */
-  .rail-btn { gap: 4px; border-radius: 26px; font-size: 10.5px; font-weight: 500; }
-  .rail-btn svg { width: 24px; height: 24px; }
-  .rail-btn::before { display: none; }
-  .rail-btn.is-on { background: rgba(90, 162, 255, 0.16); color: var(--cyan); }
-  .rail-badge { top: 6px; left: calc(50% + 6px); }
-
-  /* ---------- sheets: rounded, floating, draggable ---------- */
-
-  #hud > .dock-left, #hud > .dock-right { left: 8px; right: 8px; bottom: var(--dock-bottom); }
-  #hud > .dock > .panel {
-    max-height: min(var(--sheet), calc(100vh - var(--top) - var(--status) - 14px));
-    border: 1px solid var(--m-edge);
-    border-radius: 28px;
-    background: var(--m-glass);
-    backdrop-filter: var(--m-blur);
-    box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.55);
-    animation: sheet-up 420ms var(--m-ease);
-  }
-  @supports (height: 1dvh) {
-    #hud > .dock > .panel { max-height: min(var(--sheet), calc(100dvh - var(--top) - var(--status) - 14px)); }
-  }
-  :root.sheet-gliding #hud > .dock > .panel { transition: max-height 420ms var(--m-ease); }
-  .dock > .panel::before { top: 7px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
-  .dock > .panel > :is(.panel-head, .insp-head) { padding: 20px 10px 10px 18px; border-bottom-color: transparent; }
-  .panel-head h2, .insp-title h2 { font-size: 18px; }
-  .panel-body, .insp-body { padding: 4px 18px 20px; }
-  .icon-btn { width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, 0.07); border-color: transparent; }
-
-  /* roomier rows and controls inside sheets */
-  .sec > summary { min-height: 46px; font-size: 13.5px; }
-  .row-toggle { min-height: 46px; font-size: 14.5px; }
-  .chip { min-height: 46px; border-radius: 14px; font-size: 14px; }
-  .segmented { border-radius: 14px; }
-  .segmented button { min-height: 42px; font-size: 13.5px; }
-  .btn { min-height: 46px; border-radius: 14px; font-size: 14.5px; }
-  .quick button { min-height: 38px; border-radius: 19px; padding: 0 14px; font-size: 13px; }
-  .field-label, .field-head { font-size: 13px; }
-  .note { font-size: 13px; line-height: 1.5; }
-  .watch-pick { min-height: 46px; }
-  .watch-pick .name { font-size: 14.5px; }
-  :is(#pair-list, #ahead-list) li { min-height: 54px; border-radius: 14px; }
-  :is(#pair-list, #ahead-list) .names b { font-size: 14px; }
-  .tabs button { min-height: 44px; font-size: 14px; }
-  .text-field input { height: 46px; border-radius: 12px; font-size: 16px; }
-
-  /* inspector */
-  .insp-hero { height: 150px; margin: 0 14px; border-radius: 18px; overflow: hidden; }
-  .acts { padding: 12px 14px 4px; gap: 8px; }
-  .act { min-height: 44px; border-radius: 14px; font-size: 13px; }
-  .telemetry { border-radius: 16px; }
-  .telemetry > div { padding: 10px 12px 9px; }
-  .telemetry dt { font-size: 11.5px; }
-  .telemetry dd { font-size: 15px; }
-  .kv > div { min-height: 40px; }
-  .kv dt { font-size: 13px; }
-  .kv dd { font-size: 13.5px; }
-  canvas.chart { border-radius: 14px; }
-  .enc-hero b { font-size: 24px; }
-
-  /* ---------- time pill ---------- */
-
-  .timebar {
-    bottom: calc(var(--status) + 6px);
-    border: 1px solid var(--m-edge);
-    background: var(--m-glass);
-    backdrop-filter: var(--m-blur);
-    box-shadow: var(--m-shadow);
-  }
-  body.quiet-ui .timebar:not(.is-open) { padding: 5px 12px; border-radius: 22px; }
-  body.quiet-ui .timebar:not(.is-open) #clock-time { font-size: 14px; }
-  body.quiet-ui .timebar:not(.is-open) .play { width: 30px; height: 30px; }
-  body.quiet-ui .timebar:not(.is-open) :is(#speeds button.is-on, .now) { font-size: 12.5px; }
-  body.quiet-ui:not(.panel-open) .timebar { opacity: 1; } /* glass is quiet enough; no fade on phones */
-  :is(body:not(.quiet-ui) .timebar, .timebar.is-open) { border-radius: 24px; padding: 14px 14px 12px; }
-  .timebar .tb, #speeds button { min-height: 42px; border-radius: 12px; font-size: 13px; }
-  #speeds { border-radius: 14px; }
-  .timebar.is-open .play { width: 50px; height: 50px; }
-  body.panel-open .timebar,
-  #hud:has(#inspector:not(.is-hidden)) .timebar,
-  #hud:has(#encounter:not(.is-hidden)) .timebar { top: calc(var(--top) + 2px); bottom: auto; }
-
-  /* ---------- things over the globe ---------- */
-
-  #toast { bottom: calc(var(--status) + 64px); border-radius: 18px; padding: 10px 16px; font-size: 13.5px; background: var(--m-glass); backdrop-filter: var(--m-blur); border: 1px solid var(--m-edge); }
-  #loc-ask { bottom: calc(var(--status) + 10px); border-radius: 24px; padding: 18px; background: var(--m-glass); backdrop-filter: var(--m-blur); border: 1px solid var(--m-edge); }
-  #loc-ask h2 { font-size: 17px; }
-  #loc-ask p { font-size: 14px; }
-
-  /* full-screen pages keep clear of the notch and the home indicator */
-  .overlay > .panel > .panel-head { padding-top: calc(10px + var(--safe-top)); }
-  .overlay > .panel { padding-bottom: var(--safe-bottom); }
-  .doc-main { padding-top: calc(18px + var(--safe-top)); }
-}
-
-/* Landscape phones: the tab bar goes back to a slim strip so the sheets have height to work with. */
-@media (max-width: 760px) and (orientation: landscape) {
-  :root { --status: calc(58px + var(--safe-bottom)); }
-  .rail { height: 46px; bottom: calc(6px + var(--safe-bottom)); padding: 4px; }
-  .rail-btn { flex-direction: row; gap: 6px; }
-  .insp-hero { height: 76px; }
-  #m-stack { top: calc(112px + var(--safe-top)); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  #hud > .dock > .panel { animation: none; }
-  :root.sheet-gliding #hud > .dock > .panel { transition: none; }
-}
-
-/* ============================================================== 6. calmer phone layout
- * Fewer things on screen at once: no logo button, no chip row (views are one round button
- * with a short menu), three round buttons, fewer name tags, lighter shadows. Plus the rule
- * that whichever sheet was opened last is the one on top.
- */
-
-@media (max-width: 760px) {
-  :root { --sheet: 54vh; --m-shadow: 0 6px 22px rgba(0, 0, 0, 0.38); }
-  @supports (height: 1dvh) {
-    :root { --sheet: 54dvh; }
-  }
-
-  /* the round logo button is Home: it closes everything and returns to the whole-Earth view */
-  #home { border-radius: 50%; }
-  #m-stack { top: calc(66px + var(--safe-top)); gap: 8px; }
-  #m-stack button { width: 44px; height: 44px; }
-  #m-stack button[aria-expanded='true'] { color: var(--cyan); border-color: rgba(90, 162, 255, 0.5); }
-
-  #m-views {
-    position: absolute;
-    right: 64px;
-    top: calc(66px + var(--safe-top));
-    z-index: 5;
-    flex-direction: column;
-    min-width: 200px;
-    padding: 6px;
-    border-radius: 20px;
-    background: var(--m-glass);
-    border: 1px solid var(--m-edge);
-    backdrop-filter: var(--m-blur);
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
-    pointer-events: auto;
-    animation: menu-in 160ms ease-out;
-    transform-origin: top right;
-  }
-  #m-views button { min-height: 46px; padding: 0 14px; border: 0; border-radius: 14px; background: none; color: var(--text); font-size: 15px; text-align: left; }
-  #m-views button:active { background: rgba(255, 255, 255, 0.08); }
-  body.first-person #m-views { display: none; }
-
-  /* The sheet opened last is on top: a tool panel opened from the tab bar covers the inspector,
-     and closing it brings the inspector back. (Selecting an object closes the tool panel.) */
-  body.panel-open #hud > .dock-left { z-index: 4; }
-
-  /* Only one thing at the top at a time: with a tool panel up, the time pill waits out of the way. */
-  body.panel-open .timebar { display: none; }
-  #hud:has(#inspector:not(.is-hidden)) .timebar,
-  #hud:has(#encounter:not(.is-hidden)) .timebar { top: calc(66px + var(--safe-top)); bottom: auto; left: 10px; transform: none; }
-  #hud:has(#inspector:not(.is-hidden)) .timebar.is-open,
-  #hud:has(#encounter:not(.is-hidden)) .timebar.is-open { left: 50%; transform: translateX(-50%); }
-
-  /* quieter globe: no constellation names, smaller object names */
-  .sky-label.is-figure { display: none !important; }
-  .sat-label { font-size: 10px; opacity: 0.85; }
-
-  /* the tour explains from the top, clear of the sheets and the tab bar */
-  .tour-card { top: calc(64px + var(--safe-top)) !important; bottom: auto !important; }
-  .fp-banner { top: calc(62px + var(--safe-top)); }
-  #loc-ask { left: 10px; right: 10px; width: auto; transform: none; animation: none; }
-}
-@keyframes menu-in { from { opacity: 0; transform: scale(0.94); } }
-
-/* ============================================================== 7. the globe comes first
- * The chrome gets out of the way: a short, narrow tab bar, smaller round buttons, and a
- * search pill that takes less height. And in the object sheet only the name stays pinned:
- * the photo, the four switches and the tabs scroll with the readouts, so the list is no
- * longer a thin strip under a stack of fixed blocks.
- */
-
-@media (max-width: 760px) {
-  :root {
-    --top: calc(54px + var(--safe-top));
-    --status: calc(62px + var(--safe-bottom));
-    --m-glass: rgba(11, 17, 29, 0.66);
-    --m-solid: rgba(12, 18, 30, 0.94); /* pinned sheet headers: content scrolls underneath */
-  }
-
-  /* ---- top row ---- */
-  .topbar { padding: calc(7px + var(--safe-top)) 10px 0; gap: 6px; }
-  .brand { width: 40px; height: 40px; box-shadow: none; }
-  .brand .logo { width: 21px; height: 21px; }
-  .search, #search { height: 40px; }
-  #search { padding: 0 14px 0 38px; border-radius: 20px; box-shadow: none; }
-  .search-icon { left: 14px; width: 15px; height: 15px; }
-  #suggestions { top: calc(53px + var(--safe-top)); }
-
-  /* ---- round buttons on the right edge ---- */
-  #m-stack { top: calc(56px + var(--safe-top)); gap: 6px; }
-  #m-stack button { width: 38px; height: 38px; box-shadow: none; }
-  #m-stack svg { width: 18px; height: 18px; }
-  #m-views { top: calc(56px + var(--safe-top)); right: 56px; }
-  #m-views button { min-height: 42px; font-size: 14.5px; }
-
-  /* ---- tab bar: short, and only as wide as its four buttons need ---- */
-  .rail {
-    left: 14px;
-    right: 14px;
-    max-width: 330px;
-    margin: 0 auto;
-    bottom: calc(8px + var(--safe-bottom));
-    height: 48px;
-    padding: 4px;
-    gap: 2px;
-    border-radius: 24px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-  }
-  .rail-btn { gap: 1px; border-radius: 20px; font-size: 9.5px; letter-spacing: 0.01em; }
-  .rail-btn svg { width: 19px; height: 19px; }
-  .rail-badge { top: 3px; left: calc(50% + 5px); }
-
-  /* ---- time pill ---- */
-  body.quiet-ui .timebar:not(.is-open) { padding: 4px 11px; box-shadow: none; }
-  body.quiet-ui .timebar:not(.is-open) #clock-time { font-size: 13px; }
-  body.quiet-ui .timebar:not(.is-open) .play { width: 26px; height: 26px; }
-  #hud:has(#inspector:not(.is-hidden)) .timebar,
-  #hud:has(#encounter:not(.is-hidden)) .timebar { top: calc(56px + var(--safe-top)); }
-
-  /* With a sheet up the time pill moves to the top; opened there, it needs the round buttons' corner. */
-  #hud:has(.timebar.is-open):has(:is(#inspector, #encounter):not(.is-hidden)) :is(#m-stack, #m-views) { visibility: hidden; }
-
-  /* ---- sheets ---- */
-  #hud > .dock-left, #hud > .dock-right { left: 6px; right: 6px; }
-  #hud > .dock > .panel { border-radius: 24px; }
-  /* The grip belongs to the header (which stays put) rather than to the panel (which may scroll). */
-  .dock > .panel::before { display: none; }
-  .dock > .panel > :is(.panel-head, .insp-head) { position: relative; padding: 15px 8px 7px 16px; }
-  .dock > .panel > :is(.panel-head, .insp-head)::before {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 6px;
-    width: 34px;
-    height: 4px;
-    margin-left: -17px;
-    border-radius: 2px;
-    background: rgba(255, 255, 255, 0.26);
-    pointer-events: none;
-  }
-  .panel-head h2, .insp-title h2 { font-size: 16.5px; }
-  .icon-btn { width: 32px; height: 32px; }
-  .panel-body, .insp-body { padding: 4px 16px 18px; }
-
-  /* The object sheet scrolls as ONE page: name pinned, everything else moves. */
-  #inspector { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-  #inspector::-webkit-scrollbar { display: none; }
-  #inspector > .insp-head {
-    position: sticky;
-    top: 0;
-    z-index: 5;
-    flex: none;
-    min-height: 56px;
-    background: var(--m-solid);
-    backdrop-filter: var(--m-blur);
-  }
-  #inspector .insp-hero { height: 138px; }
-  #inspector .act { min-height: 38px; }
-  /* The tabs pin themselves under the name once the photo has scrolled away. */
-  #inspector > .tabs {
-    position: sticky;
-    top: calc(var(--insp-head, 56px) - 1px); /* the name's real height (inspector.ts): it can be two lines, and has a link under it */
-    z-index: 4;
-    flex: none;
-    background: var(--m-solid);
-    backdrop-filter: var(--m-blur);
-  }
-  #inspector > .tabs button { min-height: 40px; }
-  #inspector > .insp-body { flex: none; min-height: auto; overflow: visible; padding-top: 10px; }
-  /* A launch's card (features/launchCard.ts) is the same one-page sheet. */
-  #launch-card { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-  #launch-card::-webkit-scrollbar { display: none; }
-  #launch-card > .insp-head { position: sticky; top: 0; z-index: 5; flex: none; min-height: 56px; background: var(--m-solid); backdrop-filter: var(--m-blur); }
-  #launch-card .insp-hero { height: 138px; }
-  #launch-card .act { min-height: 38px; }
-  #launch-card > .tabs { position: sticky; top: 55px; z-index: 4; flex: none; background: var(--m-solid); backdrop-filter: var(--m-blur); }
-  #launch-card > .tabs button { min-height: 40px; }
-  #launch-card > .insp-body { flex: none; min-height: auto; overflow: visible; padding-top: 10px; }
-
-  /* roomy, but not oversized, controls */
-  .row-toggle, .sec > summary { min-height: 42px; }
-  .btn, .chip { min-height: 42px; }
-  .segmented button { min-height: 38px; }
-  :is(#pair-list, #ahead-list) li { min-height: 50px; }
-
-  .tour-card { top: calc(56px + var(--safe-top)) !important; }
-  .fp-banner { top: calc(54px + var(--safe-top)); }
-  #toast { bottom: calc(var(--status) + 52px); }
-}
-
-@media (max-width: 760px) and (orientation: landscape) {
-  :root { --status: calc(52px + var(--safe-bottom)); }
-  .rail { height: 42px; bottom: calc(5px + var(--safe-bottom)); }
-  #inspector .insp-hero { height: 84px; }
-}
-
-/* ============================================================== 8. one surface
- * An open sheet and the tab bar are joined: the sheet sits directly on the bar, they share
- * one outline (rounded at the top of the sheet and at the foot of the bar) and one glass,
- * so it reads as a single panel with the four tools along its bottom edge rather than two
- * boxes stacked with a gap. Dragged all the way down, the sheet tucks away to its grip and
- * what is left is the tab bar. With no sheet open the bar is the small floating pill again.
- */
-
-@media (max-width: 760px) {
-  /* The sheet rests on the bar: no gap, no bottom corners, no bottom border. */
-  #hud:has(.dock > .panel:not(.is-hidden)) > .dock { bottom: calc(6px + var(--safe-bottom) + 48px); }
-  #hud > .dock > .panel {
-    min-height: 22px; /* tucked away = just the grip (COLLAPSED in src/ui/sheet.ts) */
-    border-bottom: 0;
-    border-radius: 24px 24px 0 0;
-    box-shadow: none;
-  }
-
-  /* Tucked away, the header's words would be cut in half: only the grip stays. */
-  :root.sheet-tucked .dock > .panel > :is(.panel-head, .insp-head) { background: none; backdrop-filter: none; }
-  :root.sheet-tucked .dock > .panel > :is(.panel-head, .insp-head) > * { visibility: hidden; }
-  :root.sheet-tucked .dock > .panel > :is(.panel-head, .insp-head)::before { top: 9px; }
-
-  /* … and the bar grows to the sheet's width and takes over the bottom corners. */
-  .rail { transition: border-radius 220ms ease, left 220ms ease, right 220ms ease; }
-  #hud:has(.dock > .panel:not(.is-hidden)) .rail {
-    left: 6px;
-    right: 6px;
-    max-width: none;
-    bottom: calc(6px + var(--safe-bottom));
-    border-top-color: rgba(255, 255, 255, 0.06); /* a hairline between content and tools, not a second box */
-    border-radius: 0 0 24px 24px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  }
-  /* The buttons keep their place under the pill's width, so they do not jump apart. */
-  #hud:has(.dock > .panel:not(.is-hidden)) .rail { padding-left: max(4px, calc((100% - 322px) / 2)); padding-right: max(4px, calc((100% - 322px) / 2)); }
-}
-
-/* ============================================================== 9. two buttons on the right
- * The sky view has its own button (it is the thing a phone does that a laptop cannot), and
- * everything else that used to float there — location, share — moved into the menu behind
- * the second button.
- */
-@media (max-width: 760px) {
-  #m-sky { color: var(--cyan); border-color: rgba(90, 162, 255, 0.32); }
-  #m-views button { min-height: 40px; }
-}
-
-/* ============================================================== 10. no time bar on a phone
- * The pill with the clock, pause and "Live" is gone from the phone screen: the globe is the
- * point, and most visitors never touch the clock. "Time and speed" in the menu opens the full
- * controls as a card above the tab bar; a tap anywhere else puts them away again. While time
- * is not live a small chip under the menu button says what state it is in.
- */
-@media (max-width: 760px) {
-  body:not(.m-time-open) .timebar { display: none !important; }
-  #m-stack #m-time-chip {
-    width: auto;
-    min-width: 38px;
-    height: 24px;
-    padding: 0 8px;
-    border-radius: 12px;
-    font: 500 10.5px var(--font-mono);
-    color: var(--amber);
-    border-color: rgba(90, 162, 255, 0.35);
-    align-self: flex-end;
-    white-space: nowrap;
-  }
-}
-
-/* ============================================================== 11. the controls step back
- * Left alone in a whole-Earth view the globe starts to turn slowly. `main.ts` then puts
- * `ui-rest` on <body> and the search pill, the round buttons and the tab bar dim, slowly, so
- * the picture has the screen to itself. The next touch anywhere brings them back at once.
- * Nothing is disabled: a dimmed button still works on the first tap.
- */
-@media (max-width: 760px) {
-  .topbar, #m-stack { transition: opacity 0.22s ease; }
-  .rail { transition: border-radius 220ms ease, left 220ms ease, right 220ms ease, opacity 0.22s ease; } /* section 8's list, plus opacity */
-  body.ui-rest .topbar, body.ui-rest #m-stack { opacity: 0.28; transition: opacity 2.2s ease; }
-  body.ui-rest .rail { opacity: 0.28; transition: border-radius 220ms ease, left 220ms ease, right 220ms ease, opacity 2.2s ease; }
-  /* Then gone: five seconds after dimming, a ten-second fade to nothing (style.css, `ui-gone`). */
-  body.ui-rest.ui-gone :is(.topbar, .rail, #m-stack, .path) { opacity: 0; visibility: hidden; transition: opacity 10s ease-in, visibility 0s linear 10s; }
-}
-
-/* ============================================================== 12. the phone menu, in two parts
- * The menu behind the round "more" button was nine lines of text of equal weight. Now the four
- * views sit side by side at the top as icons (they are one choice out of four), and the five
- * actions follow as a short list, each with its icon. Same place, same glass, less to read.
- */
-@media (max-width: 760px) {
-  #m-views { width: 248px; min-width: 0; padding: 8px; gap: 2px; border-radius: 18px; }
-  #m-views svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  #m-views > button { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 10px; border-radius: 11px; font-size: 14.5px; }
-  #m-views > button svg { color: var(--muted); }
-  .m-views-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid var(--m-edge); }
-  #m-views .m-views-row button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 58px; padding: 6px 0 5px; border-radius: 12px; font-size: 11px; line-height: 1; text-align: center; color: var(--muted); }
-  #m-views .m-views-row button svg { width: 21px; height: 21px; color: var(--text); }
-  #m-views .m-views-row button:active { color: var(--text); }
-}
-
-/* ============================================================== 13. tiles on a phone
- * The Objects and Layers tiles a little taller and their names a little larger: they are the
- * touch targets now. Settings keeps one setting per line, at a height a thumb can hit.
- */
-@media (max-width: 760px) {
-  .layer-tiles { gap: 7px; }
-  .layer-tile { min-height: 46px; padding: 0 12px; gap: 10px; }
-  .layer-tile span { font-size: 14px; }
-  .layer-tile svg { width: 19px; height: 19px; }
-  .group-label { margin: 18px 0 8px; font-size: 13px; }
-  .set-row { min-height: 46px; font-size: 14.5px; }
-  .set-row .segmented button { padding: 8px 12px; font-size: 13.5px; }
-  #panel-settings .row-toggle { min-height: 46px; }
-  .set-reset { min-height: 40px; font-size: 13.5px; }
-  .d-only { display: none; } /* settings for things a phone does not have: the hover card, the time bar */
-}
-
-/* ============================================================== 14. the search list on a phone
- * One field finds everything now, so its list carries more: headings, and a note on every row.
- * A name and a note do not fit side by side at this width, so a row is two lines (the name,
- * then its note). The list is solid enough to read over the globe, and the round buttons step
- * aside while it is open: they sat on top of its right-hand edge.
- */
-@media (max-width: 760px) {
-  #suggestions { background: var(--m-solid); }
-  #suggestions li[data-row] { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 12px; row-gap: 1px; align-items: center; min-height: 52px; }
-  #suggestions li[data-row] > :first-child { grid-row: 1 / span 2; }
-  #suggestions li[data-row] .name { align-self: end; }
-  #suggestions li[data-row] .name:last-child { grid-row: 1 / span 2; align-self: center; }
-  #suggestions li[data-row] .note { grid-column: 2; align-self: start; max-width: none; font-size: 12px; line-height: 1.25; }
-  .topbar:has(#suggestions.is-open) ~ #m-stack { opacity: 0; pointer-events: none; }
-}
-
-/* Your own objects' chip (main.ts, updateYoursChip): under the search pill on a phone, not squeezing it. */
-@media (max-width: 760px) {
-  .yours { position: fixed; top: calc(62px + var(--safe-top, 0px)); left: 12px; z-index: 30; margin: 0; padding: 6px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(8, 12, 20, 0.9); }
+  #hud > .dock > .panel, #place-card { animation: none !important; }
+  :root.sheet-gliding :is(#hud > .dock > .panel, #place-card) { transition: none; }
 }

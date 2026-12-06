@@ -35,7 +35,7 @@
 .launch-list .launch-acts { flex: 1 1 100%; margin: 2px 0 10px 54px; }
 .launch-list li + li { border-top: 1px solid var(--line-soft); border-radius: 0; }
 
-/* Phones: the same sizes as the other rows inside a sheet (see section 6 of mobile.css). */
+/* Phones: the same sizes as the other rows inside a sheet (mobile.css, "inside a sheet"). */
 @media (max-width: 760px) {
   .launch-pick { gap: 3px 10px; padding: 10px 6px; }
   .launch-name { font-size: 15px; }

@@ -9,8 +9,8 @@
  *                (.rows, .kv), charts (.fig), groups with a quiet heading (.insp-group,
  *                .insp-label), controls as round buttons (.acts, .act), a link at the foot
  *
- * Imported by main.ts after menu.css and before mobile.css: a phone keeps its own sheet rules
- * (the card is a sheet there; mobile.css section 7 makes #inspector the scroller).
+ * Imported by main.ts after menu.css and before mobile.css. On a phone the card is a sheet
+ * (mobile.css, "sheets"): the same fixed header and tabs, the same one scrolling part.
  * One accent for state, nothing glows, a control under the pointer grows a little.
  */
 
@@ -292,19 +292,4 @@ label.act:has(input:focus-visible) { outline: 2px solid var(--text); outline-off
   #hud #place-card { bottom: 40px; max-height: none; }
   /* The fold of the list at the foot is soft, not a line. */
   .card .insp-body { -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent); mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
-}
-
-/* ---- a phone: the card is a sheet (mobile.css section 7, space.css) that scrolls as one page ---- */
-@media (max-width: 760px) {
-  .card .insp-hero { height: 138px; margin: 0; border-radius: 16px; }
-  .card .hero-switch { top: auto; right: auto; left: 8px; bottom: 8px; }
-  .card .acts { padding: 0; gap: 8px; }
-  .card .act { min-height: 40px; border-radius: 999px; font-size: 13px; }
-  .card .telemetry { border-radius: 0; }
-  .card .telemetry > div { padding: 0; }
-  /* The tabs pin themselves under the name: a solid strip there, the pill inside it. */
-  .card > .tabs { margin: 0; padding: 8px 16px; border-radius: 0; background: var(--m-solid, var(--panel)); }
-  .card > .tabs button { height: 40px; }
-  .card > .tabs button:not(.is-on) { background: none; }
-  .card .insp-body { padding: 6px 16px 20px; }
 }

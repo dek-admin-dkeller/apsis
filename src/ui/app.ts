@@ -46,7 +46,8 @@ export interface FrameInfo {
 export type Toggle = 'monitor' | 'cells' | 'autopilot' | 'sky' | 'ride' | 'fullscreen' | 'howto' | 'keys' | 'share';
 export type ViewName = 'home' | 'earth' | 'leo' | 'geo' | 'moon';
 /** The menus of the sidebar, by the name on each one's button in the rail (`data-panel`). 'objects' is Explore, 'conj' the Monitor. */
-export type PanelName = 'objects' | 'live' | 'conj' | 'tools' | 'layers' | 'settings' | 'help';
+/** The menus. `more` and `place` are sheets only a phone has (More in its tab bar; the place pill's views and worlds). */
+export type PanelName = 'objects' | 'live' | 'conj' | 'tools' | 'layers' | 'settings' | 'help' | 'more' | 'place';
 /** The sections of the menus, by the name each carries in index.html (`data-section`). */
 export type SectionName =
   | 'watchlist' | 'notable' | 'type' | 'orbit' | 'appearance' // Explore, at the Earth
