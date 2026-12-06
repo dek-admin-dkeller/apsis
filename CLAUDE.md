@@ -691,7 +691,11 @@ How the pieces fit:
     lit from the Sun's true direction and turned as the body is, Saturn with its rings in
     proportion; 11 px for every planet, 7 px for a moon or dwarf planet (a lit ball in its
     colour where there is no map, and on 'fast'). It is a symbol, the same size for every
-    planet: never grade marker sizes by planet size. The amber dot for a craft. No outline and
+    planet: never grade marker sizes by planet size. **Layers → Planet pictures**
+    (`planetPictures`, on by default; `SpaceOptions.pictures`, the `uPictures` uniform) turns
+    the pictures off for the plain dots of before (a planet's colour, 11 px; a moon's white, 9):
+    the owner found the pictures "a little enlarged" and wanted the dots kept as the realistic
+    choice. The amber dot for a craft. No outline and
     no glow round any of them (planets had coloured rings at first; the owner disliked them as
     a highlight round every planet). Faded out by the shader as the true disc grows from 6 to
     10 px, per camera (the dome has its own: `uPxPerRad` is set as each camera draws). Close up
