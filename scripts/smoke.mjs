@@ -14,10 +14,11 @@
 // protocol like scripts/shots.mjs. Without a GPU (CI) Chrome draws WebGL in software
 // (SwiftShader): slower, hence the generous limits.
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const PORT = 4199;
 const DEBUG_PORT = 9399;
@@ -30,6 +31,8 @@ const CHROME = [
   '/usr/bin/google-chrome-stable',
   '/usr/bin/chromium',
   '/usr/bin/chromium-browser',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', // Edge is Chromium: the same protocol
 ].find((path) => path && existsSync(path));
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -42,7 +45,7 @@ if (!CHROME) {
   process.exit(1);
 }
 
-const server = spawn(process.execPath, [new URL('../node_modules/vite/bin/vite.js', import.meta.url).pathname, 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+const server = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url)), 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 const profile = mkdtempSync(join(tmpdir(), 'apsis-smoke-')); // removed at the end: a run's profile is tens of MB
 const chrome = spawn(CHROME, [
   '--headless=new', `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${profile}`,
@@ -111,8 +114,10 @@ try {
 
   /** Open the app at a link and wait for the tracker's interface; true if it came. */
   const open = async (hash) => {
-    await send('Page.navigate', { url: 'about:blank' });
-    await send('Page.navigate', { url: `${APP}/${hash}` });
+    // A new query string makes it a full page load (a change of hash alone would not be). A
+    // detour through about:blank did that before, but headless Edge on Windows never answered
+    // the second navigation after it, and the test waited for ever.
+    await send('Page.navigate', { url: `${APP}/?visit=${Date.now()}${hash}` });
     const start = Date.now();
     while (Date.now() - start < LOAD_LIMIT_MS) {
       await sleep(1000);
@@ -146,7 +151,10 @@ try {
 } catch (error) {
   problems.push(`smoke test itself: ${error instanceof Error ? error.message : String(error)}`);
 } finally {
-  chrome.kill();
+  // On Windows kill() stops only Chrome's first process and its children live on (hundreds
+  // piled up over an afternoon of runs): stop the whole tree there.
+  if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' });
+  else chrome.kill();
   server.kill();
   await sleep(600);
   try {

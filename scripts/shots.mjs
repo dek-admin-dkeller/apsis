@@ -11,10 +11,11 @@
  * over its DevTools protocol through the WebSocket that Node has built in.
  */
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { gstime } from 'satellite.js';
 
 const arg = (name, fallback) => {
@@ -23,7 +24,7 @@ const arg = (name, fallback) => {
 };
 const APP = arg('url', 'http://localhost:5173').replace(/\/$/, '');
 const ONLY = arg('only', '');
-const OUT = new URL('../public/shots/', import.meta.url).pathname;
+const OUT = fileURLToPath(new URL('../public/shots/', import.meta.url));
 const CHROME = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome',
@@ -154,7 +155,9 @@ try {
   }
   socket.close();
 } finally {
-  chrome.kill();
+  // On Windows kill() stops only Chrome's first process: stop the whole tree there.
+  if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' });
+  else chrome.kill();
   await sleep(600);
   try {
     rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }); // Chrome may still be writing as it exits
