@@ -1,0 +1,89 @@
+/*
+ * Launch windows (features/launchWindows.ts): the strip of a window's lift-off times, the words
+ * under it, and the planner's fields (Tools → Launch windows).
+ *
+ * The strip is calm on purpose: the minutes a rocket may lift off are the accent (state: "go"),
+ * the closed ones a quiet grey hatching, and red only where the closure is a crewed station.
+ * What is not screened yet is the raised grey of a control. White marks T-0 (a listed launch) or
+ * the minute chosen (the planner). No glow, no ring; nothing moves by itself.
+ */
+
+.cw-bar { position: relative; height: 16px; border-radius: 8px; overflow: hidden; background: rgba(90, 162, 255, 0.5); }
+.cw-bar > i { position: absolute; top: 0; bottom: 0; }
+.cw-bar.is-pickable { cursor: pointer; }
+.cw-bar > .cw-pending { right: 0; background: var(--lift); }
+.cw-bar > .cw-run { background: repeating-linear-gradient(135deg, #73767e 0 2px, #3b3d43 2px 5px); }
+.cw-bar > .cw-run.is-crewed { background: var(--red); }
+.cw-mark { width: 2px; margin-left: -1px; background: var(--text); box-shadow: 0 0 0 1px rgba(10, 11, 13, 0.55); }
+.cw-mark.is-pick { width: 3px; margin-left: -1.5px; }
+
+.cw-axis { display: flex; justify-content: space-between; gap: 8px; margin-top: 5px; font: 500 12px var(--font-ui); color: var(--muted); font-variant-numeric: tabular-nums; }
+.cw-axis .cw-zone { color: var(--text); opacity: 0.86; }
+
+.cw-words p { margin: 0; }
+.cw-sum { margin-top: 10px !important; font: 600 13px/1.4 var(--font-ui); color: var(--text); }
+.cw-note { margin-top: 4px !important; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.cw-then { margin-top: 10px !important; font-size: 13px; color: var(--muted); }
+.cw-then b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.cw-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.cw-list li { padding: 8px 0 6px; border-top: 1px solid var(--line-soft); }
+.cw-when { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cw-when b { color: var(--text); font-weight: 600; }
+.cw-list li.is-crewed .cw-when b::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--red); vertical-align: 1px; }
+.cw-obj { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; margin: 0; padding: 4px 0 0; border: 0; background: none; color: var(--text); font: 500 12px var(--font-ui); text-align: left; cursor: pointer; }
+.cw-obj:hover .cw-name, .cw-obj:focus-visible .cw-name { text-decoration: underline; }
+.cw-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw-miss { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cw-more { margin-top: 2px !important; font-size: 12px; color: var(--muted); }
+.cw-all { margin-top: 8px; padding: 6px 12px; border: 0; border-radius: 999px; background: var(--lift); color: var(--text); font: 600 12px var(--font-ui); cursor: pointer; transition: scale var(--fast); }
+.cw-all:hover { scale: 1.04; }
+.cw-cost { margin-top: 10px !important; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.cw-fine { margin-top: 6px !important; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.cw-fine a { color: inherit; text-decoration: underline; }
+.cw-fine a:hover { color: var(--text); }
+
+/* Under a launch in the list: a thin strip and a short figure. */
+.cw-row { flex: 1 1 100%; display: flex; align-items: center; gap: 10px; margin: -2px 6px 10px 54px; }
+.cw-row .cw-bar { flex: 1; height: 6px; border-radius: 3px; }
+.cw-row .cw-mark { box-shadow: none; }
+.cw-row-v { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* In a launch's card (the Mission tab). */
+.cw-card { margin-top: 16px; }
+.card .cw-card .lc-label { margin: 0 0 10px; }
+
+/* The planner. */
+.cw-planner > .note { margin-bottom: 2px; }
+.cw-field { display: grid; gap: 4px; margin-top: 10px; }
+.cw-field > span { font-size: 12px; color: var(--muted); }
+/* The two choices drawn as the text fields beside them are (menu.css): a raised capsule, a chevron. */
+.cw-field select {
+  width: 100%; min-width: 0; height: 36px; padding: 0 38px 0 14px; border: 0; border-radius: 999px;
+  -webkit-appearance: none; appearance: none; color: var(--text); font: 500 15px var(--font-ui); cursor: pointer;
+  background: var(--lift) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9ccd2' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 14px;
+}
+.cw-field select option, .cw-field select optgroup { background: #202226; color: var(--text); }
+.cw-custom, .cw-time { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cw-custom[hidden], .cw-go[hidden], .cw-result[hidden] { display: none; }
+.cw-plan { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.cw-plan:empty { display: none; }
+.cw-time input { min-width: 0; }
+.cw-result { margin-top: 16px; }
+.cw-go { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: var(--radius-s); background: var(--inset); }
+.cw-chosen { min-width: 0; font-size: 12px; color: var(--muted); }
+.cw-chosen b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cw-watch { flex: none; transition: scale var(--fast); }
+.cw-watch:hover { scale: 1.04; }
+
+/* Phones: a finger's size, the sizes of the other rows inside a sheet. */
+@media (max-width: 760px) {
+  .cw-full .cw-bar { height: 22px; border-radius: 11px; }
+  .cw-field select { height: 44px; font-size: 16px; }
+  .cw-axis, .cw-when, .cw-note, .cw-cost, .cw-fine, .cw-more, .cw-chosen, .cw-plan { font-size: 13px; }
+  .cw-sum, .cw-then { font-size: 14px; }
+  .cw-obj { min-height: 44px; align-items: center; padding: 0; font-size: 13px; }
+  .cw-all, .cw-watch { min-height: 44px; }
+  .cw-row { margin-left: 6px; }
+  .cw-row-v { font-size: 13px; }
+}

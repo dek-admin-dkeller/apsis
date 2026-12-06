@@ -291,6 +291,7 @@ export function installAscent(app: App): void {
     // What the card says about the drawing.
     let estimate = `The path is an estimate, from the pad and ${ascent.basis}: no one publishes a rocket's position. The real orbit arrives with the next tracking data.`;
     if (ascent.timeApprox) estimate = `Lift-off time is published only to the hour, so it is drawn from the listed ${clockStamp(ascent.liftoffMs)} and where the rocket is along its path is a guess. ${estimate}`;
+    if (launch.plan) estimate = `A launch planned in Apsis: the model's climb from the pad into ${ascent.basis}.`;
     let failText = '';
     if (failure) {
       const what = failure.partial ? 'Partial failure' : 'Launch failure';
@@ -408,7 +409,8 @@ export function installAscent(app: App): void {
 
   const refresh = (): void => {
     void loadLaunches().then(({ list }) => {
-      if (list) launches = list.launches;
+      // (A launch planned in Apsis, being watched, is not in the service's list: it stays.)
+      if (list) launches = [...list.launches, ...launches.filter((known) => known.plan && wanted.has(known.id))];
     });
   };
   window.setTimeout(refresh, 8500); // after the bell's first read: the same saved copy, no second request
@@ -442,7 +444,7 @@ export function installAscent(app: App): void {
   function matchReal(flight: Flight): void {
     realCheck = performance.now() / 1000;
     const catalog = app.catalog();
-    if (!catalog) return;
+    if (!catalog || flight.launch.plan) return; // (a planned launch has no real objects)
     const day = flight.ascent.liftoffMs;
     const candidates = app.freshLaunches().filter((group) => group.date && Math.abs(Date.parse(`${group.date}T12:00:00Z`) - day) < 1.5 * 86400000);
     if (candidates.length === 0) return;
@@ -475,7 +477,7 @@ export function installAscent(app: App): void {
   // Share links: "#launch=<id>&t=…" opens the climb being followed, at that moment.
   app.addShareLink({
     add: (q) => {
-      if (!following || !flights.has(following)) return false;
+      if (!following || !flights.has(following) || flights.get(following)!.launch.plan) return false; // (a planned launch is not in the list a link can find)
       q.set('launch', following);
       q.set('t', String(Math.round(app.time() / 1000)));
       return true;

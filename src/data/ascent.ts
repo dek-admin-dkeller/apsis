@@ -161,7 +161,9 @@ export function planAscent(launch: Launch): Ascent | null {
   const orbit = launch.orbit.toUpperCase();
   let incl: number, basis: string;
   const named = MISSION_INCLINATION.find(([pattern]) => pattern.test(launch.mission));
-  if (orbit === 'ISS') [incl, basis] = [51.64, 'the Space Station’s orbit'];
+  const plan = launch.plan; // a launch planned in Apsis: its own orbit, nothing to guess
+  if (plan) [incl, basis] = [plan.inclinationDeg, plan.basis];
+  else if (orbit === 'ISS') [incl, basis] = [51.64, 'the Space Station’s orbit'];
   else if (named) [incl, basis] = [named[1], named[2]];
   else if (orbit === 'SSO') [incl, basis] = [97.5, 'a sun-synchronous orbit'];
   else if (orbit === 'PO') [incl, basis] = [90, 'a polar orbit'];
@@ -174,7 +176,7 @@ export function planAscent(launch: Launch): Ascent | null {
   const phi = (lat * Math.PI) / 180;
   const ratio = Math.cos((incl * Math.PI) / 180) / Math.cos(phi);
   let az = Math.abs(ratio) >= 1 ? (ratio > 0 ? Math.PI / 2 : -Math.PI / 2) : Math.asin(ratio); // northward branch, east of north
-  if (site?.south) az = Math.PI - az; // the southward branch: same inclination, flying south
+  if (plan ? plan.south : site?.south) az = Math.PI - az; // the southward branch: same inclination, flying south
   if (Math.abs(ratio) >= 1) incl = Math.abs(lat);
 
   const theta = gmst(launch.netMs) + (lon * Math.PI) / 180;
@@ -199,7 +201,7 @@ export function planAscent(launch: Launch): Ascent | null {
     : null;
   return {
     booster,
-    launch, liftoffMs: launch.netMs, burnS, insertionKm: insertionKm(orbit), inclinationDeg: incl,
+    launch, liftoffMs: launch.netMs, burnS, insertionKm: plan ? plan.insertionKm : insertionKm(orbit), inclinationDeg: incl,
     azimuthDeg: ((az * 180) / Math.PI + 360) % 360, stagingS: f(0.29), basis, timeApprox, u, d,
     stages: [
       { t: 0, label: 'Lift-off' },

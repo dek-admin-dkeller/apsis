@@ -3360,6 +3360,7 @@ const FEATURES: (() => Promise<Installer>)[] = [
   () => import('./features/dsn.ts').then((m) => m.installDsn),
   () => import('./features/bell.ts').then((m) => m.installBell),
   () => import('./features/ascent.ts').then((m) => m.installAscent),
+  () => import('./features/launchWindows.ts').then((m) => m.installLaunchWindows),
   () => import('./features/dome.ts').then((m) => m.installDome),
   () => import('./features/skyPaths.ts').then((m) => m.installSkyPaths),
 ];

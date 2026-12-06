@@ -178,8 +178,8 @@ src/data/                   freshness (a tab left open takes the newer data file
                             modules: radio + doppler (SatNOGS records, Doppler shift), changes (compare two downloads),
                             decay + spaceWeather (time left, NOAA flux and Kp), launches (Launch Library 2), visibility
                             (bright passes), approachData (report numbers), places (cities the search can fly to)
-src/hashing/                SpatialHash, conjunction, lookahead, benchmark, groups (union–find)
-src/worker/                 sim.worker (+ SimClient, protocol, propagate), lookahead.worker, tonight.worker (visible passes),
+src/hashing/                SpatialHash, conjunction, lookahead, benchmark, groups (union–find), cola (launch windows)
+src/worker/                 sim.worker (+ SimClient, protocol, propagate), lookahead.worker, cola.worker (+ colaJob: launch windows), tonight.worker (visible passes),
                             unseen.worker (the never-photographed parts of a few worlds, guessed), skyPaths.worker (the sky view's satellite streaks)
 src/render/                 space/spaceView + space/bodyMesh (the scenes away from the tracker; see "Places"),
                             scene (renderer, bloom, quality presets, the dissolve between scenes), dome (the planetarium fisheye: see "The planetarium dome"), globe (Earth shader), tiles (close-up ground:
@@ -212,7 +212,7 @@ scripts/                    fetch-data.mjs, fetch-radio.mjs, fetch-deep.mjs (+ d
                             bench.mjs, shots.mjs, smoke.mjs (both use browser.mjs: find a browser, stop all of it), make-deep-fixture.mjs, build-space-maps.py, build-earth-maps.py and build-sky.py (all four
                             run by hand), and the
                             checks behind `npm run check`: check-changes, check-visibility, check-report, decay-check,
-                            test-command (the search: grammar, matching, keyword index), check-groups, check-deep (fixtures/ holds its two reference files), check-sky (fixtures/usno-celnav.json), check-scale (the solar system is drawn at true scale), check-sky-paths (the sky view's satellite paths)
+                            test-command (the search: grammar, matching, keyword index), check-groups, check-deep (fixtures/ holds its two reference files), check-sky (fixtures/usno-celnav.json), check-scale (the solar system is drawn at true scale), check-sky-paths (the sky view's satellite paths), check-cola (launch windows: the rule, the hash against brute force)
 public/                     data/ (satellites.json, satcat.json, radio.json, deep.json, borders.bin; stars.bin, starnames.json and
                             constellations.json, which are CC BY-SA: see "The real sky"; changes.json exists only
                             in the published site), shots/, textures/ (space/ = the maps of other bodies), icons/,
@@ -912,6 +912,7 @@ tracker. Each module draws inside an empty element reserved for it in `index.htm
 | `showers.ts` | `#showers-body` | Meteor showers active / next on the SIMULATED clock (`space/showers.ts`); rebuilt when the simulated day changes |
 | `dsn.ts` | `#dsn-body` | Live Deep Space Network links (`space/dsn.ts`): one read 4 s after start for the tile, then once a minute only while on screen |
 | `ascent.ts` | `.ascent-tags` (its own layer), objects in `app.eciGroup` | Estimated climbs of launches (`data/ascent.ts`) on the simulated clock; `watchLaunch()` is used by `launches.ts` and `bell.ts` |
+| `launchWindows.ts` | a strip under each listed launch and on its card (`setLaunchRowExtra`, `setLaunchCardExtra`), `#windows-body` (Tools → Launch windows) | Which lift-off times of a window keep clear of what is in orbit, screened in `worker/cola.worker.ts`; the planner flies a chosen minute with `watchLaunch()`. See "Launch windows (1.0.4)" |
 | `bell.ts` | `#bell` (the time capsule) and its popup `#bell-pop`; `#bell-list`, `#live-foot` and the badge `#bell-dot`, which it moves into the Live sheet on a phone | Three kinds of row on the REAL clock: alerts (a launch in flight or within 20 min, a shower within a day of its peak, an asteroid within 6 h; counted on the bell's badge), ongoing (DSN contacts, a shower in its active weeks: routine, never counted, the owner's rule) and coming up (next launches, asteroid, shower peak); each row goes there (`app.showDeepCraft`, `app.goEarth`). Launch list through `loadLaunches()` (its hour-old copy, so at most one request an hour), DSN feed once every 5 min while the tab is visible |
 | `dome.ts` | `#dome-body` (the Dome button's panel `#panel-dome`, at every world, computers only), `#dome-chip` (the time capsule) | The planetarium dome: a second window drawn as a domemaster fisheye (`render/dome.ts`) from a calm camera of its own, with names, "View here" over this window, recording, calibration, and a display on another computer that the operator can reload. See "The planetarium dome" |
 | `skyPaths.ts` | a switch in the sky view's banner (`app.addSkyControl`), a faint button over a phone's full-screen sky, and the times of a pass in `#labels` | Satellite paths in the sky view: a streak behind every satellite above the horizon and the selected one's whole pass. See "Satellite paths in the sky view" |
@@ -974,6 +975,95 @@ it is used. So:
   designator, dated by the SATCAT facts; newer than the facts = new). `cloud.setFresh` makes
   them larger and mint without dimming anything; `labels.setFresh` names each launch's lead
   object "New ·". Layers switch `newLaunches`; the bell lists them as ongoing.
+
+## Launch windows (1.0.4): lift-off times that keep clear of what is in orbit
+
+Launch collision avoidance (COLA): which lift-off times of a window would bring the climb too
+close to something already up. Shown in two places: under each listed launch and on its card's
+Mission tab (`setLaunchRowExtra` in `features/launches.ts`, `setLaunchCardExtra` in
+`features/launchCard.ts`: two small hooks, the feature fills them), and the planner in Tools →
+Launch windows (`#windows-body`). Where things live:
+
+| File | What |
+| --- | --- |
+| `data/cola.ts` | the rule's citation (`COLA_RULE`, `COLA_RULE_URL`), object kinds (`colaKind`), "then and now" years (`sinceYear`, `BREAKUPS`), the planner's pads (`PADS`, each with its source and the directions it may fly), orbits (`ORBITS`, `planOrbit`), `plannedLaunch`, `windowOf`, `closuresOf`. No DOM |
+| `hashing/cola.ts` | `ColaScreen`: the screening itself, hashed or brute force (the check runs both); its header is the method |
+| `worker/colaJob.ts` | one job: lift-off times, the vehicle tracks, the reach filter, the catalogue sampled with SGP4 + Hermite (`SgpCatalogue`). Pure, so Node runs it in the check |
+| `worker/cola.worker.ts` | the worker: the catalogue once (`init`), then jobs in 40 ms slices, progress every 150 ms, `cancel` |
+| `features/launchWindows.ts` (+ `.css`) | the worker client (one queue, the planner's job first), the strip, the words under it, the planner |
+
+- **The rule** is the FAA's, 14 CFR 450.169 (cited in the code and in the small print under every
+  strip): (a) 200 km from an inhabitable object, 25 km from an active satellite, 2.5 km from
+  debris (spheres; the rule also allows a collision-probability test, which needs the
+  covariance public elements do not carry); (b)(2) and (d) from the moment the vehicle passes
+  150 km, for at least 3 hours after lift-off; (c) the object a launch is going to meet is not a
+  conflict (an ISS trip, from the listed orbit "ISS" or the planner's preset, does not count
+  what is at the station, `atStation`: the 'Space Stations' category within 0.6° of the
+  Station's inclination, less the "ISS OBJECT" small satellites let go from it; Tiangong
+  likewise). Kinds (`colaKind`): inhabitable is a station's modules and the crew vehicles (Soyuz,
+  Crew Dragon, Shenzhou), not the cargo craft or the ISS OBJECTs that the same category holds
+  (the first version counted those at 200 km, and they filled the lists with red); debris is the
+  Debris category, SATCAT types DEB and R/B, and payloads SATCAT lists as dead; everything else,
+  including objects with no facts, is a satellite (the stricter of the two; the UI says so).
+  A station's modules pass at one moment and distance: the closure list shows them as one line.
+- **Method** (`hashing/cola.ts` header): candidate lift-offs every 30 s (every 60 s past a 2 h
+  window; a window listed as instantaneous or missing is screened 30 min either side of T-0 and
+  says so; at most 4 h). Each candidate's vehicle is `planAscent` with that lift-off
+  (`ascentState`: the model climb in the inertial frame frozen at lift-off, then the coast),
+  screened from 150 km to T+3 h. The catalogue is stepped in ABSOLUTE time, 30 s a step, over
+  the union of all candidates' spans: each step's positions are worked out once for all
+  candidates and filed in two `SpatialHash` grids (crewed stations: cell 200 + 6 + 19 km/s × 15 s
+  = 491 km; everything else: 25 + 6 + 285 = 316 km: the distance, a margin, and what two things
+  can close in half a step). Each candidate still flying queries its 27 cells; a pair is solved
+  for its straight-line closest approach within the step and kept under the distance + 6 km;
+  survivors are refined on exact positions (SGP4, `ascentState`) by golden section and the
+  step's edges, and the closest per (lift-off, object) is kept.
+- **What makes it fast enough**: the reach filter (an object whose perigee is above the climb's
+  highest point + distance + 75 km, or whose apogee is below 150 km − distance − 75 km, cannot
+  qualify and is not propagated at all: a climb to a 210 km parking orbit keeps about a hundred
+  objects, one into a 550 km shell three quarters of the catalogue), SGP4 only every 240 s with cubic Hermite between (position and velocity at
+  both ends; worst error 125 m in the check, inside the 6 km margin), and grids made once and
+  cleared each step.
+- **The proof** is `scripts/check-cola.mjs` (in `npm run check`): the rule's numbers; kinds;
+  analytic crossing orbits found at the right time and distance; a synthetic catalogue of 3,000
+  orbits where the hashed and brute-force screenings give identical conflicts; the REAL
+  catalogue (every 5th object and the stations) through the whole worker path (reach filter,
+  Hermite, hash) against brute force on direct SGP4 with no filter, for two launches: identical
+  conflicts; the Hermite error; the planner's and windows' helpers.
+- **Cost** (Dec 2026, the full catalogue of 19,572 objects, the worker's own code run in Node on
+  the owner's PC while a game was running; every window's card also prints its own counts):
+  a climb to a low parking orbit (200–220 km: the Station's, Starlink's insertion, a transfer
+  orbit) keeps about 100 objects in reach; a 2-hour window (241 lift-off times, about 590 steps,
+  170,000 hash lookups, 9,000 SGP4 runs) takes 0.3–0.8 s. A climb into a crowded shell (500–550
+  km at 53°, sun-synchronous, polar) keeps 13,700–14,600: 1.1–1.7 million SGP4 runs and 2.2–2.7
+  million pairs examined, where brute force would test about 2.5 billion, in 3–6.5 s for 2 hours.
+  In headless Edge drawing in software (which takes the processor from the worker) the same
+  windows took five to nine times as long. The strip fills in as each lift-off time is done, so
+  the first answers come at once.
+- **Then and now**: no second screening. The conflicts found are counted again without the
+  objects launched after `thenYear` (the catalogue's year − 10) and without the debris of
+  break-ups after it (`BREAKUPS`: Fengyun-1C 2007, Iridium 33 and Cosmos 2251 2009, Cosmos 1408
+  2021). Objects that have come down since are in neither count, so it understates the past;
+  the line's title says so.
+- **Planned launches** are ordinary `Launch` objects with a `plan` (inclination, insertion
+  height, south or not, the words of the basis), id `planned:…`; `planAscent` reads `plan`
+  before guessing from the orbit's name. `features/ascent.ts` keeps a planned launch being
+  watched (the service's list does not have it), never matches it with catalogue objects, and
+  its card says it was planned in Apsis.
+- **The pads** (`PADS`): coordinates from primary sources where there are any (SpaceX's Falcon
+  user's guide for the Florida and Vandenberg pads, the FCC filing for Starbase), otherwise the
+  source is named (`source`); the directions each may fly (`reach`, `reachSource`) are from the
+  ranges' own documents where published. An orbit a pad cannot fly screens the nearest edge of
+  what it can and says so ("97.6° is not flown from …"). A listed launch's pad takes a planner
+  pad's rules when within 0.3° of it (`padOfLaunch`).
+- **The look**: the strip is the accent for open, grey hatching for closed, red only where the
+  closure is a crewed station, white for T-0 or the chosen minute; no glow. Words are calm: when
+  half or more of a window is closed, one line says that fixed distances are the cautious form
+  of the rule (a crowded shell, held for three hours, closes most of it). Never write it as danger.
+- **Limits**: the catalogue is CelesTrak's active list and four debris clouds, not every tracked
+  object; spheres only (no ellipsoids); a listed launch is screened only when its time is known to
+  the minute and it is within 14 days of the elements' epoch, and its card warns when the
+  elements will be more than two days old at lift-off.
 
 ## Second polish pass (Nov 2026): what was added and the rules it brought
 

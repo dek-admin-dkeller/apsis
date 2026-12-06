@@ -686,6 +686,7 @@
               <h3 class="group-label">Study</h3>
               <div class="tool-item" data-tool="constellations" data-label="Constellations"><button class="row" type="button" data-open="constellations" data-earth><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 17 4-7 6 3 4-7"/><circle cx="5" cy="17" r="1.2"/><circle cx="9" cy="10" r="1.2"/><circle cx="15" cy="13" r="1.2"/><circle cx="19" cy="6" r="1.2"/></svg><span class="row-name">Constellations</span><span class="row-v"></span></button></div>
               <div class="tool-item" data-tool="growth" data-label="Growth by year"><button class="row" type="button" data-open="growth" data-earth><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M11 20V5M17 20v-7M21 20H3"/></svg><span class="row-name">Growth by year</span><span class="row-v"></span></button></div>
+              <div class="tool-item" data-tool="windows" data-label="Launch windows"><button class="row" type="button" data-open="windows" data-earth title="Which minutes of a launch window keep clear of what is in orbit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h4M10 17h3M17 17h4M8 13l3-6 3 6"/><path d="M11 7V4"/></svg><span class="row-name">Launch windows</span><span class="row-v"></span></button></div>
               <div class="tool-item" data-tool="contacts" data-label="Contact timeline"><button class="row" type="button" id="contacts-open" data-earth title="When your ground stations can see your starred objects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h8M9 12h11M5 17h9"/></svg><span class="row-name">Contact timeline</span><span class="row-v"></span></button></div>
               <div class="tool-item" data-tool="catalogue" data-label="Spacecraft catalogue"><button class="row" type="button" id="gallery-open" title="Every 3D model, to turn and look at"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/></svg><span class="row-name">Spacecraft catalogue</span><span class="row-v" id="gallery-count"></span></button></div>
               <h3 class="group-label">Build</h3>
@@ -699,6 +700,10 @@
             <details class="sec" name="menu-tools" data-section="growth" data-feature>
               <summary>Growth by year</summary>
               <div id="growth-body"></div>
+            </details>
+            <details class="sec" name="menu-tools" data-section="windows" data-feature>
+              <summary>Launch windows</summary>
+              <div id="windows-body"></div>
             </details>
             <details class="sec" name="menu-tools" data-section="designer" id="designer">
               <summary>Designer</summary>

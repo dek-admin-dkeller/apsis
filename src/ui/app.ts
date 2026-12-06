@@ -53,7 +53,7 @@ export type SectionName =
   | 'watchlist' | 'notable' | 'type' | 'orbit' | 'appearance' // Explore, at the Earth
   | 'tonight' | 'launches' | 'changes' | 'newest' | 'trains' | 'lowest' // Live
   | 'flybys' | 'fireballs' | 'showers' | 'dsn' // Live, beyond Earth orbit
-  | 'constellations' | 'growth' | 'designer' // Tools
+  | 'constellations' | 'growth' | 'windows' | 'designer' // Tools
   | 'dome'; // the dome's own panel
 
 /**
