@@ -70,6 +70,12 @@ export interface PlacesHost {
   hoverCard(): boolean;
   /** The card has just been opened (phones: it starts at the sheets' normal height, as the inspector does). */
   cardOpened(): void;
+  /**
+   * Something with a card has been chosen (a craft, a landing site, a world from a list). A phone
+   * shows one sheet at a time and hides the card while a menu's sheet is open (mobile.css), so the
+   * host puts that sheet away, as choosing a satellite does at the Earth.
+   */
+  cardChosen(): void;
   /** Switch the screening cells on or off (one switch for the tracker and every place). */
   setGrid(on: boolean): void;
   toast(text: string): void;
@@ -1070,6 +1076,7 @@ export class Places {
 
   /** Look at one craft, wherever it is: in its body's place, or on the solar system if it is out between the planets. */
   showCraft(craft: Craft): void {
+    this.host.cardChosen(); // before the journey there: a phone's open sheet would hide both it and the card
     if (craft.motion.type === 'surface' && !craft.site) void loadRovers().then(() => this.placeRovers()); // stand it at the end of its path
     const target: Target = { kind: 'craft', craft };
     // An asteroid can only be shown around its pass: go to a little before its closest moment.
@@ -1088,6 +1095,7 @@ export class Places {
   private pick(view: SpaceView, target: Target | null): void {
     if (!view.where || (this.busy && view !== this.view(this.spot))) return;
     view.setFocus(target, this.host.time());
+    if (target) this.host.cardChosen();
     if (target) this.show(target);
     else if (view === this.place && !this.host.isPhone()) this.show({ kind: 'body', body: BODIES[this.hereBody] });
     else this.show(null);

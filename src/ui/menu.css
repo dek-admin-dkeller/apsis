@@ -20,7 +20,7 @@
 
 /* ================================================================ 1. the menus' pieces */
 
-.is-filtered { display: none !important; }
+.is-filtered-out { display: none !important; }
 
 /* ---- a row: an icon, a name, a short figure (Live, Tools, Help, Explore) ---- */
 .menu-list { display: grid; grid-template-columns: minmax(0, 1fr); }

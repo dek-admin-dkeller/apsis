@@ -36,6 +36,8 @@ import { $, fmt, fmtKm, fmtKmS, fmtPerHour, getClockZone, getUnits, type Units }
 const EARTH_RADIUS_KM = 6371;
 const DEG = 180 / Math.PI;
 const SAMPLES_PER_ORBIT = 120;
+/** Real milliseconds between two searches for passes while the clock keeps leaving the list (rewind, a fast clock). */
+const PASS_REST_MS = 3000;
 type Tab = 'live' | 'orbit' | 'passes' | 'record';
 
 export interface InspectorHandlers {
@@ -155,6 +157,7 @@ export class Inspector {
   private seriesNow = 0; // sim time the series was built around
   private passes: Pass[] = [];
   private passesAt = NaN; // sim time the pass list was computed for
+  private passesWorkedAt = -Infinity; // performance.now() of that search (it is not repeated within PASS_REST_MS)
   private shownPass = 0;
   private lastFast = -Infinity;
   private lastSlow = -Infinity;
@@ -474,9 +477,15 @@ export class Inspector {
    */
   private refreshPasses(simTime: number, observer: Observer, look: Look | null): void {
     if (!this.sat || !this.satrec) return;
-    const stale = Number.isNaN(this.passesAt) || simTime < this.passesAt - 1000
-      || simTime - this.passesAt > 6 * 3.6e6 || (this.passes[0] && simTime > this.passes[0].endMs);
-    if (stale) {
+    // A new object, a moved station or a jump (`passesAt` is NaN): search at once.
+    const fresh = Number.isNaN(this.passesAt);
+    // The clock has left what the list covers: before its start, six hours on, or the first pass over.
+    const left = simTime < this.passesAt - 1000 || simTime - this.passesAt > 6 * 3.6e6 || (!!this.passes[0] && simTime > this.passes[0].endMs);
+    // A clock that runs backwards, or very fast, leaves it again at once, and this is called five
+    // times a second from the Live tab: the search (48 hours of SGP4 steps) then waits its turn.
+    const now = performance.now();
+    if (fresh || (left && now - this.passesWorkedAt >= PASS_REST_MS)) {
+      this.passesWorkedAt = now;
       this.passesAt = simTime;
       this.passes = findPasses(this.satrec, observer, simTime);
       this.shownPass = 0;

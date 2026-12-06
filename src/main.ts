@@ -245,6 +245,9 @@ const places = new Places({
   drift: () => store.settings.earthDrift || spaceTour.isPlaying, // the autoplay always turns slowly round each world
   hoverCard: () => store.settings.hoverCard,
   cardOpened: () => sheets.reset(),
+  cardChosen: () => {
+    if (isPhone() && openPanelName !== null) openPanel(null); // one sheet at a time on a phone: the card, not the menu it was chosen from
+  },
   figures: () => sky.constellations,
   match: matchScore,
   jumpTo: (timeMs) => jumpTo(timeMs),
@@ -645,6 +648,7 @@ const sidebar = new Sidebar({
   away: () => places.elsewhere,
   toEarth: () => places.visit('earth'),
   openPanel: (name) => openPanel(name),
+  closePanel: () => openPanel(null),
 });
 for (const button of document.querySelectorAll<HTMLElement>('.rail-btn[data-panel], .m-pill[data-panel]')) {
   button.addEventListener('click', () => togglePanel(button.dataset.panel as PanelName));
@@ -726,14 +730,20 @@ $('mp-about').addEventListener('click', () => {
 // command) opens it.
 {
   const field = $<HTMLInputElement>('search');
+  const chip = $('search-filter');
   const showSearch = (on: boolean) => document.body.classList.toggle('m-search-open', on);
+  // The field is in use while it has the focus, holds text, or shows the chip of a chosen type.
+  const inUse = () => document.activeElement === field || field.value !== '' || !chip.classList.contains('is-hidden');
   field.addEventListener('focus', () => showSearch(true));
   field.addEventListener('blur', () => {
     // (A moment later: a tap on a suggestion blurs the field before it lands.)
-    window.setTimeout(() => {
-      if (document.activeElement !== field && field.value === '' && $('search-filter').classList.contains('is-hidden')) showSearch(false);
-    }, 180);
+    window.setTimeout(() => showSearch(inUse()), 180);
   });
+  // The chip can go with no blur at all ("Show everything", Explore's reset, the logo): the field
+  // steps back then too. It used to stay over the capsule, empty, and the idle dim never returned.
+  new MutationObserver(() => {
+    if (!inUse()) showSearch(false);
+  }).observe(chip, { attributes: true, attributeFilter: ['class'] });
   $('m-search').addEventListener('click', () => {
     showSearch(true);
     search.focus();
@@ -2185,7 +2195,11 @@ const gallery = new Gallery({
     const asked = byKind.asked.get(kind) ?? 0; // asked again, it shows the next one
     byKind.asked.set(kind, asked + 1);
     if (landing.showing) landing.enter();
-    select(list[asked % list.length]);
+    const sat = list[asked % list.length];
+    // An object of the Earth's catalogue is shown at the Earth: from another world, go there first
+    // (away from it the tracker's card is not on the page, and nothing appeared to happen).
+    if (places.elsewhere) void places.visit('earth').then(() => { if (!places.elsewhere) select(sat); });
+    else select(sat);
   },
 });
 // The Tools menu's row says how many models there are (the real number).

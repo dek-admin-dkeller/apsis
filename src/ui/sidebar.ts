@@ -33,6 +33,8 @@ export interface SidebarHost {
   toEarth(): Promise<void>;
   /** Bring one of the sidebar's panels forward. */
   openPanel(name: MenuPanel): void;
+  /** Put the open panel away (Escape in a filter field that is already empty). */
+  closePanel(): void;
 }
 
 const PINS_KEY = 'apsis.pins';
@@ -262,14 +264,14 @@ export class Sidebar {
       if (panel.id === 'panel-tools') {
         for (const tool of panel.querySelectorAll<HTMLElement>('.tool-item')) {
           const on = match(`${tool.dataset.label} ${tool.textContent}`);
-          tool.classList.toggle('is-filtered', !on);
+          tool.classList.toggle('is-filtered-out', !on);
           if (on) shown++;
         }
         // A group's heading goes with its tools.
         for (const label of panel.querySelectorAll<HTMLElement>('.menu-list > .group-label')) {
           let any = false;
-          for (let next = label.nextElementSibling; next && next.classList.contains('tool-item'); next = next.nextElementSibling) any ||= !next.classList.contains('is-filtered');
-          label.classList.toggle('is-filtered', !any);
+          for (let next = label.nextElementSibling; next && next.classList.contains('tool-item'); next = next.nextElementSibling) any ||= !next.classList.contains('is-filtered-out');
+          label.classList.toggle('is-filtered-out', !any);
         }
         panel.querySelector('.menu-empty')?.classList.toggle('is-hidden', shown > 0);
       } else {
@@ -280,21 +282,27 @@ export class Sidebar {
           const tiles = group.querySelectorAll<HTMLElement>('.layer-tile');
           for (const tile of tiles) {
             const on = match(`${label.textContent} ${tile.textContent}`);
-            tile.classList.toggle('is-filtered', !on);
+            tile.classList.toggle('is-filtered-out', !on);
             any ||= on;
           }
           if (tiles.length === 0) any = match(`${label.textContent} ${group.textContent}`); // a choice, not switches (Names)
-          label.classList.toggle('is-filtered', !any);
-          group.classList.toggle('is-filtered', !any);
+          label.classList.toggle('is-filtered-out', !any);
+          group.classList.toggle('is-filtered-out', !any);
         }
       }
     };
     field.addEventListener('input', apply);
     field.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || field.value === '') return;
+      if (event.key !== 'Escape') return;
       event.stopPropagation(); // Escape empties the field first; a second one closes the menu
-      field.value = '';
-      apply();
+      if (field.value !== '') {
+        field.value = '';
+        apply();
+        return;
+      }
+      // (The window's own Escape ignores keys typed in a text field, so it is done here.)
+      field.blur();
+      this.host.closePanel();
     });
   }
 }
