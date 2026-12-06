@@ -908,8 +908,12 @@ If a module needs to know something `App` cannot tell it, add a getter.
 
 The owner's condition for splitting the code: nothing may ever wait on a download at the moment
 it is used. So:
-- three.js and satellite.js are chunks of their own (`manualChunks`): they rarely change, so a
-  returning visitor re-downloads only the app's code after a deploy.
+- three.js and satellite.js are chunks of their own (`codeSplitting` groups): they rarely change,
+  so a returning visitor re-downloads only the app's code after a deploy.
+- Everything the first file needs that a feature module imports too (the 3D models, the
+  inspector, the ephemerides, `dom.ts`…) is ONE chunk, `shared` (the `$initial` tag, shared by
+  at least two importers). Left alone the bundler made a file for each set of importers, and
+  the page asked for eighteen scripts before it could start (Dec 2026 speed pass: now four).
 - The feature modules are `import()`ed in parallel as soon as `main.ts` runs (`FEATURES`) and
   installed together, in order, when all have arrived — long before the home page or loading
   screen lets anyone reach them. Because they can arrive after the catalogue, `onCatalog`,

@@ -13,7 +13,15 @@ export default defineConfig({
   //     app, so after a deploy a returning visitor downloads only the app's own code again;
   //   - the optional features (src/features/), fetched in parallel straight after start-up by
   //     main.ts (dynamic imports) and installed the moment they arrive;
-  //   - a few on-click pieces (the QR code, the contact timeline) fetched in idle moments.
+  //   - a few on-click pieces (the QR code, the contact timeline) fetched in idle moments;
+  //   - "shared": every module that the first file needs AND a feature imports too (the 3D
+  //     models, the inspector, the ephemerides, dom.ts…). Left to itself the bundler made one
+  //     file for each different set of importers, and the page asked for eighteen scripts at
+  //     once before it could start, half of them under 3 kB (a speed pass, Dec 2026). They are
+  //     all needed before the first frame anyway, so one file costs nothing in laziness. The
+  //     `$initial` tag keeps it to what the first file loads: a group without it pulled modules
+  //     only a feature uses into the start (and, tried with manualChunks, three.js into the
+  //     features).
   //
   // cssTarget: stylesheets write `backdrop-filter` only; naming real browsers here makes the
   // minifier add `-webkit-backdrop-filter` for Safari before 18. The two used to be written side
@@ -25,12 +33,14 @@ export default defineConfig({
     target: 'es2022',
     cssTarget: ['chrome111', 'firefox111', 'safari15'],
     chunkSizeWarningLimit: 900,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('/node_modules/three/')) return 'three';
-          if (id.includes('/node_modules/satellite.js/')) return 'sgp4';
-          return undefined;
+        codeSplitting: {
+          groups: [
+            { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 2 },
+            { name: 'sgp4', test: /node_modules[\\/]satellite\.js[\\/]/, priority: 2 },
+            { name: 'shared', tags: ['$initial'], minShareCount: 2, priority: 1 },
+          ],
         },
       },
     },
