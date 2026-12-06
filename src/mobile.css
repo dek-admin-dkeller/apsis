@@ -263,8 +263,11 @@
   .clock-state { display: block; max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px/14px var(--font-ui); color: var(--warm); }
   .clock-state:empty { display: none; }
   .timebar #clock-input { width: 190px; min-width: 0; height: 40px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--lift); font: 500 16px var(--font-ui); }
-  #m-speed { flex: none; display: block; height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--lift); color: var(--text); font: 600 15px var(--font-ui); white-space: nowrap; }
-  .timebar[data-direction='back'] #m-speed { background: rgba(226, 170, 96, 0.16); color: var(--warm); }
+  /* The speed: a 36 px chip drawn inside a 44 px target. */
+  #m-speed { position: relative; z-index: 0; flex: none; display: block; min-width: 44px; height: 44px; padding: 0 12px; border: 0; background: none; color: var(--text); font: 600 15px var(--font-ui); white-space: nowrap; }
+  #m-speed::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border-radius: 999px; background: var(--lift); }
+  .timebar[data-direction='back'] #m-speed { color: var(--warm); }
+  .timebar[data-direction='back'] #m-speed::before { background: rgba(226, 170, 96, 0.16); }
   .timebar .now { flex: none; display: flex; align-items: center; min-width: 0; height: 44px; padding: 0 8px; border: 0; border-radius: 999px; background: none; color: var(--text); font: 600 15px var(--font-ui); }
   .timebar .now.is-live::before { width: 8px; height: 8px; margin-right: 6px; background: var(--accent); }
   .timebar .now:not(.is-live) { height: 36px; margin-left: 4px; padding: 0 12px; background: rgba(226, 170, 96, 0.16); color: var(--warm); }
@@ -456,7 +459,7 @@
   .timebar.is-open #m-speed { display: none; }
   .timebar.is-open #speeds { grid-area: speeds; display: flex; justify-content: space-between; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); }
   .timebar.is-open #speeds button { flex: 1 1 0; min-width: 0; padding: 0 4px; }
-  .timebar.is-open .clock { grid-auto-flow: row; height: auto; padding: 2px 4px; }
+  .timebar.is-open .clock { grid-auto-flow: row; height: auto; min-height: 44px; padding: 2px 4px; }
   .timebar.is-open .clock-meta { display: flex; gap: 0; font: 500 12px/1.3 var(--font-ui); color: var(--muted); }
   .timebar.is-open .clock-meta > span:first-child::after { content: ','; margin-right: 4px; }
   .timebar.is-open .clock-state { max-width: none; }

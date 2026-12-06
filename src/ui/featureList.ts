@@ -146,9 +146,10 @@ export const FEATURES: FeatureGroup[] = [
     title: 'On a phone',
     summary: 'The same tracker, made for a small screen and for pointing at the sky.',
     items: [
-      { name: 'Hold it up to the sky', text: 'The sky button fills the screen with what is overhead in the direction the phone is pointing. Tap anything for a small card saying what it is.', fresh: true },
-      { name: 'One pill between worlds', text: 'A small “‹ Earth ›” in the middle of the tab bar: tap it for the whole solar system, swipe it (or tap ‹ ›) for the next world, swipe it up for every world at once. A two-finger tap on the picture goes up a level.', fresh: true },
-      { name: 'Built around the globe', text: 'Few controls on screen, and panels you can drag out of the way.' },
+      { name: 'Hold it up to the sky', text: 'Sky, in the place pill at the Earth, fills the screen with what is overhead in the direction the phone is pointing. Tap anything for a small card saying what it is.', fresh: true },
+      { name: 'One pill between worlds', text: 'The pill at the bottom right says where you are. Tap it for this place’s views and for every world as a small globe. A two-finger tap on the picture goes up a level.', fresh: true },
+      { name: 'Time in a pill', text: 'Play or pause, the clock, the speed and Live in one small pill. Tap the clock for the scrubber, the date and every speed.', fresh: true },
+      { name: 'Built around the globe', text: 'The same five menus as a tab bar at your thumb, sheets you can drag out of the way, and controls that fade when the picture is left alone.' },
     ],
   },
 ];
@@ -225,7 +226,8 @@ export const HOW: Record<string, string> = {
   'Notifications': 'Live → Notifications',
   'Meteor showers': 'Live → Meteor showers',
   'Deep Space Network': 'Live → Deep Space Network',
-  'Hold it up to the sky': 'Sky button, on a phone',
-  'One pill between worlds': 'Tab bar, on a phone',
+  'Hold it up to the sky': 'Place pill → Sky, on a phone',
+  'One pill between worlds': 'Place pill, on a phone',
+  'Time in a pill': 'Time pill, on a phone',
   'Built around the globe': 'On a phone',
 };

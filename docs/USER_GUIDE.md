@@ -28,7 +28,7 @@ search and the path of where you are. Down the left: one column of menus, **Expl
 are there at the Earth, at every other world and on the solar system. The selected object's card
 is on the right, the time capsule (with the tools you pin to it) at the bottom, and a line of
 plain words under everything says where the camera is, how many objects are shown and how old
-the tracking data is. A phone keeps its own layout: a search pill, a tab bar and bottom sheets.
+the tracking data is. A phone has the same menus in its own layout: a tab bar, two pills above it and sheets (see [On a phone](#on-a-phone)).
 
 ## Getting around
 
@@ -91,7 +91,7 @@ Launches, passes, sky events and the live feeds, all in the Live menu.
 
 | What | How |
 | --- | --- |
-| Live and coming up | the top of the **Live** menu (on a phone, in the menu): spacecraft a Deep Space Network dish is talking to now, a launch in flight or about to lift off, an active meteor shower, then the next launches, asteroid and shower peak. A dot on the Live button while anything is going on, and a count of what is unusual; each row goes to it |
+| Live and coming up | the top of the **Live** menu: spacecraft a Deep Space Network dish is talking to now, a launch in flight or about to lift off, an active meteor shower, then the next launches, asteroid and shower peak. A dot on the Live button while anything is going on, and a count of what is unusual; each row goes to it |
 | Notifications | opt-in, the switch at the foot of Live: a browser notification when an alert starts (launch, eclipse, close asteroid, Station overhead), once each |
 | Upcoming launches | Live → **Launches**: what is due to go up next, who is launching it and from where, with a countdown; the pads are marked on the globe and a click flies to one |
 | Launch climbs | every launch with a known pad and minute (or, once it has flown, a time listed only to the hour, which the card then says) is drawn rising from its pad to orbit on an ESTIMATED path (pad, time and target orbit; no one publishes a rocket's live position), with T+, height, speed and stage, **Follow**, and a quiet **Webcast** / **Recording** link only when Launch Library lists one. In the launches list: **Preview / Watch / Replay the climb** (the clock moves to lift-off). A failed launch is drawn up to the moment it was lost when the reported cause says when (then a burst), otherwise not flown at all, and its card gives the cause; a partial failure flies and says so. Escape closes the card; pressing Live lets the camera go; each launch, in the list and on its card, links to its page on Space Launch Now (The Space Devs). Pointing at a rocket shows a small preview; clicking it (or choosing the launch in the bell, which also follows it) opens its **card**: the photo, the mission's goal, mission time, height, speed, time to orbit, the climb's milestones and how long it is shown, then Mission and Record tabs and every link. **Layers → Live launches** turns the rockets and paths off |
@@ -139,7 +139,7 @@ Standing under the real sky, or riding along with a spacecraft.
 | Sky view (`4`) | the **Sky** button among the views on the left: stand at the ground station and watch objects cross overhead |
 | Ride along (`V`) | from the inspector: sit on the selected object and look out from it. Drag to look around, scroll to zoom |
 | Your location | Apsis asks once whether it may show where you are; **My location** in Explore does the same at any time. Only after a yes does the browser's own permission prompt appear. You are then a green dot, and passes and the sky view use that spot |
-| Point your phone | on a phone, the round sky button asks where you are (and, on an iPhone, for the motion sensors), then fills the screen with the sky: hold the phone up and it shows what is overhead in that direction. A faint cross in the corner closes it |
+| Point your phone | on a phone, **Sky** (tap the place pill, bottom right, at the Earth) asks where you are (and, on an iPhone, for the motion sensors), then fills the screen with the sky: hold the phone up and it shows what is overhead in that direction. A faint cross in the corner closes it |
 
 ## Presenting and sharing
 
@@ -159,8 +159,9 @@ The phone layout and the gestures it adds.
 
 | What | How |
 | --- | --- |
-| Phones | below 760 px the layout is built around the globe: a search field, two round buttons (sky view, and a menu: the four views as a row of icons, then autopilot, time and speed, location and share), a short four-tool tab bar, and sheets that rest on the tab bar and can be dragged to any height or tucked away. There is no time bar on a phone; a small chip appears only while time is not running live. Left alone, once the globe starts its slow turn the controls dim until they are barely there and come back at the next touch. It can be added to the home screen and then runs full screen like an app |
-| Phones: worlds | one pill in the middle of the tab bar, "‹ Earth ›" (it replaces the path at the top on a phone): tap it for the whole solar system (on the solar system: go in to the world beside you, or open the list); swipe it or tap ‹ › for the next world outwards; swipe it up or hold it for a sheet of every world as a small globe, with the moons of the planet you are at. A two-finger tap on the picture goes up a level, like Escape |
+| Phones | below 760 px the layout is built around the globe. At the top, one capsule: the mark, the path ("Solar system / Earth"), search and share. At the bottom, the tab bar: **Explore**, **Live**, **Tools**, **Layers** and **More** (Monitor, Settings, Help). Each opens a sheet that floats above the bar; drag it by its top to any height, or down to tuck it away. Left alone, once the globe starts its slow turn the controls dim until they are barely there, then go, and come back at the next touch. It can be added to the home screen and then runs full screen like an app |
+| Phones: time | the small pill above the tab bar, on the left: play or pause, the clock, the speed (tap it for the other speeds) and **Live**. When the clock is not the present the time turns amber, the words under it say how far it is ("Paused, 4 min ahead") and **Now** brings it back. Tap the clock for the full controls: the day-long scrubber, the steps, the date and every speed |
+| Phones: places | the pill on the right says where you are. Tap it for this place's views (at the Earth: Earth, Low orbit, GEO ring, Sky, Moon), "About" the world you are at (its card), and every world as a small globe, with the moons of the planet you are at and the whole solar system first. A two-finger tap on the picture goes up a level, like Escape |
 | Phones: sky view | tap a satellite, the Sun, the Moon, a planet, a named star or a constellation for a small card; it closes after 8 s or at the next tap |
 | The real sky | the sky behind every view is the real one: 15,556 stars to magnitude 7.0 from the HYG database, each in its measured colour and moved by its own proper motion to the date on the clock; the 88 constellations as the IAU draws them (**Layers → Constellations**), their official boundaries (**Layers → Constellation borders**, off at first) and names (**Names in the sky**); and the Milky Way from ESA's Gaia map. In the tracker the whole sky is turned to the date (precession), so a star is within 0.01° of where an almanac puts it, and the Sun, Moon and planets are placed from the same ephemeris as the solar system. The stars fade in a moment after the globe appears. Sources and accuracy: [DATA.md](DATA.md#the-sky) |
 

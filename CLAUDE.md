@@ -89,7 +89,7 @@ Node ≥ 22.18 (the bench imports `.ts` files directly; `erasableSyntaxOnly` kee
 - A UI module owns its DOM ids and exposes a small class; `src/main.ts` creates every module
   and wires them with callbacks ("host"/"handlers" objects). Modules do not import `main.ts`.
 - CSS: `src/style.css` (desktop, design tokens on `:root`), `src/mobile.css` (≤ 760 px and
-  touch; later sections override earlier ones — section 6 is the current phone look), and a
+  touch; rewritten for 1.0.3, its header lists the sections), and a
   few feature stylesheets imported by their own module (`tour.css`, `cinema.css`,
   `designer.css`, `constellations.css`, `contacts.css`, `crew.css`, `firstPerson.css`,
   `launch.css`, `gallery.css`).
@@ -431,39 +431,57 @@ Settings are generic: any control with `data-setting="name"` edits `Settings[nam
 in `settings.ts`, a control in `index.html` (a `.layer-tile` with an icon if it is a layer, a
 `.row-toggle` in Settings otherwise), and apply it in `applySettings()` in `main.ts`.
 
-Phones (≤ 760 px, `src/mobile.css`; the 1.0.3 redesign has not reached them yet, so the old
-layout stands, in the new colours and type): floating search pill, round buttons on the right edge
-(views menu, share), a floating 4-item tab bar (the rail's Explore, Layers, Monitor and
-Settings; Live, Tools and Help open from the views menu), panels as rounded bottom
-sheets draggable by their header (`src/ui/sheet.ts` sets `--sheet`). `main.ts` shifts the
-camera's view offset up while a sheet is open. Section 7 of `mobile.css` is the current
-phone look (short, narrow tab bar; smaller round buttons); in the object sheet `#inspector`
-itself is the scroller there — the name and the tabs are `position: sticky`, the photo and
-switches scroll away. Section 8 joins an open sheet to the tab bar (the sheet rests on the
-bar, one outline, one glass); dragged fully down the sheet is "tucked" (22 px: only its grip,
-class `sheet-tucked` on `<html>`), leaving the tab bar. `sheet.ts`'s `COLLAPSED` and
-`tallest` must match the `min-height` and offsets in `mobile.css`.
+Phones (≤ 760 px, `src/mobile.css` section 2; the 1.0.3 "Sidebar" design's phone board,
+`c2-phone`). At rest the picture carries three things:
+- the top capsule (`.topbar`): the mark, the path, and two round icons, search (`#m-search`)
+  and share. Search opens the ordinary field over the capsule (`m-search-open` on `<body>`,
+  `#m-search-close` puts it away); Explore's "Find an object" (`#m-find`) opens the same field.
+- the tab bar (`#hud > .rail`): Explore, Live (with the badge), Tools, Layers, More. More
+  (`#m-more`, `#panel-more`) is a short sheet with Monitor (its state copied from `#stat-pairs`
+  into `#m-monitor-state`), Settings and Help; its rows are `data-proxy` buttons that click the
+  column's own (hidden) buttons, so there is one handler for each.
+- two pills above the bar. Left, the time pill: the `.timebar` itself at phone size (play or
+  pause, the clock, one speed button `#m-speed` that opens `#speeds` above it, Now with the
+  live dot). While the clock is not the present the time is in the warning tone and
+  `#clock-state` says so in words ("Paused, 4 min ahead"); a paused pill drops the speed
+  button to make room. A tap on the clock opens the full time controls (`is-open` on the bar,
+  `m-time-open` on `<body>`: scrubber, steps, date, every speed) in place of both pills; a tap
+  elsewhere closes them. Right, the place pill (`#m-place`, written by `ui/worldStrip.ts`): the
+  place's globe and name. It opens `#panel-place`: this place's views (the same `data-view`,
+  `data-place-view` and `data-map-view` buttons; Sky view is `#m-sky` there), "About Mars"
+  (`#mp-about` → `places.showWorld()`: a world's own card is not opened on arrival on a phone,
+  deliberately, so this is where it is asked for) and every world (`#mp-worlds`). When the time
+  pill leaves less than 112 px the place pill keeps its globe only (`is-tight`, main.ts).
+The owner first asked for no time bar on a phone, then chose this design, which has the pill:
+keep it small, and keep the rest of the time controls out of sight until asked for.
 
-Phone chrome is deliberately minimal (the owner's rule: the globe is the feature, the
-interface stays out of its way): search pill, two round buttons (sky view, menu), the tab
-bar. There is NO time bar on a phone: `mobile.css` section 10 hides `.timebar` unless `<body>`
-has `m-time-open`, which follows the bar's own `is-open` class (menu → "Time and speed", the
-tour, tap elsewhere to close); `#m-time-chip` appears only while time is not live.
+Sheets (section 2e; `src/ui/sheet.ts` sets `--sheet`): every menu panel and every card floats
+above the pills, under the top capsule, draggable by its header, "tucked" to its grip when
+dragged down (class `sheet-tucked` on `<html>`). One sheet at a time. A sheet is a column: its
+head (and a card's tabs) fixed, ONE body scrolling under them (`.panel-body`, `.insp-body`);
+nothing in it is `position: sticky` (the sticky tabs let text show through behind them).
+`main.ts` (`updateViewShift`) moves the camera's view offset up while a sheet is open.
+`sheet.ts`'s `COLLAPSED`, `DEFAULT_SHARE`, `ABOVE` and `BELOW` repeat the tokens of section 2a
+(`--top`, `--dock-bottom`, `--sheet`): change them together. Every target is at least 44 px;
+key hints, pins, and the picture and video tools are hidden (no keyboard, nothing to pin to).
+
+Tablets and touch laptops (over 760 px, `pointer: coarse`; `mobile.css` section 1) get the
+computer's layout at a finger's size, with the key hints hidden. `menu.css` makes it fit: the
+column tightens under 860 px of height; the time capsule has a smallest form (container under
+400 px: play, clock, speed, Now); and up to 1000 px wide a card steps aside while the sidebar
+is open, and with a card alone the picture is centred in what the column and the card leave
+(`updateViewShift`). A phone held sideways is wider than 760 px and gets this layout too.
 
 Idle fade: while the globe drifts by itself (`rig.drifting`) and nothing has been touched,
 pressed or moved for 4 s, `updateRest()` in `main.ts` puts `ui-rest` on `<body>`. On a computer
 the top capsules, the menu column and the status line dim slightly (0.62, `style.css`; the owner asked for it to be
-subtle there); on a phone the search pill, round buttons and tab bar dim to 0.28 (`mobile.css`
-section 11; the owner asked for it fainter than half). Any `pointerdown`, `pointermove`, wheel
-or key removes it at once. Never while a panel, a menu, an overlay, the command bar, the time
-controls or the tour is open. Second step (the owner asked for it): `GONE_AFTER_MS` (the 2.6 s
-dim plus 5 s) after it began, `ui-gone` fades those bars (and the phone's path capsule) to nothing
+subtle there); on a phone the top capsule, the tab bar and both pills dim to 0.28 (`mobile.css`
+section 2i; the owner asked for it fainter than half). Any `pointerdown`, `pointermove`, wheel
+or key removes it at once. Never while a panel, a menu, an overlay, the command bar, the
+search, the speeds, the time controls or the tour is open. Second step (the owner asked for it): `GONE_AFTER_MS` (the 2.6 s
+dim plus 5 s) after it began, `ui-gone` fades them to nothing
 over ten seconds, then `visibility: hidden`, so an invisible button cannot be hit by accident;
 the same input brings everything back at once.
-
-Phone menu (`#m-views`, `mobile.css` section 12): the four views side by side as icons, then
-four actions as an icon list. It was nine equal lines of text. (There is no "search" or
-"command" entry: the search pill is always on screen.)
 
 "Visible tonight" on a phone is NOT in the Live menu (its row is hidden at phone width).
 It belongs to the full-screen sky view: `features/tonight.ts` adds a small faded eye button
@@ -471,7 +489,7 @@ beside that view's cross (`app.onSkyView`) and shows the same list as a sheet ov
 Tapping a pass there closes the sheet and moves the clock to just before the pass. On every
 screen the search first calls `app.useMyLocation()`, so the list is for where the visitor is.
 
-Phone sky view: the `#m-sky` button calls `skyFromPhone()` in `main.ts`, which asks for the
+Phone sky view: the `#m-sky` button (in the place pill's sheet, with the Earth's views) calls `skyFromPhone()` in `main.ts`, which asks for the
 location (and, on iOS, the motion sensors) straight from the tap, then enters the sky view
 with `sky-immersive` on `<body>`: `firstPerson.css` hides the whole interface and leaves only
 a faint close button (the banner's own Exit button, restyled), any message, and "Set north"
@@ -913,8 +931,8 @@ it is used. So:
   not the model's name.
 - **"In contact" links to its source**, NASA DSN Now (`DSN_NOW_URL` in `space/dsn.ts`): on a craft's
   card and in the bell's heading.
-- **Phones** (`ui/worldStrip.ts` + `worldStrip.css`): see "Third polish pass": one pill and a
-  sheet replaced the strip of worlds and `#m-system`. Tap targets in the space views are larger
+- **Phones** (`ui/worldStrip.ts` + `worldStrip.css`): one pill and a sheet replaced the strip of
+  worlds and `#m-system` (since 1.0.3 the place pill, see "Phones"). Tap targets in the space views are larger
   on phones (34 px; bodies 5 % grace).
 - **Sky view taps** (`skyTap` in `main.ts`): in `body.sky-immersive` a tap shows `.sky-card` beside
   what was tapped (a satellite within 26 px, else the Sun / Moon / a planet, else the nearest
@@ -967,7 +985,7 @@ like the rest of the product, with no scores or game screens.
   one came out as skewed slabs: "it looks bugged".)
 - **The top bar's "yours" chip** (`#yours`, `updateYoursChip` in main.ts): only while the designer's
   spacecraft or a collision's fragments exist; its name and state, a click to go to it, × to remove
-  everything. On a phone it sits under the search pill.
+  everything. On a phone it sits under the top capsule.
 - **Rewind replays it**: going back across the moment (rewind, a step back, a jump) brings the pair
   back, hides the fragments and reopens the close-approach view on them (`Designer.rewound`);
   going forward across it fires the flash again. After an impact the button reads "Watch it again".
@@ -1005,7 +1023,7 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
   the GEO ring → the solar system → MRO → Webb → the question the scenes answer. Captions read
   live figures (`OverviewFacts`); → / ← move between stops, any other input stops it. The
   menus fade out as the Earth's autopilot's do (`body.touring`, through `host.hideMenus`: top
-  bar, rail, time bar, status line, the left dock, the phone's round buttons, `#place-hud`), but
+  bar, rail, time bar, status line, the left dock, the phone's pills, `#place-hud`), but
   the CARDS stay (the inspector, `#place-card`): the debris, MRO and Webb stops are about what a
   card says. On a touch screen the hints of both tours say "tap anywhere to stop" (no keys there).
   `moving()` must not count the tracker's camera while away (it is not updated there and its
@@ -1042,21 +1060,19 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
 
 - **Phones move between worlds with ONE pill** (`ui/worldStrip.ts`, `worldStrip.css`; the class is
   still `WorldStrip`). The owner found the path at the top ("tap Solar system, tap again") and the
-  90 px strip of planet chips fiddly and in the way, and asked for a modern app feel with gestures
-  and as little on screen as possible; a research pass over Apple Maps, Google Earth, NASA Eyes and
-  Sky Guide gave the design. On a phone `#path` is hidden and the pill (`#m-worlds`) is the MIDDLE
-  ITEM OF THE TAB BAR (moved into `#hud > .rail`, CSS `order` puts Objects · Layers · pill ·
-  Monitor · Settings; it first floated above the bar and the owner asked for one bar), everywhere
-  including the tracker, and says where you are: tap = the WHOLE solar system
-  in one move (`places.visitSystem`); on the solar system tap = go in to the world beside you, or
-  open the sheet; swipe it or ‹ › = next / previous world outwards (`ORDER`); swipe up or hold =
-  the sheet of worlds (grid of `_s` globes, the current planet's moons in a row; swipe down,
-  the scrim or Escape closes it; a choice goes all the way in via `places.goBody`). A two-finger
+  90 px strip of planet chips fiddly and in the way, and asked for a modern app feel and as little
+  on screen as possible. Since 1.0.3 it is the place pill at the right above the tab bar
+  (`#m-place`; before that `#m-worlds`, the middle item of the tab bar, with swipes and ‹ ›, which
+  the Sidebar design dropped): it says where you are, and a tap opens the place's sheet
+  (`#panel-place`): the views, the place's card, and a grid of every world as an `_s` globe with
+  the moons of the planet you are at (`#mp-worlds`; a choice closes the sheet and goes all the
+  way in via `places.goBody`, the first tile is the whole solar system). The path is back in the
+  top capsule on a phone as well. A two-finger
   tap on the canvas (both fingers up within 260 ms, moved < 12 px) = up a level (Escape). Every
   gesture has a visible equivalent: do not add gestures that have none, and never claim
   full-screen sideways swipes or the screen edges (the one-finger drag turns the camera; the
-  edges belong to the browser and the OS). It hides for a panel, an object's or craft's card, a
-  close approach, the time controls, the sky view, and while browsing a search.
+  edges belong to the browser and the OS). It hides for the full time controls, the sky view,
+  and while browsing a search.
 - **Journeys queue** (`Places.travel`): a journey asked for while another is under way is kept
   (latest wins) and run when the camera is free, instead of being dropped. **The Earth as a place**
   is reached straight from the solar system (`fromMap(body, farEarth)`): searching Wind or Webb
@@ -1093,7 +1109,7 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
   per note. The notifications switch is the panel's foot. The list is drawn only while the panel is on
   screen (a MutationObserver on the panel's class).
 - **Browsing a searched type** (`ui/searchBrowse.ts`): choosing a Types row also opens a bar at the
-  bottom, just above the resting time pill (raised over the open bar; under the search pill on a
+  bottom, just above the resting time pill (raised over the open bar; under the top capsule on a
   phone), stepping through the objects (working craft first, then oldest first):
   ‹ ›, ← →, a swipe on the bar. "Done" / Escape clears the filter and keeps the object selected.
 - **The screening grid away from the Earth** was never on screen: `SpatialHash.forEachCell` hands
@@ -1185,8 +1201,8 @@ Enter always runs the best match overall.
   inspector's title, the hover card. Lists, name tags and the simulation keep `sat.name`.
 - `app.focusSearch(text?)` puts the cursor in the field (with text already typed, if given).
 - With nothing typed the field lists `EXAMPLES`, one of each kind; choosing one types it.
-- On a phone a row is two lines and the round buttons step aside while the list is open
-  (`mobile.css` section 14).
+- On a phone the field opens over the top capsule from its search icon (`mobile.css` section 2b)
+  and a row of the list is two lines.
 - `scripts/test-command.mjs` checks the grammar, the scorer, the index and the finder against
   the real catalogue. "james webber telescope" must keep finding "James Webb Space Telescope".
 
@@ -1454,8 +1470,7 @@ addresses, never a third party) whether a file has been published again, and tak
   `articleFor` (`data/wiki.ts`), else the object's own name tried once as a title
   (`wikiGuess`, through Wikipedia's query API so that a missing page is not an error in the
   console; accepted only if the article reads like one about something in space), else
-  "Search Wikipedia". On a phone the sheet's tabs pin under the name at `--insp-head`, which
-  `inspector.ts` keeps equal to the name block's real height.
+  "Search Wikipedia".
 - `ui/thumb.ts` shows a Wikipedia photo when the article's lead image is a photograph, else
   that render. A lead image is treated as a logo (never used as the photo) when more than
   12 % of its pixels are transparent, or, if its pixels cannot be read, when it is an `.svg`.
@@ -1655,9 +1670,11 @@ so the site works from any sub-path.
   ring, Earth and Moon: `app.view`) travel to the Earth first instead of doing nothing.
 - **Phones: the card of a world or craft is a sheet** like a satellite's (space.css, phones):
   dragged by its header (`#place-card > .insp-head` in `sheet.ts`), tucked to its grip, opened at
-  the normal height (`PlacesHost.cardOpened` → `sheets.reset()`), and one scrolling page with the
-  name and the tabs pinned (`--pc-head`, measured in places.ts). It was a fixed 46 % box whose
-  photo never scrolled away.
+  the normal height (`PlacesHost.cardOpened` → `sheets.reset()`), with the name and the tabs
+  fixed and the rest scrolling (`mobile.css` section 2e). It was a fixed 46 % box whose
+  photo never scrolled away. A world's and a craft's figures use the satellite card's parts
+  (`bigs()` and `rows()` in places.ts: `.bigs` for the large figures with the second unit small
+  underneath, `dl.rows` for the rest).
 - **Phones: How it works** has no full-screen button (it covered the next arrow), and the code
   scenes wrap their lines (hanging indent, a right gutter for the numbered markers).
 - **Headless Chrome leaves profiles behind**: `smoke.mjs` and `shots.mjs` delete theirs when

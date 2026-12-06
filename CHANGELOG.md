@@ -18,11 +18,24 @@ update.
 
 A new menu on a computer, the third step towards 1.1.0: the layout and where everything
 lives, the card of whatever is selected, the dome's controls and every other window in the
-new look. The phone layout follows in a later step; a phone keeps the layout it had, in the
-new colours and type.
+new look, and the same design on a phone and a tablet.
 
 ### Added
 
+- **A new phone layout.** One capsule at the top (the mark, the path, search and share) and
+  a tab bar at the thumb with the same menus as a computer: Explore, Live, Tools, Layers and
+  More (Monitor, Settings, Help). Each opens a sheet that floats above the bar and can be
+  dragged to any height or tucked away. The round buttons at the right edge and their menu
+  are gone; everything they held is in a menu or a pill.
+- **Phone: a time pill.** Play or pause, the clock, the speed and Live in one small pill. When
+  the clock is not the present it turns amber and says how far it is in words. A tap on the
+  clock opens the scrubber, the steps, the date and every speed.
+- **Phone: a place pill.** It says where you are and opens this place's views (Sky view among
+  the Earth's), the card of the world you are at, and every world as a small globe.
+- **Tablets.** The menu column fits a tablet on its side, the key hints are hidden on touch
+  screens, and on a narrow screen the card steps aside while the sidebar is open.
+- **A world's and a craft's card** show their distances and speeds as large figures, like a
+  satellite's card.
 - **The same menus at every place.** The column on the left (Explore, Live, Monitor, Tools,
   Layers, Settings, Help) is the same at the Earth, at every other world and on the solar
   system. The planetarium dome, the autopilot tour, pictures and video, the layers and the
