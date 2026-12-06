@@ -129,9 +129,11 @@ try {
 
   const started = Date.now();
   check(await open('#smoke'), 'the tracker starts', `${Math.round((Date.now() - started) / 1000)} s`);
-  check(await run(`return !!document.querySelector('.rail-btn[data-panel=live]') && !!document.getElementById('bell-dot') && !!document.getElementById('bell-list');`), 'the Live menu is there');
+  // Live is the bell in the time capsule (a phone keeps it as a tab); the dome has a button in the column.
+  check(await run(`return !!document.getElementById('bell') && !!document.getElementById('bell-dot') && !!document.getElementById('bell-list') && !!document.querySelector('.rail-btn[data-panel=dome]');`), 'the bell and the dome button are there');
   check(await run(`return document.querySelectorAll('.layer-tile').length > 20;`), 'the Layers panel is filled');
-  check(await run(`const live = document.querySelector('.rail-btn[data-panel=live]'); live.click(); await new Promise((r) => setTimeout(r, 800)); const ok = !document.getElementById('panel-live').classList.contains('is-hidden'); live.click(); return ok;`), 'the Live menu opens');
+  check(await run(`const bell = document.getElementById('bell'); bell.click(); await new Promise((r) => setTimeout(r, 800)); const pop = document.getElementById('bell-pop'); const ok = !pop.classList.contains('is-hidden') && pop.contains(document.getElementById('bell-list')); document.getElementById('bell-all').click(); await new Promise((r) => setTimeout(r, 800)); const live = !document.getElementById('panel-live').classList.contains('is-hidden') && pop.classList.contains('is-hidden'); document.querySelector('#panel-live [data-close-panel]').click(); return ok && live;`), 'the bell opens its popup, and "All live lists" the Live menu');
+  check(await run(`const dome = document.querySelector('.rail-btn[data-panel=dome]'); dome.click(); await new Promise((r) => setTimeout(r, 800)); const panel = document.getElementById('panel-dome'); const ok = !panel.classList.contains('is-hidden') && panel.contains(document.getElementById('dome-body')); dome.click(); return ok;`), 'the dome opens its panel');
 
   for (const [hash, expect] of [['#place=system', 'Solar system'], ['#place=mars', 'Mars'], ['#craft=roadster', 'Solar system']]) {
     const came = await open(hash);

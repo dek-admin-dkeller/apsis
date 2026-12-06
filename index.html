@@ -300,15 +300,21 @@
       </header>
 
       <!-- ============ the menu: a labelled column, joined to the sidebar it opens ============
-           Every menu has one button here, the same at every place: Explore, Live, Monitor, Tools,
-           Layers; this place's views; Settings and Help at the foot. A button shows its state (a
-           count on Live, "Off" or the number of close approaches on Monitor). -->
+           Every menu has one button here, the same at every place: Explore, the dome (a computer
+           only), Monitor, Tools, Layers; this place's views; Settings and Help at the foot. A button
+           shows its state (a dot on the dome while one is on, "Off" or the number of close
+           approaches on Monitor). Live is the bell in the time capsule on a computer (#bell); a
+           phone's tab bar keeps it here, with the bell as its icon and the badge (features/bell.ts
+           moves #bell-dot between the two). -->
       <nav class="rail" aria-label="Menu">
         <button class="rail-btn" data-panel="objects" title="Explore: what is here, and finding it (O)">
           <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></span><span class="rail-name">Explore</span><kbd class="rail-key" aria-hidden="true">O</kbd>
         </button>
-        <button class="rail-btn" data-panel="live" title="Live: what is happening now and coming up">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6h5"/></svg><span id="bell-dot" class="bell-dot is-hidden"></span></span><span class="rail-name">Live</span>
+        <button class="rail-btn d-only" data-panel="dome" title="Planetarium dome: show this on a dome, from a second window or another computer">
+          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17a9 9 0 0 1 18 0zM7.5 17a4.5 4.5 0 0 1 9 0"/></svg></span><span class="rail-name">Dome</span>
+        </button>
+        <button class="rail-btn m-only" data-panel="live" title="Live: what is happening now and coming up">
+          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></svg><span id="bell-dot" class="bell-dot is-hidden"></span></span><span class="rail-name">Live</span>
         </button>
         <button class="rail-btn" data-panel="conj" title="Close-approach monitor (C switches the screening on and off)">
           <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg></span><span class="rail-name">Monitor</span><span class="rail-sub" id="stat-pairs">Off</span><i class="rail-badge is-hidden" id="rail-badge"></i><kbd class="rail-key" aria-hidden="true">C</kbd>
@@ -561,9 +567,12 @@
           </div>
         </section>
 
-        <!-- Live: what is happening, on the real clock. #bell-list is filled by features/bell.ts (Now,
-             Coming up); each row below opens its section in place of the list, with "Live" as the way
-             back (ui/sidebar.ts). A section is still one <details>, filled by its own module in
+        <!-- Live: what is happening, on the real clock. Each row opens its section in place of the list,
+             with "Live" as the way back (ui/sidebar.ts). On a computer the bell in the time capsule
+             opens a small popup (#bell-pop) with Now and Coming up, and its "All live lists" row opens
+             this panel. On a phone this is the Live tab's sheet, and it starts with Now and Coming up:
+             features/bell.ts fills #bell-list and moves it, and the notifications switch #live-foot,
+             between the popup and this panel as the layout changes (one element each, moved). A section is still one <details>, filled by its own module in
              src/features/ (the elements with ids ending in -body), and "open" still means the
              <details> is open. data-earth marks what exists only at the Earth: away from it the row
              carries a small Earth tag and choosing it goes there first. -->
@@ -635,6 +644,21 @@
           <footer class="panel-foot" id="live-foot"></footer>
         </section>
 
+        <!-- The planetarium dome (a computer only): its column button opens this panel, which holds the
+             dome's controls directly (features/dome.ts fills #dome-body). The section is still a
+             <details>, always open, so that `app.openSection('dome')` and the figure the module keeps
+             in its title work as for every other section; ui/sidebar.ts copies that figure to the
+             column button as its "on" dot. -->
+        <section class="panel is-hidden" id="panel-dome">
+          <header class="panel-head"><h2>Planetarium dome</h2><button class="icon-btn side-close" data-close-panel aria-label="Close the menu" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></header>
+          <div class="panel-body">
+            <details class="sec" data-section="dome" data-feature open>
+              <summary>Planetarium dome</summary>
+              <div id="dome-body"></div>
+            </details>
+          </div>
+        </section>
+
         <!-- Tools: show it, study it, build in it. A row either opens its section in place (data-open) or
              IS the button that does the thing (#autopilot, #shot, #record, #contacts-open, #gallery-open:
              the ids other code presses). ui/sidebar.ts adds each row's pin; pinned tools also sit in the time bar. -->
@@ -644,7 +668,6 @@
           <div class="panel-body">
             <div class="menu-list">
               <h3 class="group-label">Present</h3>
-              <div class="tool-item" data-tool="dome" data-label="Planetarium dome"><button class="row" type="button" data-open="dome"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17a9 9 0 0 1 18 0zM7.5 17a4.5 4.5 0 0 1 9 0"/></svg><span class="row-name">Planetarium dome</span><span class="row-v"></span></button></div>
               <div class="tool-item" data-tool="autopilot" data-label="Autopilot tour"><button class="row" type="button" id="autopilot" aria-pressed="false" title="Autopilot: a hands-free tour of the view (A)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/></svg><span class="row-name">Autopilot tour</span><kbd>A</kbd></button></div>
               <div class="tool-item" data-tool="shot" data-label="Save a picture"><button class="row" type="button" id="shot" title="Save the picture as it is now (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.5L9 6h6l1.5 2H20v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg><span class="row-name">Save a picture</span><kbd>P</kbd></button></div>
               <div class="tool-item" data-tool="record" data-label="Record a video"><button class="row" type="button" id="record" aria-pressed="false" title="Record the view as a video (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="m15 11 6-3v8l-6-3"/></svg><span class="row-name"><span class="rec-start">Record a video</span><span class="rec-stop">Stop recording</span></span><kbd>M</kbd></button></div>
@@ -657,10 +680,6 @@
               <div class="tool-item" data-tool="designer" data-label="Designer"><button class="row" type="button" data-open="designer" data-earth><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></svg><span class="row-name">Designer<small>orbit lab and collision course</small></span><span class="row-v"></span></button></div>
               <p class="note menu-empty is-hidden">No tool of that name.</p>
             </div>
-            <details class="sec" name="menu-tools" data-section="dome" data-feature>
-              <summary>Planetarium dome</summary>
-              <div id="dome-body"></div>
-            </details>
             <details class="sec" name="menu-tools" data-section="constellations">
               <summary>Constellations</summary>
               <div id="constellation-body"></div>
@@ -1224,8 +1243,9 @@
 
       <!-- ============ bottom: the time capsule and the status line ============
            One slim capsule: transport, the clock (and in words whenever it is not the present), the
-           speeds that apply at this place, Now; then the tools pinned from the Tools menu (#pins,
-           ui/sidebar.ts) and, while a dome is on, the dome chip (features/dome.ts puts it in #dome-chip).
+           speeds that apply at this place, Now; then the bell (Live: #bell, with its popup #bell-pop),
+           the tools pinned from the Tools menu (#pins, ui/sidebar.ts) and, while a dome is on, the dome
+           chip (features/dome.ts puts it in #dome-chip).
            The ±12 h scrubber (.tl) rises above the capsule while it is pointed at or focused. -->
       <footer class="timebar panel">
         <div class="tl">
@@ -1272,9 +1292,19 @@
             </div>
             <button id="now" class="tb now" title="Back to the real current time (N)">Now</button>
           </div>
-          <span class="tb-rule" aria-hidden="true"></span>
+          <span class="tb-rule d-only" aria-hidden="true"></span>
+          <!-- Live, as a bell (a computer; a phone has Live in its tab bar). features/bell.ts keeps its badge and opens #bell-pop. -->
+          <button id="bell" class="tb-bell d-only" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="bell-pop" aria-label="Live, no alerts" title="Live: what is happening now and coming up">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></svg>
+          </button>
           <div class="tb-pins" id="pins" role="group" aria-label="Pinned tools"></div>
           <div id="dome-chip"></div>
+        </div>
+        <!-- The bell's popup, above the capsule: Now and Coming up (#bell-list), the notifications switch
+             (#live-foot), and the way to every live list (the Live panel). -->
+        <div id="bell-pop" class="bell-pop is-hidden d-only" role="dialog" aria-label="Live: now and coming up">
+          <div class="bell-pop-body" id="bell-pop-body"></div>
+          <button class="row row-quiet" id="bell-all" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"/></svg><span class="row-name">All live lists</span></button>
         </div>
       </footer>
 

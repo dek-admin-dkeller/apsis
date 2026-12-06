@@ -2848,7 +2848,7 @@ function restBlocked(): boolean {
   if (document.querySelector('.dock-right > .panel:not(.is-hidden), #place-card:not(.is-hidden)')) return true;
   // A page over everything, the command bar, or a popup.
   if (document.querySelector('.overlay:not(.is-hidden), .cmd:not(.is-hidden)')) return true;
-  if (body.contains('m-search-open') || timeBar.classList.contains('m-speeds-open') || timeBar.classList.contains('is-open')) return true; // the search, the speeds, the time controls
+  if (body.contains('m-search-open') || body.contains('bell-open') || timeBar.classList.contains('m-speeds-open') || timeBar.classList.contains('is-open')) return true; // the search, the bell's popup, the speeds, the time controls
   if (document.activeElement?.matches('input:not([type=checkbox], [type=radio], [type=range]), textarea, select')) return true; // something is being typed
   if (tour.isRunning || spaceTour.isPlaying || cinema.isPlaying || fp.mode !== 'off') return true; // a tour, the autopilot, a first-person view
   if (rig.flying || places.flying) return true; // the camera is on its way somewhere

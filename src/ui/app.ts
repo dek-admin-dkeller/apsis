@@ -46,14 +46,15 @@ export interface FrameInfo {
 export type Toggle = 'monitor' | 'cells' | 'autopilot' | 'sky' | 'ride' | 'fullscreen' | 'howto' | 'keys' | 'share';
 export type ViewName = 'home' | 'earth' | 'leo' | 'geo' | 'moon';
 /** The menus of the sidebar, by the name on each one's button in the rail (`data-panel`). 'objects' is Explore, 'conj' the Monitor. */
-/** The menus. `more` and `place` are sheets only a phone has (More in its tab bar; the place pill's views and worlds). */
-export type PanelName = 'objects' | 'live' | 'conj' | 'tools' | 'layers' | 'settings' | 'help' | 'more' | 'place';
+/** The menus. `dome` is a computer's only; `live` has a column button only on a phone (a computer reaches it from the bell's popup). `more` and `place` are sheets only a phone has (More in its tab bar; the place pill's views and worlds). */
+export type PanelName = 'objects' | 'dome' | 'live' | 'conj' | 'tools' | 'layers' | 'settings' | 'help' | 'more' | 'place';
 /** The sections of the menus, by the name each carries in index.html (`data-section`). */
 export type SectionName =
   | 'watchlist' | 'notable' | 'type' | 'orbit' | 'appearance' // Explore, at the Earth
   | 'tonight' | 'launches' | 'changes' | 'newest' | 'trains' | 'lowest' // Live
   | 'flybys' | 'fireballs' | 'showers' | 'dsn' // Live, beyond Earth orbit
-  | 'constellations' | 'growth' | 'designer' | 'dome'; // Tools
+  | 'constellations' | 'growth' | 'designer' // Tools
+  | 'dome'; // the dome's own panel
 
 /**
  * One line the search field can offer. Anything may add its own (see App.addSearch): the
