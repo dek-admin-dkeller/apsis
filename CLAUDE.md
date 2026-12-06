@@ -686,10 +686,17 @@ How the pieces fit:
     in angle, with the body's own position threaded into the line every frame so the line
     passes through it). Do not "help" a small body by scaling it; that is what the markers are for.
   - **Markers stand in for what is too small to see** (`buildMarks`, one `THREE.Points`): a
-    fixed size on screen, a dot in the planet's colour, a smaller white dot for a moon or dwarf
-    planet, the amber dot for a craft (planets had coloured rings at first; the owner disliked
-    them as a highlight round every planet); faded out by the shader as the true disc grows from 6 to 10 px,
-    per camera (the dome has its own). A moon's marker, name and orbit wait until it is 20 px
+    fixed size on screen. Since 1.0.3 a body's marker is a tiny PICTURE of it, worked out per
+    pixel of the point sprite: a globe with its own map (an atlas of the 256 px `_s` maps),
+    lit from the Sun's true direction and turned as the body is, Saturn with its rings in
+    proportion; 11 px for every planet, 7 px for a moon or dwarf planet (a lit ball in its
+    colour where there is no map, and on 'fast'). It is a symbol, the same size for every
+    planet: never grade marker sizes by planet size. The amber dot for a craft. No outline and
+    no glow round any of them (planets had coloured rings at first; the owner disliked them as
+    a highlight round every planet). Faded out by the shader as the true disc grows from 6 to
+    10 px, per camera (the dome has its own: `uPxPerRad` is set as each camera draws). Close up
+    on the solar system a body whose disc is over 100 px across is given its full map, and the
+    small one again (the full one freed) once it is far off (`survey`, `soften`). A moon's marker, name and orbit wait until it is 20 px
     clear of its planet. Names: Sun > planets > craft and dwarf planets > moons > small bodies,
     ties to the nearer; a name that cannot go under its marker tries above it.
   - **Picking is done on the canvas, not on the name tags** (`pick`; the tags have
@@ -697,7 +704,8 @@ How the pieces fit:
     then a body's disc; then the nearest marker within 25 px (32 for a finger), a few pixels
     being added for rank. A tap is at most 5 px and 0.5 s, timed by the events' own time stamps
     (on a slow machine the two handlers run a frame apart). Under the pointer, what a click
-    would choose has its MARKER grown by half (eased, about 0.1 s) and its name turned white;
+    would choose has its MARKER grown (a body's globe by a quarter, a craft's dot by half;
+    eased, about 0.1 s; the body being looked at too) and its name turned white;
     no glow (the owner asked for a small size increase instead of the glow, 6 Dec 2026). Only
     the marker grows: a body's disc is never drawn larger than it is. On a touch screen it
     happens under the finger while it is down.

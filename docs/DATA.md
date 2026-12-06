@@ -145,8 +145,8 @@ from npm so no network request is needed).
   (3,200 km at the far end of Nereid's long orbit), and it always passes through the body
   itself; the depth buffer tells apart 1/100,000 of a radius at the body the camera is beside.
   What is NOT to scale, and says so: a selected spacecraft's 3D model (far larger than life;
-  its card says so); every marker, which is a sign of a fixed size and not a picture of the
-  body; the Sun's glow and corona, which are light and not surface; the thickness of an orbit
+  its card says so); every marker, which is a sign of a fixed size (a small lit picture of the
+  body, the same size for every planet) and not the body at its size; the Sun's glow and corona, which are light and not surface; the thickness of an orbit
   line (one pixel); and the whole picture when **Enlarge bodies (not to scale)** is switched
   on (planets ×300, the Sun and moons ×31, each name saying so). Smaller departures: only
   the four giant planets are drawn flattened (the Earth is flatter at the poles by 0.3 % and
