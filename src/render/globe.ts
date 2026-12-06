@@ -12,14 +12,16 @@
  * downloaded (they would otherwise share the connection with it). The night lights and the
  * clouds fade in when they arrive instead of appearing between one frame and the next. The
  * Earth drawn beyond the tracker (render/space) wears this same night-lights texture
- * (`nightLights`), so it is loaded and held on the graphics card once.
+ * (`nightLights`) and this same day map (`followDay`), so each is loaded and held on the
+ * graphics card once.
  *
  * Sizes (a speed pass, Nov 2026): the first day map is a 2048-pixel copy (`_m`, 0.38 MB rather
  * than 1.5 MB), so the globe shows sooner; on a computer the full 4096-pixel map replaces it in
  * an idle moment once everything else is in (`sharpenDay`), and a phone keeps the 2048 one, which
  * is all its screen can show of a whole globe (close up, the map tiles take over anyway). The
  * clouds are only coverage, one channel: a greyscale WebP (1.5 MB, quality 88: the faint wisps kept) read from .r, not the 5 MB
- * colour PNG it came from (whose alpha held the same thing). The water mask is greyscale too.
+ * colour PNG it came from (whose alpha held the same thing), and held on the graphics card as
+ * that one channel (R8, Dec 2026). The water mask is greyscale too.
  */
 
 import * as THREE from 'three';
@@ -345,6 +347,13 @@ export interface Globe {
    * this globe is drawing with it. (The clouds are not lent: see spaceView.ts, sharpen.)
    */
   readonly nightLights: Promise<THREE.Texture | null>;
+  /**
+   * The day map, lent the same way: `use` is called at once with the map this globe has (null:
+   * none yet, or it failed), and again whenever it changes (the 4096-pixel map taking over from
+   * the first, `sharpenDay`), BEFORE the old one is freed: a borrower still drawing with a freed
+   * texture would quietly send it to the graphics card again. Never dispose of it either.
+   */
+  followDay(use: (texture: THREE.Texture | null) => void): void;
 }
 
 /**
@@ -370,6 +379,7 @@ export function createGlobe(scene: THREE.Scene, onProgress: () => void, holdRest
   const settled = new Set<string>(); // textures that have arrived or failed: either way, no longer awaited
   let nightSettled: () => void = () => undefined;
   const nightLights = new Promise<void>((resolve) => (nightSettled = resolve)).then(() => uniforms.uNight.value as THREE.Texture | null);
+  const dayFollowers: ((texture: THREE.Texture | null) => void)[] = []; // the Earth's globes elsewhere (followDay)
   const names = Object.keys(TEXTURES) as (keyof typeof TEXTURES)[];
   for (const name of names) {
     uniforms[name] = { value: null };
@@ -380,6 +390,10 @@ export function createGlobe(scene: THREE.Scene, onProgress: () => void, holdRest
     return loader.loadAsync(`./textures/${file}`).then(
       (texture) => {
         texture.colorSpace = isColour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        // The clouds are one channel of coverage, and every shader reads .r: held as one byte a
+        // texel (R8, 11 MB with its mipmaps) instead of four (43 MB). WebGL 2 takes a picture
+        // straight into a one-channel texture, keeping its red.
+        if (name === 'uClouds') texture.format = THREE.RedFormat;
         texture.wrapS = THREE.RepeatWrapping;
         texture.anisotropy = 16; // three.js clamps this to what the GPU supports
         texture.generateMipmaps = true;
@@ -393,6 +407,7 @@ export function createGlobe(scene: THREE.Scene, onProgress: () => void, holdRest
       settled.add(name);
       onProgress();
       if (name === 'uNight') nightSettled();
+      if (name === 'uDay') for (const use of dayFollowers) use(uniforms.uDay.value as THREE.Texture | null);
     });
   };
   const essential = Promise.all(names.filter((name) => ESSENTIAL.has(name)).map(load)).then(() => undefined);
@@ -413,6 +428,7 @@ export function createGlobe(scene: THREE.Scene, onProgress: () => void, holdRest
         texture.magFilter = THREE.LinearFilter;
         const old = uniforms.uDay.value as THREE.Texture | null;
         uniforms.uDay.value = texture;
+        for (const use of dayFollowers) use(texture); // the borrowers change over first (followDay)
         old?.dispose();
       }, () => undefined); // the 2048 map stays
     });
@@ -452,6 +468,10 @@ export function createGlobe(scene: THREE.Scene, onProgress: () => void, holdRest
     earth,
     sunDirection,
     nightLights,
+    followDay: (use) => {
+      dayFollowers.push(use);
+      use(uniforms.uDay.value as THREE.Texture | null);
+    },
     setClouds: (on) => (uniforms.uCloudsOn.value = on ? 1 : 0),
     setAtmosphere: (on) => (atmosphere.visible = on),
     setEclipse: (moonWorld, sunWorld) => {

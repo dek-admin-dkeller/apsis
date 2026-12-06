@@ -145,6 +145,8 @@ export interface SpaceHost {
   drift(): boolean;
   /** The tracker's globe's night-lights texture, once it is in (render/globe.ts; null: it failed): borrowed, never freed here. */
   earthNight(): Promise<THREE.Texture | null>;
+  /** The tracker's globe's day map: `use` now and at each change, before the old one is freed (Globe.followDay). Borrowed, never freed here. */
+  earthDay(use: (texture: THREE.Texture | null) => void): void;
   /** Would a name in this box (screen pixels) lie over the interface? (ui/keepClear.ts) */
   underInterface(left: number, top: number, right: number, bottom: number): boolean;
 }
@@ -235,6 +237,17 @@ const VIEWS: SpaceView[] = [];
  * Nothing here may free it.
  */
 let EARTH_NIGHT: THREE.Texture | null | undefined;
+/**
+ * Nor is the Earth's DAY map: it is the globe's own too (2048 pixels at first, then on a
+ * computer the 4096 one it swaps in and keeps), followed through that swap (`Globe.followDay`,
+ * `SpaceView.earthDay`). Each view used to load a 2048 copy of its own (11 MB on the graphics
+ * card) and on High the 4096 one a second time (43 MB) while the globe held it. undefined: not
+ * asked for yet; null: the globe has none (then the view loads its own, as for any world).
+ * DAY_SENT holds the ones already handed to the graphics card, so a view rebuilt on screen wears
+ * the map at once rather than after an idle moment. Nothing here may free them.
+ */
+let EARTH_DAY: THREE.Texture | null | undefined;
+const DAY_SENT = new WeakSet<THREE.Texture>();
 /**
  * Fill in the parts of a world no camera has seen (Settings → "Fill in unseen ground"): such a
  * map is asked for as "<file>?guess" and goes through worker/unseen.worker.ts once it is decoded.
@@ -943,7 +956,7 @@ export class SpaceView {
    * is kept). So the full maps held on the graphics card are those of the bodies the camera is
    * near, however many have been visited; coming back fetches the map again from the browser's
    * cache, off the main thread. (The Earth's clouds are freed with it; its night lights are only
-   * taken off: they are the tracker's, see EARTH_NIGHT.)
+   * taken off: they are the tracker's, see EARTH_NIGHT, and so is its day map, EARTH_DAY.)
    */
   private soften(item: Item): void {
     if (!item.sharp || !item.mesh || item.target.kind !== 'body') return;
@@ -1040,14 +1053,36 @@ export class SpaceView {
     const imagery = IMAGERY[body.id];
     if (!imagery) return;
     const here = () => this.items.includes(item) && item.sharp; // (still here, and not gone back to its small map: soften)
+    // The Earth wears the tracker's globe's own day map, at whatever size the globe holds it
+    // (see EARTH_DAY): no copy, and no second 4096 one on High. It has been handed to the
+    // graphics card already if the tracker has been drawn; if not, that happens in an idle
+    // moment first, as for a map fetched here (loadMap).
+    const day = body.id === 'earth' ? this.earthDay() : null;
+    if (day) {
+      const wear = () => {
+        if (EARTH_DAY && here()) mesh.setMap(EARTH_DAY);
+      };
+      if (DAY_SENT.has(day)) wear();
+      else {
+        idle(() => {
+          if (EARTH_DAY) {
+            this.kit.renderer.initTexture(EARTH_DAY);
+            DAY_SENT.add(EARTH_DAY);
+          }
+          wear();
+        });
+      }
+    }
     // The sharpest copy only where it can be seen and afforded: the body being visited, on the
     // High setting, on a computer (a 4096-pixel map is 85 MB of graphics memory with its mipmaps).
-    const best = item.centre && this.kit.quality === 'high' && !this.host.isPhone() ? imagery.baseHigh : undefined;
+    const best = item.centre && this.kit.quality === 'high' && !this.host.isPhone() && !day ? imagery.baseHigh : undefined;
     let haveBest = false;
     const face = this.face(body.id);
-    this.loadMap(face, (texture) => {
-      if (texture && here() && !haveBest && this.face(body.id) === face) mesh.setMap(texture);
-    });
+    if (!day) {
+      this.loadMap(face, (texture) => {
+        if (texture && here() && !haveBest && this.face(body.id) === face) mesh.setMap(texture);
+      });
+    }
     if (best && face === guessed(body.id, imagery.base)) {
       this.loadMap(guessed(body.id, best), (texture) => {
         if (!texture || !here()) return;
@@ -1742,6 +1777,25 @@ export class SpaceView {
         uniforms.uHasRing.value = 1;
       });
     });
+  }
+
+  /** The globe's day map, which the Earth wears here (see EARTH_DAY); null if the globe has none. */
+  private earthDay(): THREE.Texture | null {
+    if (EARTH_DAY === undefined) {
+      EARTH_DAY = null;
+      this.host.earthDay((texture) => {
+        const old = EARTH_DAY;
+        EARTH_DAY = texture;
+        // The globe swaps in its 4096 map and frees the first one straight after this: every
+        // view wearing the old one changes over now (left on it, the freed map would be sent to
+        // the graphics card again at the next frame, and kept: the copy this is here to avoid).
+        if (!old || old === texture) return;
+        for (const view of VIEWS) {
+          for (const item of view.items) if (item.mesh?.uniforms.uMap.value === old) item.mesh.setMap(texture);
+        }
+      });
+    }
+    return EARTH_DAY;
   }
 
   /** Is a map in use by any body of this view? */

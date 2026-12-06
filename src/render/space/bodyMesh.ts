@@ -98,6 +98,7 @@ const BODY_FRAGMENT = /* glsl */ `
   uniform sampler2D uCloudMap;   // cloud cover in its grey level (textures/clouds.webp)
   uniform float uUseClouds;
   uniform float uNightFlip;      // 1 = the night lights are stored south row first (the tracker's own texture, borrowed)
+  uniform float uMapFlip;        // the same for the map (the Earth's day map is the tracker's own too)
   varying vec3 vNormalW;
   varying vec3 vPosW;
   varying vec2 vUv;
@@ -117,7 +118,7 @@ const BODY_FRAGMENT = /* glsl */ `
     vec3 v = normalize(cameraPosition - vPosW);
     float ndl = dot(n, uSunDir);
     float mu = max(dot(n, v), 0.0);
-    vec3 albedo = mix(uColor, texture2D(uMap, vUv).rgb, uUseMap);
+    vec3 albedo = mix(uColor, texture2D(uMap, vec2(vUv.x, mix(vUv.y, 1.0 - vUv.y, uMapFlip))).rgb, uUseMap);
     float cloud = texture2D(uCloudMap, vUv).r * uUseClouds;
     albedo = mix(albedo, vec3(0.9), cloud * 0.92);
 
@@ -305,6 +306,7 @@ export function createBody(id: BodyId, color: [number, number, number], radius: 
     uCloudMap: { value: blank },
     uUseClouds: { value: 0 },
     uNightFlip: { value: 0 },
+    uMapFlip: { value: 0 },
   };
   const geometry = new THREE.SphereGeometry(radius, segments, Math.max(8, segments >> 1));
   if (spheroid) {
@@ -347,6 +349,7 @@ export function createBody(id: BodyId, color: [number, number, number], radius: 
     setMap(texture) {
       uniforms.uMap.value = texture ?? blank;
       uniforms.uUseMap.value = texture ? 1 : 0;
+      uniforms.uMapFlip.value = texture?.flipY ? 1 : 0; // (as uNightFlip, below: a borrowed picture of the tracker's)
     },
     setExtras(night, clouds) {
       uniforms.uNightMap.value = night ?? blank;

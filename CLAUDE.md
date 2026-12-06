@@ -617,10 +617,19 @@ How the pieces fit:
   `MAPS`, so `soften`, `release` and the least-recently-used limit cannot free it; never
   dispose of it in a view, or the tracker's globe goes dark at night. It was loaded the
   ordinary way (stored south row first), so the body shader turns it over (`uNightFlip`, set by
-  `setExtras` from the texture's `flipY`). The CLOUDS stay the views' own copy, on
+  `setExtras` from the texture's `flipY`). The DAY map is the globe's own as well since 1.0.4
+  (`Globe.followDay`, `PlacesHost.earthDay`, `EARTH_DAY` in `spaceView.ts`), whatever size the
+  globe holds: the globe tells its followers when its 4096 map replaces the 2048 one
+  (`sharpenDay`), BEFORE it disposes of the old one, and every Earth mesh changes over (a
+  disposed texture still in use is quietly sent to the graphics card again). Same rules: never
+  in `MAPS`, never disposed of in a view, turned over by `uMapFlip`. The marker's `_s` atlas is
+  unchanged. A place used to load a 2048 copy of its own (11 MB of graphics memory) and on High
+  the 4096 one a second time (43 MB). The CLOUDS stay the views' own copy, on
   purpose: the globe keeps its cover as plain numbers, the body shader needs it as sRGB, which
   the graphics card turns into linear light texel by texel before it averages them. Decoded
   after averaging instead, the cover of a far-off Earth came out a third to a half fainter.
+  The globe's own cover is one channel on the graphics card (`RedFormat`, R8: 11 MB, not 43;
+  every shader reads `.r`).
 - `main.ts` asks `places.away` (the tracker is not being drawn at all: its simulation,
   screening and globe do not run) and `places.elsewhere` (the visitor is not in the tracker:
   its shortcuts and picking are off). `step()` calls `places.lead()` before the tracker's

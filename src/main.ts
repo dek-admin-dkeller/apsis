@@ -276,6 +276,7 @@ const places = new Places({
   isPhone: () => isPhone(),
   drift: () => store.settings.earthDrift || spaceTour.isPlaying, // the autoplay always turns slowly round each world
   earthNight: () => globe.nightLights, // the Earth elsewhere wears the globe's own night lights (not a second copy)
+  earthDay: (use) => globe.followDay(use), // …and its own day map, whichever size it holds
   underInterface: (left, top, right, bottom) => keepClear.covers(left, top, right, bottom), // names keep clear of the interface
   hoverCard: () => store.settings.hoverCard,
   cardOpened: () => sheets.reset(),

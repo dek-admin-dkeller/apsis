@@ -41,6 +41,10 @@ and a new Cupola aboard the Space Station).
   fade out there, and a world's name moves above its dot when it can.
 - The home page no longer works on every frame while its row of spacecraft stands still: the
   row's glide runs only while it moves, which saves power on a laptop left on that page.
+- **Less graphics memory.** The Earth's day map was held twice when visiting the Earth from
+  the solar system (three times on High quality), and the cloud map took four times the room
+  it needs. The Earth away from the tracker now wears the globe's own map, and the clouds are
+  stored as the one channel they are: about 43 MB less on the graphics card, 85 MB on High.
 
 ## 1.0.3 - not yet released
 
