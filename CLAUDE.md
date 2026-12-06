@@ -324,7 +324,8 @@ after the old bar-and-rail was called "elementary". On a computer (> 760 px):
   full screen. Nothing else lives up there: the readouts went to the status line, the bell to
   the time capsule, picture / video / autopilot to Tools, About and shortcuts to Help.
   **The search is small until it is wanted** (the polish round): the icon, the word "Search"
-  (`.search-word`) and its key, 104 px. It widens into the field (`.search.is-open`, set in
+  (`.search-word`) and its key, 118 px (at 104 the key covered the end of the word; a touch
+  screen has no key hint and takes 92 px, `mobile.css` section 1). It widens into the field (`.search.is-open`, set in
   `main.ts` beside the phone's `m-search-open`) when the pointer rests on it for 220 ms, on a
   click, on "/" and on anything that focuses `#search` (`app.focusSearch`). It closes when it is
   empty and left, and on Escape (which clears what was typed too); it stays open while it holds

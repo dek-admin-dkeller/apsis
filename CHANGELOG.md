@@ -26,6 +26,9 @@ and a new Cupola aboard the Space Station).
 
 ### Fixed
 
+- The search at the top of a computer's screen is a little wider, so its "/" key no longer
+  covers the end of the word "Search". On a touch screen, which shows no key, it is narrower.
+
 ## 1.0.3 - not yet released
 
 A new menu on a computer, the third step towards 1.1.0: the layout and where everything

@@ -335,8 +335,11 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   .brand h1 { font: 700 15px var(--font-ui); letter-spacing: 0; }
   /* The search is small until it is wanted: the icon, one word and its key. It widens into the field
      (`is-open`, main.ts) when the pointer rests on it, on a click, and on "/"; the path gives way
-     with it, at the same pace, and nothing jumps. */
-  .search { flex: none; width: 104px; min-width: 0; border-radius: 999px; transition: width var(--mid) var(--leave); }
+     with it, at the same pace, and nothing jumps. The width is what the three need side by side:
+     the word starts at 34 px and is 43 px long (Manrope, bundled), then 9 px, the 24 px key and
+     8 px to the edge. At 104 px the key sat on the end of the word. (A touch screen has no key
+     hint and a narrower width: mobile.css, section 1.) */
+  .search { flex: none; width: 118px; min-width: 0; border-radius: 999px; transition: width var(--mid) var(--leave); }
   .search.is-open { width: clamp(220px, 25vw, 340px); transition-timing-function: var(--enter); }
   .search-word { position: absolute; left: 34px; top: 50%; transform: translateY(-50%); font: 500 13px var(--font-ui); color: var(--muted); pointer-events: none; transition: opacity var(--fast); }
   .search.is-open .search-word { opacity: 0; }
