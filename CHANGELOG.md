@@ -130,6 +130,19 @@ new look, and the same design on a phone and a tablet.
   it is off when the computer asks for reduced motion.
 - The figure on a row of the Live menu says what it counts ("9 in contact", "11 this month").
 
+- **The dome cuts to a view that is a long way off.** When the dome's camera would need more
+  than four seconds to reach your view (a big turn, another world's side, a jump of scale on
+  the solar system), the dome fades through black and comes back there about a second later:
+  at once when the app is flying the camera (a click on a planet, a journey, the autoplay),
+  and as soon as your hand stops after a drag. Shorter ways are still travelled calmly, and a
+  release from Freeze follows the same rule. Fastest turn and Idle drift are unchanged.
+- The dome's camera now stops on your view instead of creeping in over the last degrees.
+- **Keep it smooth** on the dome now also works on a slow graphics adapter. When drawing less
+  detail does not bring the frame rate back, it draws the whole dome output smaller (three
+  quarters, then half of the screen's pixels) and stretches it to the window. On a laptop's
+  built-in graphics feeding a 3,840 × 2,160 output that took the dome from 17 to 55 frames a
+  second. The dome's status line says when it has done so.
+
 ### Removed
 
 - The bell, the camera menu and the readouts in the top bar (each has a new home, above).
@@ -146,6 +159,14 @@ new look, and the same design on a phone and a tablet.
 - Clicking a spacecraft or rover at Mars, the Moon or another world no longer takes the camera
   into the planet: the craft, its model and the ground under it stay in the picture. A recent
   change had fixed a world's depth range on arrival, so it no longer followed the camera in.
+- **A frozen dome stays frozen.** A dome display obeyed every page that had typed its code, so
+  with two pages linked to it (a second window, a page left open on the dome computer, another
+  laptop) one could freeze the dome while the other kept releasing it: the picture kept
+  starting to follow and snapping back. A display now follows one page, the one that linked
+  last, and the other is told.
+- **The dome's camera no longer passes through planets, moons, the Sun or a spacecraft's
+  model.** It goes round them, and never comes nearer to a surface than your own view is.
+- A frozen dome picture is no longer stretched out of shape when the dome window is resized.
 
 ## 1.0.2 - not yet released
 

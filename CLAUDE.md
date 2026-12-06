@@ -1812,10 +1812,13 @@ dome, and a view from the Sun (built, then taken out in 1.0.2: the owner did not
   `render/dome.ts`, `DomeMotion`). Each frame the dome's pose is worked out relative to what
   the operator's camera turns about (`DomePicture.target`: `controls.target` of the scene on
   show): its orientation turns towards the operator's at no more than `turnDegS` (6°/s by
-  default), with a soft start (`RAMP_S`) and landing (`GAIN`); its distance from the target
-  changes by ratio at `turnDegS / 12` e-folds a second; the side of the target it is on eases
-  at the turn's pace. So a drag becomes a slow turn ABOUT THE SAME POINT, never a cut through
-  the planet. Rules learned while building it:
+  default), with a soft start and a landing that stops ON the view (`RAMP_S` for both: speed
+  falls as √gap, so there is no tail of last degrees; it was an exponential, `GAIN`); its
+  distance from the target changes by ratio at `turnDegS / 12` e-folds a second; the side of
+  the target it is on eases at the turn's pace. So a drag becomes a slow turn ABOUT THE SAME
+  POINT, never a cut through the planet. It goes round everything else that is solid too, and
+  a way that would take too long is cut: see "Before the second session" below. Rules learned
+  while building it:
   - The dome's position is kept ABSOLUTE and re-expressed about the target every frame. A
     first version stored "distance from the target" and, when the operator let go of a
     satellite (the target jumps to the Earth's centre while the distance was still 100 m), put
@@ -1837,13 +1840,15 @@ dome, and a view from the Sun (built, then taken out in 1.0.2: the owner did not
     more at full brightness into a kept buffer and then show only that, touching no scene;
     `fade` still applies to it. `features/dome.ts`: `hold` is what the operator asked, `frozen`
     the still being shown, `strayed` anything no calm travel can follow (another camera, a
-    dissolve, a first-person view, a linked display travelling). On release the operator's
-    camera is compared with the one frozen (turn ≤ 25°, offset ≤ 60 %, same selection, no jump
-    in time, not aboard): near, the dome carries on; otherwise `thaw`: the still fades to
+    dissolve, a first-person view, a linked display travelling). On release: if the dome's
+    camera can reach the operator's view within `LONG_WAY_S` (it times the way itself, from
+    where the still was taken; it was "turn ≤ 25°, offset ≤ 60 %"), with the same selection, no
+    jump in time and not aboard, the dome carries on; otherwise `thaw`: the still fades to
     black, `snap()`, the live picture fades in. Cut while frozen is that release, forced. No
     cut may START while frozen (autoplay and a display's "appears" both wait).
-    It does not need the calm camera. A linked display goes on following behind its still, so
-    it is already there at the release. **Cut** is a fade
+    It does not need the calm camera. A linked display's own page goes on following the
+    operator behind its still (place, selection, clock, camera); its dome camera stays where
+    the still was taken, and the release is judged from there. **Cut** is a fade
     to black, `snap()`, and a fade back (`features/dome.ts`).
 - **The app's own motion is paced while a dome is on** (`App.setPace(drift, hold)`):
   `CameraRig.driftScale` and `SpaceView.driftScale` scale the idle turns (25 % by default),
@@ -1912,9 +1917,10 @@ dome, and a view from the Sun (built, then taken out in 1.0.2: the owner did not
   (`body.dome-rest`) unless the desk is open. A dome-only switch is a setting in `DomeSaved`
   read by `drawFrame()`; what the operator's own Layers show is never changed for the dome.
 - **Autoplay cuts** (`App.autoplaying()`): with the calm camera on, a tour's change of scene left
-  the dome 50–100° behind and turning all through the next scene. Over `AUTO_CUT_DEG` (25°)
-  behind, the dome fades to black, waits (at most 5 s) until the operator's camera has stopped
-  flying (`DomeCamera.leadDegS`), snaps and fades back.
+  the dome 50–100° behind and turning all through the next scene. When the way is too long
+  (`etaS > LONG_WAY_S`; it was "over 25° behind"), the dome fades to black, waits (at most 5 s)
+  until the operator's camera has stopped flying (`DomeCamera.leadDegS`), snaps and fades
+  back. Since 1.0.3 that is the rule for every long way, not only an autoplay's (below).
 - **A first-person view is always a cut** (`picture.free` changing): the calm camera otherwise
   swooped from orbit down to the ground station.
 - **Aboard a spacecraft** (`aboard()` in `features/dome.ts`): go to the Earth, select the craft by
@@ -2000,6 +2006,81 @@ dome, and a view from the Sun (built, then taken out in 1.0.2: the owner did not
 - Not done, from the same review (in `docs/ROADMAP.md`): the space views' star backdrop is
   centred on the operator's camera (a few degrees off), the sixth cube face is
   drawn for any field over 180°, layout follows only `resize` events.
+
+### Before the second session (6 Dec 2026): one operator, solids, the cut for a long way
+
+The owner, after the first session: with the dome frozen the picture "tries, and ultimately
+does stay in place, but it keeps getting snapped back" while the operator moves; and on the
+way to the operator's view the dome "would often travel directly through planets and moons and
+models". Checked by measurement in the running app (the scripts drove headless Edge and read the
+dome's canvas back every frame); `scripts/check-dome.mjs` keeps the camera's part checked.
+
+- **A display follows ONE operator's page** (`mine()` in `features/dome.ts`). With one page
+  linked, a frozen picture did not change by a single pixel in any output (pop-up window, View
+  here, linked display: thousands of frames read back while dragging, zooming, selecting and
+  travelling). With TWO pages linked to one display under the same code (a second window or
+  tab, a page left open on the dome computer, somebody else's laptop) the display obeyed both in
+  turn: frozen by one and released by the other, its camera thrown between two views (measured:
+  10 switches in 11 s, 70 live frames a second, steps of up to 21°). Every `c` and `s` message
+  now carries its page's `id`; the display follows the page it heard from LAST for the first
+  time (not judged by clocks: two computers' differ), ignores the one it took over from and
+  sends it `{ k: 'taken' }`, on which that page unlinks and says why. Pressing Link again takes
+  the dome back (a new id). Never let a display act on a message without asking `mine()`.
+- **What is solid** (`DomePicture.solids`, filled by `App.picture()` in `main.ts`): spheres in
+  the shown scene's own axes, each frame, the radius already holding a small margin. In the
+  tracker: the Earth (× 1.015), the Moon as drawn (four times its size, × 1.03; `Sky.moon`) and
+  the models on show (`SatelliteModel.solid`, a sphere of `MODEL_REACH` × its scale). At a place
+  and on the solar system: `SpaceView.solids()`, the six bodies nearest the operator's camera
+  at their drawn radius × `bulge` × 1.03 and the selected craft's model, at `item.pos` (from the
+  floating origin; never `item.at`, which is from the Sun). A first-person view has none.
+  `other.solids` is the same for a scene being dissolved in. Anything new that is drawn solid
+  and large enough to fly through belongs in this list.
+- **The dome's camera goes round them** (`DomeCamera.clear`, after every step of `ease`). For
+  each solid the camera keeps outside `min(radius, the operator's own distance)`: it may come
+  as near to a surface as the operator's camera is, no nearer. It also keeps the distance it
+  had, up to `ROOMY` (2) radii, unless the operator is nearer: a world passed on the way never
+  swells to fill the dome. A step that would land inside is put back on that sphere, so the way
+  is a slide over the limb; a step that would jump clean across a small solid is put on its
+  limb. `floor` is still obeyed (a scene that names no solids). The near plane follows the
+  nearest surface, not only the target, because the dome's camera is not where the operator's is.
+- **A long way is cut, not travelled** (`LONG_WAY_S` = 4 s, `render/dome.ts`). Each frame the
+  camera sends a copy of itself ahead (`ease` in 0.1 s steps, the operator's view standing
+  still, the same solids) and `etaS` is how long the way takes, or `Infinity` past the limit.
+  At 6°/s that is a turn of about 19° or a change of distance of about five times. Longer:
+  `features/dome.ts` fades to black, snaps and fades in (0.4 s out, 0.6 s in), AT ONCE when the
+  app itself is flying the operator's camera (`picture.flying`: a click's flight, a journey; an
+  autoplay), and for the operator's own hand once the view has been at rest for `REST_S`
+  (`DomeCamera.restS`: under 3°/s of turning and 0.2 e-folds/s of distance), so a slow drag is
+  still followed calmly and never blinks. Never during a dissolve (the two scenes are followed
+  together), in a first-person view, or while frozen. This is also what makes the jumps of scale
+  on the true-scale solar system quick (from beside a world to the inner planets is a factor of
+  thousands: 16 s at 0.5 e-folds/s, now a cut of about 2 s). The comfort limits are unchanged.
+- The idle drift round a followed object is 4°/s at 100 % and 1°/s at the dome's 25 %: with
+  Idle drift set over about 75 % the view never counts as at rest, and a long way is followed,
+  not cut.
+- **Keep it smooth has a second step: the output's own size** (`sharp` in `features/dome.ts`:
+  1, 0.75 or 0.5 of the screen's pixels, "Window" output only; the canvas keeps its CSS size and
+  is stretched). Less detail only makes the cube faces smaller, and on a slow adapter they are
+  not what costs: Intel Iris Xe on a 3,840 × 2,160 output drew 16 frames a second at full
+  detail, 19 at half detail and 54 with the output at half size (measured). So when a step of
+  detail has not helped (`detailFailed`) or has run out, four slow seconds bring a trial of a
+  smaller output, judged like the detail's (12 % better within 2 s, or it is put back and the
+  matter is `settled`: a 30 Hz output, a busy machine). It is given back once a session at
+  most, after 30 smooth seconds (each change makes the buffers anew). The status line and its
+  tooltip say so ("1,005 pixels across (50 % of the screen's size)"), a linked display reports
+  it in `r` (`sharp`), and switching Keep it smooth off and on starts afresh at full size.
+- **A still kept at another size keeps its shape** (`uFit` in `DomePass`): the frozen picture
+  is not drawn again when the output's size changes (a window resized, the step above), so it
+  is shown with its circle across the shorter side and black beside it, never stretched.
+- **This PC's NVIDIA adapter returns wrong memory** (RTX 3070 Ti Laptop, driver 32.0.16.1088):
+  a plain WebGL2 page with no Apsis code, 24 half-float textures of 4,096² cleared to one
+  colour, read 10 of them back with blocks of 9,000 to 65,000 wrong pixels (NaN, 20,480, −1.5);
+  the same on Intel Iris Xe read back clean. That is the "multicoloured specks", and on the
+  dome the bloom spreads each bad pixel: at a 4K circle (about 1 GB of buffers) the picture is
+  mostly black with coloured blobs every time, at 2K it is usually clean and sometimes washed
+  out white. It is not an Apsis bug and nothing in the page can guard another buffer's memory;
+  the same 4K picture on the Intel adapter is right (7 frames a second). Judge dome pictures
+  from this PC on the Intel adapter, or on another machine.
 
 ## The real sky (`src/space/stars.ts`, `src/space/skyBodies.ts`, `render/sky.ts`, Dec 2026)
 

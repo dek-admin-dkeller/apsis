@@ -73,7 +73,7 @@ import { BODIES } from './space/bodies.ts';
 import { WorldStrip } from './ui/worldStrip.ts';
 import { IMAGE_CREDITS } from './space/imagery.ts';
 import type { App, FrameInfo, SearchProvider } from './ui/app.ts';
-import type { DomeLabel } from './render/dome.ts';
+import type { DomeLabel, DomeSolid } from './render/dome.ts';
 import { freshLaunches, type FreshLaunch } from './data/fresh.ts';
 import { Labels } from './ui/labels.ts';
 import { DOCKED_KM, Monitor } from './ui/monitor.ts';
@@ -3062,6 +3062,7 @@ function step(now: number): void {
 /** Extra sources for the search field (App.addSearch); the search module asks each one as the visitor types. */
 const searchProviders: SearchProvider[] = [];
 
+const EARTH_CENTRE = new THREE.Vector3();
 const app: App = {
   catalog: () => catalog,
   facts: () => facts,
@@ -3201,6 +3202,24 @@ const app: App = {
     picture.free = picture.scene === kit.scene && fp.mode !== 'off';
     picture.floor = floorOf(picture.scene);
     if (picture.other) picture.other.floor = floorOf(picture.other.scene);
+    // …and what else is solid, which its camera goes round: in the tracker the Earth, the Moon
+    // as drawn and the models on show; elsewhere what that view draws (SpaceView.solids).
+    const solidsOf = (scene: THREE.Scene, camera: THREE.Camera): DomeSolid[] => {
+      const out: DomeSolid[] = [];
+      if (scene !== kit.scene) {
+        places.solidsOf(scene, camera.position, out);
+        return out;
+      }
+      out.push({ at: EARTH_CENTRE, radius: EARTH_RADIUS * 1.015 }, { at: sky.moon.at, radius: sky.moon.radius * 1.03 });
+      for (const one of [model, ...encModels]) {
+        const solid = one.solid;
+        if (solid) out.push(solid);
+      }
+      return out;
+    };
+    picture.solids = picture.free ? [] : solidsOf(picture.scene, picture.camera);
+    if (picture.other) picture.other.solids = solidsOf(picture.other.scene, picture.other.camera);
+    picture.flying = picture.scene === kit.scene ? rig.flying : places.flyingIn(picture.scene);
     return picture;
   },
   domeLabels: (eye) => {

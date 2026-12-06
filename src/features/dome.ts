@@ -37,7 +37,7 @@
 
 import './dome.css';
 import * as THREE from 'three';
-import { DOME_DEFAULTS, DomeCamera, DomeRenderer, type DomeAim, type DomeOptions, type DomePicture } from '../render/dome.ts';
+import { DOME_DEFAULTS, DomeCamera, DomeRenderer, LONG_WAY_S, type DomeAim, type DomeOptions, type DomePicture } from '../render/dome.ts';
 import { cleanCode, newCode, openLink, type Link } from './domeLink.ts';
 import type { App } from '../ui/app.ts';
 import { $, fmtInt, sectionNote } from '../ui/dom.ts';
@@ -66,8 +66,8 @@ interface DomeSaved extends DomeOptions {
 }
 
 const STORE = 'apsis.dome';
-/** During an autoplay, a view this far ahead of the dome (degrees) is reached by a cut, not a turn. */
-const AUTO_CUT_DEG = 25;
+/** Seconds the operator's view must have been at rest before the dome cuts to it (a pause in the middle of a drag is not the end of it). */
+const REST_S = 0.4;
 const DEFAULTS: DomeSaved = { ...DOME_DEFAULTS, size: 'window', level: true, calm: true, turnDegS: 6, driftPct: 25, labels: true, auto: true, inside: 'cupola' };
 
 /** Where the Earth's horizon sits in a flight deck's windscreen: degrees above the dome's front rim. */
@@ -430,14 +430,25 @@ export function installDome(app: App): void {
   // "Keep it smooth": the share of full detail being drawn, and what the machine has shown it cannot hold.
   let detail = 1;
   let slow = 0;
-  let trial: { from: number; fps: number; seconds: number } | null = null; // a step down being judged
-  let settled = false; // lowering the detail did not help: something else sets the pace (a 30 Hz output, a busy machine)
+  let trial: { what: 'detail' | 'output'; from: number; fps: number; seconds: number } | null = null; // a step down being judged
+  let settled = false; // neither step helped: something else sets the pace (a 30 Hz output, a busy machine)
+  // Its second step, since 1.0.3: the share of the screen's pixels the output itself is drawn at.
+  // On a slow adapter the cube faces are not what costs (Intel Iris Xe on a 3,840 × 2,160 output,
+  // measured: 16 frames a second, 19 at half detail, 54 with the output at half size), so when
+  // less detail has not helped, the output is drawn smaller and stretched to the window.
+  let sharp = 1;
+  let detailFailed = false; // less detail was tried and did not help
+  let sharpRaised = false; // the output's size has been given back once this session
   /** Back to full detail, with nothing learned yet (Keep it smooth switched, here or by a linked operator). */
   function freshDetail(): void {
     detail = 1;
     trial = null;
-    settled = false;
+    settled = detailFailed = sharpRaised = false;
     slow = calmSeconds = 0;
+    if (sharp !== 1) {
+      sharp = 1;
+      layout();
+    }
   }
 
   /**
@@ -445,10 +456,11 @@ export function installDome(app: App): void {
    * (the circle is as wide as the output is high, or a square's side), and whether "Keep it
    * smooth" has lowered the detail. A 4K dome is a circle about 4,000 pixels across.
    */
-  function sharpness(width: number, height: number, part: number): string {
+  function sharpness(width: number, height: number, part: number, share = 1): string {
     const circle = Math.min(width, height);
     const grade = circle >= 3800 ? ' (4K)' : circle >= 1900 ? ' (2K)' : '';
-    return `${fmtInt(width)} × ${fmtInt(height)}, the dome ${fmtInt(circle)} pixels across${grade}, ${part < 0.99 ? `detail ${Math.round(part * 100)} % (Keep it smooth)` : 'full detail'}`;
+    const less = share < 0.99 ? `, drawn at ${Math.round(share * 100)} % of the screen’s size${part < 0.99 ? '' : ' (Keep it smooth)'}` : '';
+    return `${fmtInt(width)} × ${fmtInt(height)}, the dome ${fmtInt(circle)} pixels across${grade}${less}, ${part < 0.99 ? `detail ${Math.round(part * 100)} % (Keep it smooth)` : 'full detail'}`;
   }
 
   /** Slow the app's own idle turning and autoplay while a dome is being driven; put them back after. */
@@ -477,10 +489,11 @@ export function installDome(app: App): void {
   let ownFull = '';
   let linkCode = '';
   /** A dome picture in a few words: its size (4K, 2K or the circle's pixels), the frame rate, and whatever else matters now. */
-  function outWords(width: number, height: number, part: number, fps: number, ...more: string[]): string {
+  function outWords(width: number, height: number, part: number, share: number, fps: number, ...more: string[]): string {
     const circle = Math.min(width, height);
     const size = circle >= 3800 ? '4K' : circle >= 1900 ? '2K' : `${fmtInt(circle)} pixels across`;
-    return [size + (part < 0.99 ? ` at ${Math.round(part * 100)} % detail` : ''), `${Math.round(fps)} frames a second`, ...more.filter(Boolean)].join(', ');
+    const less = share < 0.99 ? ` (${Math.round(share * 100)} % of the screen’s size)` : '';
+    return [size + less + (part < 0.99 ? ` at ${Math.round(part * 100)} % detail` : ''), `${Math.round(fps)} frames a second`, ...more.filter(Boolean)].join(', ');
   }
   function writeHead(): void {
     const linked = role === 'operator' && linkOpen;
@@ -531,7 +544,7 @@ export function installDome(app: App): void {
     if (saved.size === 'window') {
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
-      dome.setSize(w, h, win.devicePixelRatio || 1);
+      dome.setSize(w, h, (win.devicePixelRatio || 1) * sharp, 4096 * sharp);
     } else {
       const side = Math.min(w, h);
       canvas.style.width = `${side}px`;
@@ -635,7 +648,9 @@ export function installDome(app: App): void {
         const drift = Math.abs(app.time() - heldTime - elapsed * app.speed());
         // Aboard a spacecraft the ground below is somewhere else within seconds: carrying on from a still would jump.
         const jumped = drift > Math.max(300_000, Math.abs(elapsed * app.speed()) * 0.1) || (freeNow && Math.abs(elapsed * app.speed()) > 3000);
-        const near = saved.calm ? turned <= AUTO_CUT_DEG && moved <= 0.6 : turned < 1 && moved < 0.02;
+        // Near enough to travel to: the dome's camera can be there within LONG_WAY_S, going round
+        // whatever is solid (it has timed the way itself, from where the still was taken).
+        const near = saved.calm ? eye.etaS <= LONG_WAY_S : turned < 1 && moved < 0.02;
         if (force || strayed || jumped || !near || (app.selected()?.noradId ?? 0) !== heldSat || freeNow !== wasFree) {
           thaw = true;
           cut = 'out';
@@ -659,14 +674,25 @@ export function installDome(app: App): void {
     // second the dome was still swinging round all through the next scene (104° behind, measured).
     // So it does what a planetarium does: fades out as the flight begins, waits in the dark until
     // the view has landed (five seconds at most), and comes back there.
+    // The same holds for everything else, since 1.0.3. The dome's camera travels to the operator's
+    // view only when it can be there within LONG_WAY_S (it times the way itself, round what is
+    // solid). A longer way is cut: at once when the app is flying the operator's camera (an
+    // autoplay, a click's flight, a journey), and for the operator's own hand as soon as the view
+    // has come to rest, so a slow drag is still followed calmly and never blinks. Not during a
+    // dissolve: the two scenes are followed together, and the cut waits for the new one.
     const auto = saved.calm && !frozen && app.autoplaying();
-    if (auto && !cut && eye.lagDeg > AUTO_CUT_DEG) cut = 'out';
+    const led = auto || !!picture.flying; // the app is moving the operator's camera
+    if (saved.calm && !frozen && !cut && !busy && !picture.other && !freeNow && eye.etaS > LONG_WAY_S && (led || eye.restS > REST_S)) {
+      cut = 'out';
+      dark = 0;
+    }
     if (cut === 'out') {
       fade -= dt / 0.4;
       if (fade <= 0) {
         fade = 0;
         dark += dt;
-        if (!(busy && dark < 8) && !(auto && eye.leadDegS > 5 && dark < 5)) {
+        // In the dark until the operator's view has landed (five seconds at most), then there.
+        if (!(busy && dark < 8) && !(saved.calm && !thaw && (led ? eye.leadDegS > 5 || !!picture.flying : eye.restS <= 0) && dark < 5)) {
           eye.snap();
           frozen = thaw = false; // a release's fade has reached black: the live picture comes back
           cut = 'in';
@@ -744,19 +770,36 @@ export function installDome(app: App): void {
         // Under ~40 frames a second for two seconds running: draw a step less sharply, then see
         // whether that helped. If it did not, the picture's detail is not what holds the frame
         // rate back (a 30 Hz output, a busy machine): put it back and leave it alone.
+        // The second step is the output's own size (see `sharp`): tried when less detail did not
+        // help or has run out, after four slow seconds, on the "Window" output only (a recording
+        // square keeps its size). If that does not help either, both are put back for good.
         if (trial) {
           if (++trial.seconds >= 2) {
             if (fps < trial.fps * 1.12) {
-              detail = trial.from;
-              settled = true;
+              if (trial.what === 'detail') {
+                detail = trial.from;
+                detailFailed = true;
+              } else {
+                sharp = trial.from;
+                layout();
+                settled = true;
+              }
             }
             trial = null;
           }
         } else if (!settled) {
           slow = fps < 40 ? slow + 1 : 0;
-          if (slow >= 2 && detail > 0.5) {
-            trial = { from: detail, fps, seconds: 0 };
+          if (slow >= 2 && detail > 0.5 && !detailFailed) {
+            trial = { what: 'detail', from: detail, fps, seconds: 0 };
             detail = Math.max(0.5, detail - 0.15);
+            slow = 0;
+            calmSeconds = 0;
+          } else if (slow >= 4) {
+            if (sharp > 0.5 && saved.size === 'window') {
+              trial = { what: 'output', from: sharp, fps, seconds: 0 };
+              sharp -= 0.25;
+              layout();
+            } else if (detailFailed) settled = true;
             slow = 0;
             calmSeconds = 0;
           }
@@ -769,12 +812,18 @@ export function installDome(app: App): void {
           detail = Math.min(1, detail + 0.15);
           raises++;
           calmSeconds = 0;
+        } else if (sharp < 0.99 && !sharpRaised && calmSeconds >= 30) {
+          // (Once only, and after longer: each change of size makes the buffers anew.)
+          sharp += 0.25;
+          sharpRaised = true;
+          calmSeconds = 0;
+          layout();
         }
       }
       const { width, height } = dome.size;
       const behind = frozen ? 'frozen' : saved.calm && eye.lagDeg > 2 ? `${Math.round(eye.lagDeg)}° behind your view` : '';
-      ownOut = outWords(width, height, detail, fps, behind, recorder ? `recording ${clock(now - recordStart)}` : '');
-      ownFull = sharpness(width, height, detail);
+      ownOut = outWords(width, height, detail, sharp, fps, behind, recorder ? `recording ${clock(now - recordStart)}` : '');
+      ownFull = sharpness(width, height, detail, sharp);
       writeHead();
       sectionNote(host, recorder ? 'Recording' : 'On');
       if (role === 'display' && linkOpen && win) {
@@ -782,7 +831,7 @@ export function installDome(app: App): void {
         // round it draws fewer pixels than the projectors have; the operator is told.
         const ratio = win.devicePixelRatio || 1;
         const fills = win.innerWidth >= win.screen.width - 2 && win.innerHeight >= win.screen.height - 2;
-        link?.send({ k: 'r', fps: Math.round(fps), w: width, h: height, lag: saved.calm && !frozen ? Math.round(eye.lagDeg) : 0, detail,
+        link?.send({ k: 'r', fps: Math.round(fps), w: width, h: height, lag: saved.calm && !frozen ? Math.round(eye.lagDeg) : 0, detail, sharp,
           fills, sw: Math.round(win.screen.width * ratio), sh: Math.round(win.screen.height * ratio) });
       }
       const lag = saved.calm && eye.lagDeg > 2 ? `${Math.round(eye.lagDeg)}° behind` : '';
@@ -1014,8 +1063,9 @@ export function installDome(app: App): void {
   const wait = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms));
 
   type Mode = 'off' | 'satellite' | 'ground';
-  interface StateMessage { k: 's'; dome: Partial<DomeSaved>; hold: boolean; cut: number; where: string; sat: number; fp: Mode; settings: Record<string, unknown> }
-  interface CamMessage { k: 'c'; w: string; t: number; sp: number; live: boolean; o: number[]; q: number[]; l: number[]; u: number[]; ride: boolean; free: boolean; x: boolean; f?: number; at: number }
+  /** `id` says which operator's page a message is from: a display follows one page only. */
+  interface StateMessage { id?: string; k: 's'; dome: Partial<DomeSaved>; hold: boolean; cut: number; where: string; sat: number; fp: Mode; settings: Record<string, unknown> }
+  interface CamMessage { id?: string; k: 'c'; w: string; t: number; sp: number; live: boolean; o: number[]; q: number[]; l: number[]; u: number[]; ride: boolean; free: boolean; x: boolean; f?: number; at: number }
 
   const fpMode = (): Mode => (app.ground() ? 'ground' : app.picture().free ? 'satellite' : 'off');
   /** The scene a "where" line names: '' the tracker (the far view of the Earth with no craft chosen is the same world). */
@@ -1033,6 +1083,13 @@ export function installDome(app: App): void {
 
   // ---- the operator's end
 
+  // A display follows ONE operator's page. Two pages linked with the same code (a second window
+  // or tab, a page left open on the dome computer, somebody else's laptop) each sent their own
+  // camera and their own Freeze, and the display obeyed both in turn: frozen by one and released
+  // by the other several times a second, its camera thrown between two views. On the dome that
+  // was a picture that kept starting to follow the operator and snapping back. Every message now
+  // says whose it is; the display follows the page that linked last and tells the other.
+  let myId = '';
   const lastTarget = new THREE.Vector3();
   const lastPlace = new THREE.Vector3();
   const moved = new THREE.Vector3();
@@ -1057,6 +1114,7 @@ export function installDome(app: App): void {
       const t = app.time(), sp = app.speed();
       offset.copy(picture.camera.position).sub(picture.target);
       link?.send({
+        id: myId,
         k: 'c', w: app.where(), t, sp, live: sp === 1 && Math.abs(t - Date.now()) < 1500,
         o: offset.toArray(), q: picture.camera.quaternion.toArray(), l: picture.target.toArray(), u: picture.camera.up.toArray(),
         ride: now - rodeAt < 300, free: !!picture.free, x: !!picture.other, f: picture.camera.fov,
@@ -1064,7 +1122,7 @@ export function installDome(app: App): void {
     }
     if (now - stateAt >= 250) {
       stateAt = now;
-      const state: StateMessage = { k: 's', dome: saved, hold, cut: cutCount, where: app.where(), sat: app.selected()?.noradId ?? 0, fp: fpMode(), settings: app.settings() as unknown as Record<string, unknown> };
+      const state: StateMessage = { id: myId, k: 's', dome: saved, hold, cut: cutCount, where: app.where(), sat: app.selected()?.noradId ?? 0, fp: fpMode(), settings: app.settings() as unknown as Record<string, unknown> };
       const text = JSON.stringify(state);
       if (text !== stateText || now - keyAt > 2000) {
         stateText = text;
@@ -1137,6 +1195,7 @@ export function installDome(app: App): void {
     role = 'operator';
     linkOpen = false;
     stateText = '';
+    myId = newCode() + newCode();
     linkGo.textContent = 'Unlink';
     linkInput.disabled = true;
     linkState.textContent = `Looking for dome display ${code}…`;
@@ -1161,14 +1220,20 @@ export function installDome(app: App): void {
         pace();
       },
       message: (data) => {
+        if (data.k === 'taken' && data.id !== myId) {
+          // Another page has linked to this display since this one did: the dome is that page's now.
+          unlink();
+          linkState.textContent = `Another Apsis window has linked to dome display ${code} and drives it now. Press Link to take the dome back.`;
+          return;
+        }
         if (data.k !== 'r') return;
         if (performance.now() - reloadAt < 4000) return; // the display is about to go: keep saying so
         const lag = Number(data.lag) > 2 ? `${data.lag}° behind` : '';
         // An older display sends no `fills`: say nothing then.
         const short = data.fills === false ? ` Its window does not fill its screen (${fmtInt(Number(data.sw))} × ${fmtInt(Number(data.sh))}): double-click the dome display, or press F11 there.` : '';
-        farFull = sharpness(Number(data.w), Number(data.h), Number(data.detail ?? 1));
+        farFull = sharpness(Number(data.w), Number(data.h), Number(data.detail ?? 1), Number(data.sharp ?? 1));
         linkState.textContent = `Linked to dome display ${code}. ${farFull}, ${data.fps} frames a second${lag ? `, ${lag}` : ''}.${short}`;
-        farOut = outWords(Number(data.w), Number(data.h), Number(data.detail ?? 1), Number(data.fps), hold ? 'frozen' : lag, data.fills === false ? 'window not full screen' : '');
+        farOut = outWords(Number(data.w), Number(data.h), Number(data.detail ?? 1), Number(data.sharp ?? 1), Number(data.fps), hold ? 'frozen' : lag, data.fills === false ? 'window not full screen' : '');
         writeHead();
         if (!dome) remoteState.textContent = hold ? 'frozen' : lag || 'with your view';
       },
@@ -1208,6 +1273,38 @@ export function installDome(app: App): void {
 
   // ---- the display's end
 
+  let master: string | null = null; // the operator's page this display follows (its id); null: none yet
+  const ousted = new Set<string>(); // pages another page has taken the dome from
+  let toldAt = -1e9;
+  /**
+   * Is this message from the page the display follows? The page that linked last has the dome:
+   * a page not heard from before takes over (and comes in from black, like a first link); the
+   * one it took over from is ignored from then on, and told so. (Which is "last" is judged by
+   * when it is first heard here, not by its clock: two computers' clocks differ.)
+   */
+  function mine(data: Record<string, unknown>): boolean {
+    const id = typeof data.id === 'string' ? data.id : '';
+    if (id === master) return true;
+    if (ousted.has(id)) {
+      const now = performance.now();
+      if (now - toldAt > 1000) {
+        toldAt = now;
+        link?.send({ k: 'taken', id: master ?? '' });
+      }
+      return false;
+    }
+    if (master !== null) {
+      // Another page takes over: what the last one asked for (its view, its Freeze) is dropped.
+      ousted.add(master);
+      want = null;
+      camA = camB = null;
+      cutCount = -1;
+      arriving = true;
+      link?.send({ k: 'taken', id });
+    }
+    master = id;
+    return true;
+  }
   let want: StateMessage | null = null; // what the operator's page last said
   let camA: CamMessage | null = null; // the two newest camera messages: the picture is drawn between them
   let camB: CamMessage | null = null;
@@ -1341,9 +1438,12 @@ export function installDome(app: App): void {
         linkOpen = true;
         arriving = true;
         cutCount = -1;
+        master = null;
+        ousted.clear();
         plate.classList.add('is-linked');
       },
       message: (data) => {
+        if ((data.k === 'c' || data.k === 's') && !mine(data)) return;
         if (data.k === 'c') {
           camA = camB;
           camB = { ...(data as unknown as CamMessage), at: performance.now() };

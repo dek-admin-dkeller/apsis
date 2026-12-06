@@ -1077,6 +1077,9 @@ function addLights(scene: THREE.Scene): THREE.DirectionalLight {
   return sun;
 }
 
+/** The radius of a sphere that holds any model, in the model's own units (they are built about one unit across). */
+export const MODEL_REACH = 0.8;
+
 /** The selected object's model on the globe: follows it, points along its orbit, stays a readable size. */
 export class SatelliteModel {
   /** Size of the model (scene units, 1 = 1,000 km) when the camera is close to it. */
@@ -1111,6 +1114,15 @@ export class SatelliteModel {
     this.sunLight.target.position.copy(position);
     this.fillLight.position.copy(this.kit.camera.position);
     this.fillLight.target.position.copy(position);
+  }
+
+  /**
+   * The model as something solid, while it is shown: where it is and the radius of a sphere
+   * that holds it (a model is about one unit across before it is scaled). For the planetarium
+   * dome's camera, which goes round it (render/dome.ts).
+   */
+  get solid(): { at: THREE.Vector3; radius: number } | null {
+    return this.holder.visible ? { at: this.holder.position, radius: this.holder.scale.x * MODEL_REACH } : null;
   }
 
   setKind(kind: ModelKind | null): void {
