@@ -1850,7 +1850,7 @@ function showDataAge(): void {
   const old = minutes < 2 ? 'new' : minutes < 60 ? `${minutes} min old` : hours < 48 ? `${hours} h ${minutes % 60} min old` : `${days} days old`;
   $('data-age').textContent = catalog.live ? 'just downloaded' : old;
   $('data-age-set').textContent = $('data-age').textContent;
-  $('readout-data-set').title = $('readout-data').title = `Orbital elements downloaded from CelesTrak at ${clockStamp(at)}${catalog.live ? ' (by you)' : '; the site refreshes them every 3 hours'}`;
+  $('readout-data-set').title = $('readout-data').title = `Orbital elements downloaded from CelesTrak at ${clockStamp(at)}${catalog.live ? ' (by you)' : '; the site refreshes them about every 2 hours'}`;
 }
 window.setInterval(() => {
   if (!document.hidden) showDataAge();
