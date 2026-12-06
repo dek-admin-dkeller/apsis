@@ -660,7 +660,8 @@ How the pieces fit:
   (`SpaceView.setCells`). It finds something only now and then: that is the true state of
   things out there, and the panel says so.
 - **Nothing is set up during a change of scene** (the owner noticed frame drops): the solar
-  system is built and drawn once out of sight ~10 s after start-up (`SpaceView.prewarm`: a
+  system is built and drawn once out of sight ~10 s after start-up, and never before loading is
+  done (`Places.started`, called by `boot()`; `SpaceView.prewarm`: a
   render into a 32-pixel buffer compiles shaders and uploads shapes); a world's place is
   built while the camera goes up to its dot (`Places.prepare`), not when the visitor goes
   in; maps are decoded off the main thread (`createImageBitmap`) and uploaded in an idle
@@ -920,8 +921,12 @@ If a module needs to know something `App` cannot tell it, add a getter.
 
 The owner's condition for splitting the code: nothing may ever wait on a download at the moment
 it is used. So:
-- three.js and satellite.js are chunks of their own (`manualChunks`): they rarely change, so a
-  returning visitor re-downloads only the app's code after a deploy.
+- three.js and satellite.js are chunks of their own (`codeSplitting` groups): they rarely change,
+  so a returning visitor re-downloads only the app's code after a deploy.
+- Everything the first file needs that a feature module imports too (the 3D models, the
+  inspector, the ephemerides, `dom.ts`…) is ONE chunk, `shared` (the `$initial` tag, shared by
+  at least two importers). Left alone the bundler made a file for each set of importers, and
+  the page asked for eighteen scripts before it could start (Dec 2026 speed pass: now four).
 - The feature modules are `import()`ed in parallel as soon as `main.ts` runs (`FEATURES`) and
   installed together, in order, when all have arrived — long before the home page or loading
   screen lets anyone reach them. Because they can arrive after the catalogue, `onCatalog`,
@@ -929,6 +934,10 @@ it is used. So:
   (Settings are not replayed: features only ever reacted to changes.)
 - The share window's QR library (`warmShare`) and the contact timeline are fetched by
   `warmLater()` in idle moments once loading is done, and made on first use.
+- The first screen's two faces (Inter and Space Grotesk, Latin files) are preloaded from the
+  built `index.html` (`preloadFirstFonts` in `vite.config.ts` writes the hashed names), so they
+  arrive with the stylesheet instead of after it. Manrope and JetBrains Mono are not: they are
+  not on the first screen. A font that changes name or subset needs that plugin's patterns.
 - Do NOT turn something the first frame needs (the globe, Places, the models the loading
   screen warms) into a dynamic import. Do not group `src/features/` into one manual chunk
   either: shared modules get dragged in with it and the main file then imports it eagerly
@@ -1656,7 +1665,10 @@ so the site works from any sub-path.
   `#color-help`), and "Show everything" (`#browse-reset`).
 - **One lit globe per world** (`ui/globeIcon.ts`: the world's small map projected onto a sphere,
   drawn once in an idle moment and kept) is shared by the phone's worlds sheet and the planets'
-  hover cards on the solar system.
+  hover cards on the solar system. Only what is on screen asks for its globe at once
+  (`globeIcon(id, true)`: the phone's place pill, the hover card); every other one waits until
+  loading is done (`startGlobeIcons`, called by `boot()`, or by its `catch` if loading failed), and it is painted on a canvas in main memory (`willReadFrequently`), which reads
+  back as a PNG without waiting on the graphics card.
 - **Phone home page, How it works**: only the scene on show takes room (`.hs-slide:not(.is-on)`
   is laid over it, out of the flow), so no scene ends in a screen of empty grid; the stage is
   always that scene's height plus its padding. "A · within 10 km?" is anchored to the right of

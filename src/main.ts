@@ -59,7 +59,7 @@ import { renderCrew, renderCrewSummary } from './ui/crew.ts';
 import { CUSTOM_NORAD_ID, Designer, isSimFragment, type CollisionPlan } from './ui/designer.ts';
 import { ImpactFlash } from './render/impactFlash.ts';
 import { clearTrainChoice, renderFeed } from './ui/feed.ts';
-import { $, fmt, fmtInt, fmtKm, fmtKmS, fmtRange, setClockZone, setUnits } from './ui/dom.ts';
+import { $, fmt, fmtInt, fmtKm, fmtKmS, fmtRange, setClockZone, setText, setUnits } from './ui/dom.ts';
 import { EncounterPanel, type Encounter, type EncounterFocus } from './ui/encounterPanel.ts';
 import { Filters } from './ui/filters.ts';
 import { HashTrace } from './ui/hashTrace.ts';
@@ -71,6 +71,7 @@ import { Landing } from './ui/landing.ts';
 import { EclipseShadow } from './render/eclipseShadow.ts';
 import { BODIES } from './space/bodies.ts';
 import { WorldStrip } from './ui/worldStrip.ts';
+import { startGlobeIcons } from './ui/globeIcon.ts';
 import { IMAGE_CREDITS } from './space/imagery.ts';
 import type { App, FrameInfo, SearchProvider } from './ui/app.ts';
 import type { DomeLabel, DomeSolid } from './render/dome.ts';
@@ -1849,7 +1850,7 @@ function showDataAge(): void {
   const old = minutes < 2 ? 'new' : minutes < 60 ? `${minutes} min old` : hours < 48 ? `${hours} h ${minutes % 60} min old` : `${days} days old`;
   $('data-age').textContent = catalog.live ? 'just downloaded' : old;
   $('data-age-set').textContent = $('data-age').textContent;
-  $('readout-data-set').title = $('readout-data').title = `Orbital elements downloaded from CelesTrak at ${clockStamp(at)}${catalog.live ? ' (by you)' : '; the site refreshes them every 3 hours'}`;
+  $('readout-data-set').title = $('readout-data').title = `Orbital elements downloaded from CelesTrak at ${clockStamp(at)}${catalog.live ? ' (by you)' : '; the site refreshes them about every 2 hours'}`;
 }
 window.setInterval(() => {
   if (!document.hidden) showDataAge();
@@ -2761,6 +2762,7 @@ function updateTrace(realSeconds: number): void {
 
 const skyLabels = new Map<string, HTMLDivElement>();
 const MOON_DISTANCE = 384.4; // scene units
+const skyPoint = new THREE.Vector3(), skyRay = new THREE.Vector3();
 function updateSkyLabels(): void {
   const cam = kit.camera.position;
   const place = (name: string, direction: THREE.Vector3, distance: number, figure = false) => {
@@ -2772,13 +2774,18 @@ function updateSkyLabels(): void {
       $('labels').append(el);
       skyLabels.set(name, el);
     }
-    // A body at `distance` (scene units); far ones are effectively at infinity.
-    const point = distance > 0 ? direction.clone().multiplyScalar(distance) : cam.clone().addScaledVector(direction, 2000);
-    const ray = point.clone().sub(cam).normalize();
+    const wanted = skyLabelsOn && (!figure || (store.settings.constellations && store.settings.stars));
+    if (!wanted) {
+      el.style.display = 'none';
+      return;
+    }
+    // A body at `distance` (scene units); far ones are effectively at infinity. Worked out in two
+    // vectors kept for the purpose: this runs for a hundred names every frame.
+    const point = distance > 0 ? skyPoint.copy(direction).multiplyScalar(distance) : skyPoint.copy(cam).addScaledVector(direction, 2000);
+    const ray = skyRay.copy(point).sub(cam).normalize();
     const b = cam.dot(ray);
     const blocked = b < 0 && b * b - (cam.lengthSq() - EARTH_RADIUS * EARTH_RADIUS) > 0; // the Earth is in the way
-    const wanted = skyLabelsOn && (!figure || (store.settings.constellations && store.settings.stars));
-    const screen = wanted && !blocked ? toScreen(point) : null;
+    const screen = !blocked ? toScreen(point) : null;
     el.style.display = screen ? '' : 'none';
     if (screen) el.style.transform = figure
       ? `translate(${screen.x.toFixed(1)}px, ${screen.y.toFixed(1)}px) translate(-50%, -50%)`
@@ -2798,9 +2805,10 @@ function updateStatus(realSeconds: number): void {
   const cameraEci = kit.eciGroup.worldToLocal(kit.camera.position.clone());
   const geo = eciToGeodetic(cameraEci, gstime(new Date(clock.time)));
   const lat = THREE.MathUtils.radToDeg(geo.latitude), lon = wrapLon(THREE.MathUtils.radToDeg(geo.longitude));
-  $('sb-cam').textContent = `${fmtKm(geo.height)} up`;
-  $('sb-sub-label').textContent = 'Below';
-  $('sb-sub').textContent = latLonText(lat, lon);
+  // Four times a second, and at rest nothing here changes: write only what did (setText).
+  setText($('sb-cam'), `${fmtKm(geo.height)} up`);
+  setText($('sb-sub-label'), 'Below');
+  setText($('sb-sub'), latLonText(lat, lon));
 }
 
 const latLonText = (lat: number, lon: number): string => `${fmt(Math.abs(lat), 1)}° ${lat >= 0 ? 'N' : 'S'}  ${fmt(Math.abs(lon), 1)}° ${lon >= 0 ? 'E' : 'W'}`;
@@ -2816,18 +2824,19 @@ function updatePlaceStatus(realSeconds: number): void {
   const read = places.readout();
   if (!read) return;
   // From the Sun, everywhere away from the Earth: in AU, with the distance in km (or miles) on hover.
-  $('sb-sun').textContent = read.sunKm < 1e6 ? fmtKm(read.sunKm) : auText(read.sunKm);
-  $('sb-sun').title = farText(read.sunKm).replace(/ \(.*\)$/, '');
+  setText($('sb-sun'), read.sunKm < 1e6 ? fmtKm(read.sunKm) : auText(read.sunKm));
+  const sunTitle = farText(read.sunKm).replace(/ \(.*\)$/, '');
+  if ($('sb-sun').title !== sunTitle) $('sb-sun').title = sunTitle;
   if (read.kind === 'map') {
-    $('sb-cam').textContent = 'on the solar system';
+    setText($('sb-cam'), 'on the solar system');
     // Beside a world's dot, that world; otherwise the views (inner, whole, above) all turn about the Sun.
-    $('sb-sub-label').textContent = read.beside ? 'Beside' : 'Centred on';
-    $('sb-sub').textContent = read.beside ? BODIES[read.beside].name : 'the Sun';
+    setText($('sb-sub-label'), read.beside ? 'Beside' : 'Centred on');
+    setText($('sb-sub'), read.beside ? BODIES[read.beside].name : 'the Sun');
     return;
   }
-  $('sb-cam').textContent = `${fmtKm(read.heightKm)} above ${BODIES[read.body].name === 'Sun' ? 'the Sun' : BODIES[read.body].name}`;
-  $('sb-sub-label').textContent = 'Below';
-  $('sb-sub').textContent = latLonText(read.latDeg, wrapLon(read.lonDeg));
+  setText($('sb-cam'), `${fmtKm(read.heightKm)} above ${BODIES[read.body].name === 'Sun' ? 'the Sun' : BODIES[read.body].name}`);
+  setText($('sb-sub-label'), 'Below');
+  setText($('sb-sub'), latLonText(read.latDeg, wrapLon(read.lonDeg)));
 }
 
 // ---- frame-rate watchdog: in Auto quality, step down if the GPU cannot keep up ------------
@@ -3532,6 +3541,8 @@ async function boot(): Promise<void> {
     performance.mark('apsis:loaded');
     landing.ready(first.sats.length);
     warmLater();
+    startGlobeIcons(); // the worlds' icons for the grids, held back until now (ui/globeIcon.ts)
+    places.started(); // the solar system is built out of sight from here on
     const home = homeView();
     // Still on the home page: the tracker is that page's picture, the globe held a little
     // closer than the normal whole-Earth view, until the visitor comes in.
@@ -3590,6 +3601,9 @@ async function boot(): Promise<void> {
   } catch (error) {
     loading.fail(error instanceof Error ? error.message : String(error));
     landing.status('The tracker could not load. Open it to see why.');
+    // The rest of the site still works: its icons and the solar system were only waiting for this.
+    startGlobeIcons();
+    places.started();
   }
 }
 

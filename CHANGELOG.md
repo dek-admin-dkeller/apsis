@@ -146,6 +146,11 @@ new look, and the same design on a phone and a tablet.
   quarters, then half of the screen's pixels) and stretches it to the window. On a laptop's
   built-in graphics feeding a 3,840 × 2,160 output that took the dome from 17 to 55 frames a
   second. The dome's status line says when it has done so.
+- **A lighter start.** The page asks for 4 scripts before it can begin instead of 18, and the
+  home page's two typefaces arrive with its stylesheet instead of after it. The worlds' small
+  globes and the solar system, which nobody sees while the tracker loads, are made once it has:
+  on a slow start their 41 small maps competed with the catalogue and the Earth's pictures. At
+  1000× the time bar no longer rewrites every line each frame. Nothing on screen looks different.
 
 ### Removed
 
@@ -182,6 +187,8 @@ new look, and the same design on a phone and a tablet.
   model.** It goes round them, and never comes nearer to a surface than your own view is.
 - A frozen dome picture is no longer stretched out of shape when the dome window is resized.
 - A link that opens the solar system beside a world shows that world in the path at the top.
+- The tracking data's age and the orbit changes list say the site refreshes the data about every
+  2 hours (they still said every 3).
 
 ## 1.0.2 - not yet released
 

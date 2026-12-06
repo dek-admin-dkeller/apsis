@@ -205,7 +205,7 @@ export function installChanges(app: App): void {
       settings.addEventListener('click', () => app.openPanel('settings'));
       body.replaceChildren(
         el('p', 'note', 'No comparison yet. This list needs two downloads of the catalogue to set side by side. '
-          + 'It appears after the site’s next data refresh (every 3 hours), or straight away if you press “Download current elements” in Settings.'),
+          + 'It appears after the site’s next data refresh (about every 2 hours), or straight away if you press “Download current elements” in Settings.'),
         settings,
       );
       return;

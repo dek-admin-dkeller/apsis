@@ -7,7 +7,7 @@
  * the text shown and to the date the user types.
  */
 
-import { $, getClockZone, type ClockZone } from './dom.ts';
+import { $, getClockZone, setText, type ClockZone } from './dom.ts';
 import { clockShiftMs, duration, zoneLabel } from './inspector.ts';
 
 /** "2026-11-16T21:03:11.000Z"-shaped text whose fields read on the chosen clock (the "Z" is then not meant literally). */
@@ -182,26 +182,29 @@ export class TimeControls {
     if (second === this.shownSecond && getClockZone() === this.shownZone) return;
     this.shownSecond = second;
     this.shownZone = getClockZone();
-    if (this.zoneText?.nodeType === Node.TEXT_NODE) this.zoneText.nodeValue = `${zoneLabel(second * 1000)} `;
+    // Every line is written only if it changed (setText): at a fast speed this runs every frame,
+    // and most of the bar (the date, the words, the ends of the scrubber) stays the same.
+    const zone = `${zoneLabel(second * 1000)} `;
+    if (this.zoneText?.nodeType === Node.TEXT_NODE && this.zoneText.nodeValue !== zone) this.zoneText.nodeValue = zone;
     const iso = wallIso(second * 1000); // 2026-11-16T21:03:11.000Z
     // "Sat 5 Dec 2026": the day in words, so a date can never be read as the wrong month.
     const day = new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))));
-    $('clock-date').textContent = `${DAYS[day.getUTCDay()]} ${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]} ${day.getUTCFullYear()}`;
-    $('clock-time').textContent = iso.slice(11, 19);
+    setText($('clock-date'), `${DAYS[day.getUTCDay()]} ${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]} ${day.getUTCFullYear()}`);
+    setText($('clock-time'), iso.slice(11, 19));
     // How far the simulation is from the real present.
     const offset = this.clock.time - Date.now();
     const live = Math.abs(offset) < 5000 && !this.clock.paused && this.clock.speed === 1;
     // Short, so it never grows enough to push the buttons beside it ("−3.0 d", "+8.4 mo", "−12 yr").
-    $('clock-offset').textContent = Math.abs(offset) < 5000 ? '' : `${offset > 0 ? '+' : '−'}${shortSpan(offset)}`;
+    setText($('clock-offset'), Math.abs(offset) < 5000 ? '' : `${offset > 0 ? '+' : '−'}${shortSpan(offset)}`);
     // Not the present: the clock itself says so (amber), wherever on the bar the eye lands.
     this.play.closest<HTMLElement>('.timebar')!.classList.toggle('is-shifted', Math.abs(offset) >= 5000);
     const now = $('now');
-    now.textContent = live ? 'Live' : 'Now';
+    setText(now, live ? 'Live' : 'Now');
     now.classList.toggle('is-live', live);
     // In words, so a clock that is not the present can never be read as the time of day: the
     // owner once read a paused clock, 3 hours old, as the app showing the wrong time.
-    $('clock-behind').textContent = live ? '' : clockBehind(offset, this.clock.paused, this.clock.speed);
-    $('clock-state').textContent = live ? '' : clockState(offset, this.clock.paused, this.clock.speed);
+    setText($('clock-behind'), live ? '' : clockBehind(offset, this.clock.paused, this.clock.speed));
+    setText($('clock-state'), live ? '' : clockState(offset, this.clock.paused, this.clock.speed));
 
     // Timeline: normally centred on the real present; if the clock is taken more than
     // 12 hours away (a typed date, a long fast-forward) the window re-centres on the clock.
@@ -214,8 +217,8 @@ export class TimeControls {
     }
     const centre = this.windowCentre();
     const stamp = (ms: number) => wallIso(ms).slice(5, 16).replace('T', ' ');
-    $('tl-start').textContent = this.anchorMs === null ? '−12 h' : stamp(centre - HALF_WINDOW_MS);
-    $('tl-end').textContent = this.anchorMs === null ? '+12 h' : stamp(centre + HALF_WINDOW_MS);
+    setText($('tl-start'), this.anchorMs === null ? '−12 h' : stamp(centre - HALF_WINDOW_MS));
+    setText($('tl-end'), this.anchorMs === null ? '+12 h' : stamp(centre + HALF_WINDOW_MS));
     const nowAt = (Date.now() - centre) / (2 * HALF_WINDOW_MS) + 0.5; // where the real present falls in the window
     const marker = $('tl-now');
     marker.style.display = nowAt >= 0 && nowAt <= 1 ? '' : 'none';

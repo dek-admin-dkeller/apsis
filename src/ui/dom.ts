@@ -2,6 +2,16 @@
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
+/**
+ * Put text in an element only if it is not already there. Writing the same text again still
+ * replaces the text node, and the browser then restyles and lays out the line anew: for a line
+ * redrawn every frame or every quarter second (the clock at speed, the status line) that is
+ * work for nothing.
+ */
+export function setText(node: HTMLElement, text: string): void {
+  if (node.textContent !== text) node.textContent = text;
+}
+
 export const fmtInt = (n: number): string => Math.round(n).toLocaleString('en-US');
 
 export const fmt = (n: number, digits: number): string =>

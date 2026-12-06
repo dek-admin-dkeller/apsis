@@ -23,31 +23,53 @@ export function smallMap(id: BodyId): string | null {
  * photograph of the planet (the first icons were the flat map stretched over a circle under two
  * gradients, and read as coloured balls: the owner's words). Drawn once per world, at twice the
  * largest size shown, in an idle moment, and kept.
+ *
+ * `now`: the icon is on screen (a phone's place pill). Every other icon waits for `startGlobeIcons()`,
+ * which main.ts calls once the start-up is over: the grids that hold them are hidden until the
+ * tracker is open, and each icon is a download and a few milliseconds of painting that the start
+ * had better uses for (a speed pass, Dec 2026: eleven maps were fetched and painted while the
+ * catalogue was still downloading).
  */
 const GLOBES = new Map<BodyId, Promise<string | null>>();
+const WAITING = new Map<BodyId, () => void>(); // icons asked for before startGlobeIcons(): how to begin each
+let started = false;
 const GLOBE_PX = 104;
-export function globeIcon(id: BodyId): Promise<string | null> {
+export function globeIcon(id: BodyId, now = false): Promise<string | null> {
   const known = GLOBES.get(id);
-  if (known) return known;
+  if (known) {
+    if (now) WAITING.get(id)?.();
+    return known;
+  }
   const map = smallMap(id);
   const made = !map ? Promise.resolve(null) : new Promise<string | null>((resolve) => {
-    const image = new Image();
-    image.onerror = () => resolve(null);
-    image.onload = () => {
-      const work = () => {
-        try {
-          resolve(renderGlobe(image, id === 'sun'));
-        } catch {
-          resolve(null);
-        }
+    const begin = (): void => {
+      WAITING.delete(id);
+      const image = new Image();
+      image.onerror = () => resolve(null);
+      image.onload = () => {
+        const work = () => {
+          try {
+            resolve(renderGlobe(image, id === 'sun'));
+          } catch {
+            resolve(null);
+          }
+        };
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(work, { timeout: 600 });
+        else setTimeout(work, 30);
       };
-      if (typeof requestIdleCallback === 'function') requestIdleCallback(work, { timeout: 600 });
-      else setTimeout(work, 30);
+      image.src = map;
     };
-    image.src = map;
+    if (started || now) begin();
+    else WAITING.set(id, begin);
   });
   GLOBES.set(id, made);
   return made;
+}
+
+/** The start-up is over: draw the icons asked for so far, and any later one at once. */
+export function startGlobeIcons(): void {
+  started = true;
+  for (const begin of [...WAITING.values()]) begin();
 }
 
 function renderGlobe(image: HTMLImageElement, glowing: boolean): string {
@@ -60,7 +82,10 @@ function renderGlobe(image: HTMLImageElement, glowing: boolean): string {
   const src = sg.getImageData(0, 0, sw, sh).data;
   const out = document.createElement('canvas');
   out.width = out.height = GLOBE_PX;
-  const og = out.getContext('2d')!;
+  // A canvas in main memory, like the source: the pixels are written by hand and read back as a
+  // PNG, and a canvas on the graphics card made toDataURL wait for everything the GPU had queued
+  // (one icon took 240 ms while the start-up was uploading textures). Same pixels either way.
+  const og = out.getContext('2d', { willReadFrequently: true })!;
   const img = og.createImageData(GLOBE_PX, GLOBE_PX);
   const R = GLOBE_PX / 2 - 1;
   const light = { x: -0.55, y: 0.45, z: 0.7 };

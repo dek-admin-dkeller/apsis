@@ -292,6 +292,7 @@ export class Places {
   private trackerOn = true; // the tracker's scene is being drawn (alone, or as one side of a change)
   private mix: Mix | null = null;
   private busy = false;
+  private readonly bornAt = performance.now();
   /** A journey asked for while another was under way (a search typed mid-move): run when that one ends. */
   private queued: Destination | null = null;
   private crafts: Craft[] = [];
@@ -330,22 +331,32 @@ export class Places {
       button.addEventListener('click', () => this.goView((button.dataset.placeView ?? button.dataset.mapView) as 'whole'));
     }
     this.drawPath();
-    // The solar system is built and drawn once out of sight, a little after the app has
-    // started, so that the first zoom out has nothing to set up (see "changing scene").
-    window.setTimeout(() => {
-      if (this.map.where || this.busy) return;
-      this.map.build({ kind: 'system' }, host.time());
-      this.map.warmBody('earth');
-      window.setTimeout(() => {
-        if (this.spot !== 'map' && !this.mix) this.map.prewarm();
-      }, 1500);
-    }, 9000);
     this.crafts = SITES.map(siteCraft);
     this.place.setCraft(this.crafts, host.time());
     void loadDeep().then((deep) => {
       if (deep) this.refreshData(deep);
     });
     onRoversRefresh(() => this.placeRovers());
+  }
+
+  /**
+   * The start-up is over (main.ts, once the catalogue, the globe and the first positions are in).
+   * The solar system is then built and drawn once out of sight, so that the first zoom out has
+   * nothing to set up (see "changing scene"): 9 s after the app started, as always, but never
+   * before this. It used to be 9 s whatever the loading was doing, and on a slow connection
+   * thirty-odd maps were fetched, decoded and uploaded while the catalogue and the Earth's own
+   * pictures were still arriving (a speed pass, Dec 2026).
+   */
+  started(): void {
+    const wait = Math.max(1500, 9000 - (performance.now() - this.bornAt));
+    window.setTimeout(() => {
+      if (this.map.where || this.busy) return;
+      this.map.build({ kind: 'system' }, this.host.time());
+      this.map.warmBody('earth');
+      window.setTimeout(() => {
+        if (this.spot !== 'map' && !this.mix) this.map.prewarm();
+      }, 1500);
+    }, wait);
   }
 
   /**
@@ -649,8 +660,9 @@ export class Places {
         const [r, g, b] = body.color.map((c) => Math.round(c * 255));
         picture.style.setProperty('--orb', `rgb(${r}, ${g}, ${b})`);
         // The world itself, rendered from its map (ui/globeIcon.ts), as soon as it is ready (at once after the first time).
+        // The tip is on screen: its icon never waits for the start-up to end.
         const orb = picture;
-        void globeIcon(body.id).then((url) => {
+        void globeIcon(body.id, true).then((url) => {
           if (!url) return;
           orb.style.setProperty('--globe', `url("${url}")`);
           orb.classList.add('is-rendered');
