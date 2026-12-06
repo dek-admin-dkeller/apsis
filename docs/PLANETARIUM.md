@@ -256,6 +256,18 @@ What went wrong at the first session, and what was done:
   other is told, and says so ("Another Apsis window has linked to dome display … and drives it
   now"). With a single page linked, the frozen picture was checked pixel for pixel and does
   not change, whatever the operator does.
+- **The same with one laptop linked: the link was dropping.** Each computer took six seconds
+  without a word from the other to mean it had gone. A pause of that length on either one (the
+  dome computer loading a world, compiling, or simply slow under a remote-desktop window) ended
+  the link, and the dome display released Freeze: the dome set off after the operator's new
+  view, and was frozen again when the link came back seconds later. At rest nothing shows,
+  because the new view is the old one; it shows only while the operator moves. Measured over
+  the network way between two browsers: with the dome computer's page held up for 7 s every
+  15 s, the link dropped 4 times in a minute and each time the dome ran live for up to 3 s
+  (263 live frames in a minute of Freeze). Now: no drop and no live frame in the same test. And
+  when the link really is cut (a 20 s pause), the dome stays frozen until the operator's page
+  is back and releases it. The link waits 15 s, does not blame the other end for its own
+  pauses, and makes one connection at a time.
 - **The dome's camera flew through planets, moons and models.** It now knows what is solid in
   the scene (the worlds near the camera, the Sun, the Moon, a selected craft's model) and goes
   round them, never nearer to a surface than the operator's own view is.
