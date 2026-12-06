@@ -80,6 +80,12 @@ export interface Launch {
   failure?: { partial: boolean; reason: string; atS: number | null; upper: boolean };
   /** What the launch's card shows (features/launchCard.ts). Absent in a copy saved before it existed. */
   info?: LaunchInfo;
+  /**
+   * Only for a launch planned in Apsis (the launch window planner, features/launchWindows.ts),
+   * never one from the service: its orbit and direction of flight, which data/ascent.ts then uses
+   * instead of its guesses.
+   */
+  plan?: { inclinationDeg: number; insertionKm: number; south: boolean; basis: string };
 }
 
 /** The rest of what the service says about a launch: for its card, never for the drawing. */

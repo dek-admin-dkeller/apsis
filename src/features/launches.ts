@@ -80,6 +80,12 @@ function countdownText(launch: Launch, nowMs: number): string {
   return `T−${days > 0 ? `${days} d ` : ''}${two(hours)}:${two(minutes)}:${two(s % 60)}`;
 }
 
+/** Something another feature draws under each launch (features/launchWindows.ts: the window strip), or null. */
+let rowExtra: ((launch: Launch) => HTMLElement | null) | null = null;
+export function setLaunchRowExtra(make: (launch: Launch) => HTMLElement | null): void {
+  rowExtra = make;
+}
+
 interface Row {
   launch: Launch;
   item: HTMLLIElement;
@@ -205,6 +211,8 @@ export function installLaunches(app: App): void {
         actions.append(more);
       }
       if (actions.childElementCount > 0) item.append(actions);
+      const extra = rowExtra?.(launch);
+      if (extra) item.append(extra);
       return { launch, item, when, count, pad };
     });
     listBox.replaceChildren(...rows.map((row) => row.item));

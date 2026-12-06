@@ -22,6 +22,19 @@ and a new Cupola aboard the Space Station).
 
 ### Added
 
+- **Launch windows that keep clear of what is in orbit.** Each upcoming launch shows its window
+  as a strip of lift-off times: open ones in blue, closed ones in grey (red where the closure is
+  a crewed station). Its card's Mission tab lists every closure with the objects the climb would
+  pass, how close and how long after lift-off; click one to select it. Tools → **Launch windows**
+  plans a launch of your own (one of seventeen launch sites or a pad from the launch list, an
+  orbit, a day and a window), screens it, and flies the modelled climb at an open minute. The
+  distances are the US rule's (14 CFR 450.169: 200 km from crewed stations, 25 km from
+  satellites, 2.5 km from debris, from 150 km up to three hours after lift-off), and the
+  screening is the tracker's own spatial hash, run in a worker: every 30 s of the window, the
+  climb against everything in orbit for three hours. "With the sky of 2016" counts the same
+  window against today's catalogue without what was launched, or broken up, since then. The climb is Apsis's model and public orbits
+  carry no uncertainty; the card says so, and that real screening uses both.
+
 ### Changed
 
 ### Fixed

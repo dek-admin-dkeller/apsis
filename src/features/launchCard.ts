@@ -73,6 +73,12 @@ export interface LaunchNotes {
 
 type Tab = 'live' | 'mission' | 'record';
 
+/** What another feature adds to the Mission tab (features/launchWindows.ts: the launch window), or null. */
+let missionExtra: ((launch: Launch) => HTMLElement | null) | null = null;
+export function setLaunchCardExtra(make: (launch: Launch) => HTMLElement | null): void {
+  missionExtra = make;
+}
+
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -324,6 +330,8 @@ export class LaunchCard {
     row(facts, 'Hold', info?.hold);
     page.append(facts);
     if (!info) page.append(el('p', 'note', 'More about this launch arrives with the next reading of the launch list (at most an hour).'));
+    const extra = missionExtra?.(launch);
+    if (extra) page.append(extra);
   }
 
   private renderRecord(page: HTMLElement, launch: Launch): void {
@@ -343,7 +351,8 @@ export class LaunchCard {
       page.append(el('p', 'lc-label', 'Read more'), links);
     }
     const credit = el('p', 'note lc-credit');
-    credit.append('Launch data and photo: ', link('Launch Library 2 by The Space Devs', 'https://thespacedevs.com/llapi'), '.');
+    if (launch.plan) credit.append('A launch planned in Apsis: its rocket, pad and climb are the planner’s, not a listed launch’s.');
+    else credit.append('Launch data and photo: ', link('Launch Library 2 by The Space Devs', 'https://thespacedevs.com/llapi'), '.');
     page.append(credit);
   }
 }
