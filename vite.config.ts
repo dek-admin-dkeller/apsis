@@ -1,11 +1,35 @@
 import { readFileSync } from 'node:fs';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 // The release number shown in About (src/env.d.ts declares it): one place to change it, package.json.
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
+/**
+ * The first screen (the home page, and the loading screen of a share link) is set in Inter and
+ * Space Grotesk. Their files are named only inside the stylesheet, so the browser asked for them
+ * after the whole stylesheet had arrived and the page had been laid out, and the headline was
+ * first painted in a stand-in face and then redrawn. Preloading the two (their Latin files, the
+ * ones a page in English uses) starts them with the stylesheet. Nothing more is downloaded than
+ * before: every visit used all four faces. Manrope (the tracker) and JetBrains Mono are found as
+ * before. The names carry a hash, so the links are written at build time from the bundle.
+ */
+function preloadFirstFonts(): Plugin {
+  const FIRST = [/^assets\/inter-latin-wght-normal-[\w-]+\.woff2$/, /^assets\/space-grotesk-latin-wght-normal-[\w-]+\.woff2$/];
+  return {
+    name: 'apsis-preload-first-fonts',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (_html, context) => Object.keys(context.bundle ?? {})
+        .filter((file) => FIRST.some((name) => name.test(file)))
+        .map((file) => ({ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `./${file}`, crossorigin: true }, injectTo: 'head' })),
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
+  plugins: [preloadFirstFonts()],
   define: { __APP_VERSION__: JSON.stringify(version) },
   worker: { format: 'es' },
   // Split, but never so that a click waits (see "Loading in pieces" in CLAUDE.md):

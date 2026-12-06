@@ -922,6 +922,10 @@ it is used. So:
   (Settings are not replayed: features only ever reacted to changes.)
 - The share window's QR library (`warmShare`) and the contact timeline are fetched by
   `warmLater()` in idle moments once loading is done, and made on first use.
+- The first screen's two faces (Inter and Space Grotesk, Latin files) are preloaded from the
+  built `index.html` (`preloadFirstFonts` in `vite.config.ts` writes the hashed names), so they
+  arrive with the stylesheet instead of after it. Manrope and JetBrains Mono are not: they are
+  not on the first screen. A font that changes name or subset needs that plugin's patterns.
 - Do NOT turn something the first frame needs (the globe, Places, the models the loading
   screen warms) into a dynamic import. Do not group `src/features/` into one manual chunk
   either: shared modules get dragged in with it and the main file then imports it eagerly
