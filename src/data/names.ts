@@ -60,6 +60,17 @@ export function displayName(sat: Satellite): string {
   return `${full} (${code})`;
 }
 
+/**
+ * The same name in two parts, for a card that shows the code as a small chip beside the kind and
+ * the name people know as its headline: { name: "International Space Station", short: "ISS" }.
+ * `short` is empty where the catalogue's name is already what people call it.
+ */
+export function nameParts(sat: Satellite): { name: string; short: string } {
+  const full = FULL_NAMES.get(sat.name.toUpperCase());
+  if (!full) return { name: sat.name, short: '' };
+  return { name: full, short: sat.name.replace(/\s*\(.*\)\s*$/, '') };
+}
+
 /** Everything an object may be looked up by: its catalogue name, its full name, its nicknames. */
 export function searchNames(sat: Satellite): string[] {
   const key = sat.name.toUpperCase();

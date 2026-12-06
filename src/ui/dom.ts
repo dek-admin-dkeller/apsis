@@ -52,6 +52,12 @@ export function fmtRange(km: number): string {
 export const fmtKmS = (kmS: number, digits = 2): string =>
   units === 'metric' ? `${fmt(kmS, digits)} km/s` : `${fmtInt(kmS * 3600 * MILES_PER_KM)} mph`;
 
+/**
+ * The same speed by the hour, for the line under a speed in km/s: "27,594 km/h". Empty in miles,
+ * where fmtKmS has already said it by the hour ("17,146 mph").
+ */
+export const fmtPerHour = (kmS: number): string => (units === 'metric' ? `${fmtInt(kmS * 3600)} km/h` : '');
+
 /** A slow speed given in km/s (two objects drifting apart): "12 m/s" or "27 mph". */
 export const fmtSlow = (kmS: number): string =>
   units === 'metric' ? `${fmt(kmS * 1000, kmS < 0.01 ? 1 : 0)} m/s` : `${fmt(kmS * 3600 * MILES_PER_KM, kmS < 0.01 ? 1 : 0)} mph`;

@@ -1,13 +1,17 @@
 /**
  * The inspector: everything known about the selected object, in four tabs.
  *
- *   Live     telemetry now, a world map with its ground track, altitude over the next orbit
+ *   Live     the picture, three large figures (altitude, speed, period), sunlight and what it is
+ *            over, the ground track, the view from the ground station (range, where in the sky,
+ *            the next pass), who is aboard, the radio, then the controls (camera, what is drawn)
  *   Orbit    the orbit drawn to scale, the orbital elements, speed and sunlight charts
  *   Passes   when it next crosses the sky of the ground station, with a sky chart
- *   Record   catalogue facts (owner, launch, size), a Wikipedia summary, the raw record
+ *   Facts    catalogue facts (owner, launch, size), a Wikipedia summary, the raw record
+ *            (the tab was "Record" until 1.0.3; its data-tab value still is)
  *
- * Under the name there is always a link to Wikipedia: the object's article when one is known
- * or found (data/wiki.ts), otherwise Wikipedia's search for its name.
+ * The header (what it is, the name, the status line) and the tabs stay put; each tab scrolls
+ * under them (ui/card.css). At the foot of every tab there is a link to Wikipedia: the object's
+ * article when one is known or found (data/wiki.ts), otherwise Wikipedia's search for its name.
  *
  * All numbers come from SGP4 run for this one object on the main thread (data/ephemeris.ts).
  */
@@ -21,12 +25,13 @@ import {
 } from '../data/ephemeris.ts';
 import { regionName } from '../data/regions.ts';
 import { ownerName, siteName, sizeClass, statusLabel, typeLabel, type CatalogFacts } from '../data/satcat.ts';
-import { CATEGORY_COLORS, type Satellite } from '../data/types.ts';
-import { displayName } from '../data/names.ts';
+import type { Satellite } from '../data/types.ts';
+import { loadCrew } from '../data/crew.ts';
+import { displayName, nameParts } from '../data/names.ts';
 import { articleFor, plainName, wikiGuess, wikiSearchUrl, wikiSummary, wikiUrl, type WikiSummary } from '../data/wiki.ts';
 import { ModelPreview } from '../render/satModels.ts';
 import { drawGroundMap, drawLineChart, drawOrbitShape, drawPolar, drawSunStrip } from './charts.ts';
-import { $, fmt, fmtKm, fmtKmS, getClockZone, getUnits, type Units } from './dom.ts';
+import { $, fmt, fmtKm, fmtKmS, fmtPerHour, getClockZone, getUnits, type Units } from './dom.ts';
 
 const EARTH_RADIUS_KM = 6371;
 const DEG = 180 / Math.PI;
@@ -49,6 +54,24 @@ const latText = (lat: number) => `${fmt(Math.abs(lat), 2)}° ${lat >= 0 ? 'N' : 
 const lonText = (lon: number) => `${fmt(Math.abs(lon), 2)}° ${lon >= 0 ? 'E' : 'W'}`;
 /** "412 – 425 km": a range with the unit written once (the helpers in dom.ts put one on every value). */
 const span = (lo: string, hi: string) => `${lo.slice(0, lo.lastIndexOf(' '))} – ${hi}`;
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** "Over the North Pacific", "Over South America": the region's name as a sentence would say it. */
+const overText = (region: string): string =>
+  region === 'Open ocean' ? 'Over open ocean' : region === 'Land' ? 'Over land'
+    : `Over ${/(Ocean|Sea|Atlantic|Pacific|Gulf of Mexico|Middle East)$/.test(region) ? 'the ' : ''}${region}`;
+/**
+ * A large figure with its unit small beside it: "416.5 km" becomes the number and a quiet "km".
+ * The text comes from the units helpers, whole; only the last word is set smaller.
+ */
+function setFigure(node: HTMLElement, text: string): void {
+  if (node.dataset.said === text) return;
+  node.dataset.said = text;
+  const cut = text.lastIndexOf(' ');
+  if (cut < 0) return void node.replaceChildren(text);
+  const unit = document.createElement('small');
+  unit.textContent = text.slice(cut);
+  node.replaceChildren(text.slice(0, cut), unit);
+}
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 // ---- clock (Settings → Units) --------------------------------------------------------------
@@ -98,6 +121,17 @@ export const clockStamp = (ms: number, seconds = false): string => `${utcStamp(m
  * below 10 km so that neighbouring choices stay distinct: 1 km and 2 km are 0.6 and 1.2 mi.
  */
 export const alertDistance = (km: number): string => fmtKm(km, getUnits() === 'metric' || km >= 10 ? 0 : 1);
+/** When, as a card says it: "Today 18:42", "Tomorrow 05:10", "Mon 7 Dec 21:03" (on the chosen clock, counted from `nowMs`). */
+export function dayTime(ms: number, nowMs: number): string {
+  const day = (t: number) => Math.floor((t + clockShiftMs(t)) / 86400000);
+  const d = new Date(ms + clockShiftMs(ms));
+  const two = (n: number) => String(n).padStart(2, '0');
+  const time = `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+  const ahead = day(ms) - day(nowMs);
+  if (ahead === 0) return `Today ${time}`;
+  if (ahead === 1) return `Tomorrow ${time}`;
+  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${time}`;
+}
 export function duration(ms: number): string {
   const s = Math.abs(ms) / 1000;
   if (s < 10) return `${fmt(s, 1)} s`;
@@ -111,7 +145,6 @@ export class Inspector {
   private readonly root = $('inspector');
   private readonly preview = new ModelPreview($<HTMLCanvasElement>('insp-model'));
   private readonly photo = $<HTMLImageElement>('insp-photo');
-  private readonly mapImage = new Image();
   private readonly handlers: InspectorHandlers;
   private readonly getObserver: () => Observer;
   private sat: Satellite | null = null;
@@ -131,7 +164,6 @@ export class Inspector {
   constructor(handlers: InspectorHandlers, getObserver: () => Observer) {
     this.handlers = handlers;
     this.getObserver = getObserver;
-    this.mapImage.src = './textures/earth-blue-marble_m.jpg'; // a chart a few hundred pixels wide: the 2048 copy is plenty
     // On a phone the tabs pin themselves under the name (mobile.css), so the layout has to know
     // how tall the name is: it is one line or two, with the Wikipedia link under it.
     const head = this.root.querySelector<HTMLElement>('.insp-head')!;
@@ -140,6 +172,8 @@ export class Inspector {
     $('insp-trace').addEventListener('click', handlers.onTrace);
     $('insp-star').addEventListener('click', handlers.onStar);
     $('insp-ride').addEventListener('click', handlers.onRide);
+    $('insp-ride-hero').addEventListener('click', handlers.onRide); // the same thing, on the picture
+    $('tm-aboard-row').addEventListener('click', () => this.showTab('record')); // who they are is on the Facts tab
     const lock = $('insp-lock');
     lock.addEventListener('click', () => handlers.onLock(lock.getAttribute('aria-pressed') !== 'true'));
     for (const button of $('insp-tabs').querySelectorAll<HTMLElement>('button')) {
@@ -192,20 +226,37 @@ export class Inspector {
     const profile = describe(sat);
     const o = sat.omm;
 
-    $('insp-dot').style.color = CATEGORY_COLORS[sat.category];
+    // The header: a chip with the short name where the catalogue's name is a code ("ISS", "HST"),
+    // what kind of thing it is, the name people know, then one status line.
+    const parts = nameParts(sat);
+    $('insp-short').textContent = parts.short;
+    $('insp-kind').textContent = profile.kind === 'iss' ? 'Space station' : KIND_LABEL[profile.kind]; // (the ISS's own label is its name, which the line below already says)
     const title = $('insp-name');
-    title.textContent = displayName(sat); // "Hubble Space Telescope (HST)" where the catalogue's name is a code
-    title.title = title.textContent;
-    $('insp-sub').replaceChildren(...[`NORAD ${sat.noradId}`, sat.intlDes || 'no designator', sat.category].map((text) => {
+    title.textContent = parts.name;
+    title.title = displayName(sat); // "Hubble Space Telescope (HST)"
+    const status = document.createElement('span');
+    status.className = 'insp-state';
+    status.textContent = facts ? statusLabel(facts.status) : sat.category === 'Debris' ? 'Debris' : '';
+    status.classList.toggle('is-ok', !!facts && facts.status === '+');
+    $('insp-sub').replaceChildren(...(status.textContent ? [status] : []), ...[`NORAD ${sat.noradId}`, sat.intlDes || 'no designator'].map((text) => {
       const span = document.createElement('span');
       span.textContent = text;
       return span;
     }));
-    $('insp-kind').textContent = KIND_LABEL[profile.kind];
-    const status = $('insp-status');
-    status.textContent = facts ? statusLabel(facts.status) : sat.category === 'Debris' ? 'Debris' : '';
-    status.classList.toggle('is-ok', !!facts && facts.status === '+');
     this.preview.show(profile.kind);
+    setFigure($('tm-period'), sat.periodMin < 180 ? `${fmt(sat.periodMin, 1)} min` : `${fmt(sat.periodMin / 60, 2)} h`);
+    // Aboard now: the two crewed stations, when the list of people in space can be read (data/crew.ts).
+    const aboardRow = $('tm-aboard-row');
+    aboardRow.classList.add('is-hidden');
+    const station = sat.name === 'ISS (ZARYA)' ? 'ISS' : sat.name === 'CSS (TIANHE)' ? 'Tiangong' : null;
+    if (station) {
+      void loadCrew().then((crew) => {
+        const aboard = (crew ?? []).filter((person) => person.craft === station).length;
+        if (this.sat !== sat || aboard === 0) return;
+        $('tm-aboard').textContent = aboard === 1 ? '1 person' : `${aboard} people`;
+        aboardRow.classList.remove('is-hidden');
+      });
+    }
     // operator logo (from Wikipedia), if this operator has one
     const logo = $<HTMLImageElement>('insp-oplogo');
     logo.classList.add('is-hidden');
@@ -258,7 +309,7 @@ export class Inspector {
     const link = $<HTMLAnchorElement>('insp-wiki');
     const pointTo = (href: string, found: boolean) => {
       link.href = href;
-      link.textContent = found ? 'Wikipedia' : 'Search Wikipedia';
+      link.querySelector('span')!.textContent = found ? 'Wikipedia' : 'Search Wikipedia';
       link.title = found ? 'Read about it on Wikipedia (opens in a new tab)' : 'No article is known for this object: search Wikipedia for its name (opens in a new tab)';
     };
     // Straight away, before anything has been fetched: the article if the table knows one, else a search.
@@ -314,16 +365,17 @@ export class Inspector {
     this.hero = which;
     this.photo.classList.toggle('is-hidden', which !== 'photo');
     $('insp-credit').classList.toggle('is-hidden', which !== 'photo');
-    $('insp-kind').classList.toggle('is-hidden', which === 'photo');
     for (const button of $('hero-switch').querySelectorAll<HTMLElement>('button')) {
       button.classList.toggle('is-on', button.dataset.hero === which);
     }
   }
 
   showTab(tab: Tab): void {
+    const changed = tab !== this.tab;
     this.tab = tab;
     for (const button of $('insp-tabs').querySelectorAll<HTMLElement>('button')) button.classList.toggle('is-on', button.dataset.tab === tab);
     for (const body of this.root.querySelectorAll<HTMLElement>('[data-tab-body]')) body.classList.toggle('is-hidden', body.dataset.tabBody !== tab);
+    if (changed) this.root.querySelector('.insp-body')!.scrollTop = 0; // a new tab starts at its top
     this.lastFast = this.lastSlow = -Infinity; // draw the newly shown tab right away
   }
 
@@ -353,21 +405,29 @@ export class Inspector {
         const gmst = gstime(new Date(simTime));
         const geo = eciToGeodetic(state.position, gmst);
         const lat = geo.latitude * DEG, lon = wrapLon(geo.longitude * DEG);
-        $('tm-alt').textContent = fmtKm(geo.height, 1);
-        $('tm-speed').textContent = fmtKmS(Math.hypot(state.velocity.x, state.velocity.y, state.velocity.z), 3);
-        $('tm-lat').textContent = latText(lat);
-        $('tm-lon').textContent = lonText(lon);
+        const kmS = Math.hypot(state.velocity.x, state.velocity.y, state.velocity.z);
+        setFigure($('tm-alt'), fmtKm(geo.height, 1));
+        setFigure($('tm-speed'), fmtKmS(kmS, 3));
+        $('tm-speed-hour').textContent = fmtPerHour(kmS);
         const lit = isSunlit(state.position, sun);
-        $('tm-sun').textContent = lit ? 'In sunlight' : 'In Earth’s shadow';
-        $('tm-sun').classList.toggle('is-dim', !lit);
-        $('tm-over').textContent = regionName(lat, lon);
+        $('tm-sun').textContent = lit ? 'In sunlight' : 'In the Earth’s shadow';
+        $('tm-sun-day').classList.toggle('is-hidden', !lit);
+        $('tm-sun-night').classList.toggle('is-hidden', lit);
+        $('tm-over').textContent = overText(regionName(lat, lon));
+        $('tm-pos').textContent = `${latText(lat)} ${lonText(lon)}`;
       }
-      $('tm-range-label').textContent = `Range from ${observer.name || 'ground station'}`;
+      // From the ground station: how far, where in its sky, and when it next comes over.
+      $('tm-station').textContent = `From ${observer.name || 'your ground station'}`;
       $('tm-range').textContent = look ? fmtKm(look.rangeKm) : '–';
-      $('tm-look').textContent = look ? `${fmt(look.azDeg, 1)}° / ${fmt(look.elDeg, 1)}°` : '–';
-      $('tm-look').classList.toggle('is-dim', !look || look.elDeg < 0);
+      $('tm-look').textContent = look ? `${fmt(look.azDeg, 1)}° / ${fmt(look.elDeg, 1).replace('-', '−')}°` : '–';
+      $('tm-look-note').textContent = !look ? '' : look.elDeg < 0 ? 'below your horizon' : `in your sky, towards the ${compass(look.azDeg)}`;
+      this.refreshPasses(simTime, observer, look);
+      if (realSeconds - this.lastSlow > 1) {
+        this.lastSlow = realSeconds;
+        this.writeNextPass(simTime, look);
+      }
       const sunLon = wrapLon((Math.atan2(sun.y, sun.x) - gstime(new Date(simTime))) * DEG);
-      drawGroundMap($<HTMLCanvasElement>('map-canvas'), this.mapImage, series, nowIndex, Math.asin(sun.z) * DEG, sunLon, observer);
+      drawGroundMap($<HTMLCanvasElement>('map-canvas'), series, nowIndex, Math.asin(sun.z) * DEG, sunLon, observer);
       // The curve stays in km; only its labels are converted, which is the same picture.
       this.nextOrbitChart('alt-canvas', series.altKm, simTime, (v) => fmtKm(v));
       $('alt-range').textContent = span(fmtKm(series.minAlt), fmtKm(series.maxAlt));
@@ -381,7 +441,7 @@ export class Inspector {
       for (let i = 0; i < 8; i++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
       const nu = 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E / 2), Math.sqrt(1 - e) * Math.cos(E / 2));
       drawOrbitShape($<HTMLCanvasElement>('shape-canvas'), EARTH_RADIUS_KM + sat.meanAltKm, e, nu);
-      this.nextOrbitChart('speed-canvas', series.speedKmS, simTime, (v) => fmtKmS(v, 3), '#ffb454');
+      this.nextOrbitChart('speed-canvas', series.speedKmS, simTime, (v) => fmtKmS(v, 3));
       const from = SAMPLES_PER_ORBIT, to = SAMPLES_PER_ORBIT * 2;
       let lo = Infinity, hi = -Infinity, lit = 0;
       for (let i = from; i <= to; i++) {
@@ -399,20 +459,24 @@ export class Inspector {
   }
 
   /** A chart of the stretch from "now when the series was built" to one orbit later, with a cursor at the present. */
-  private nextOrbitChart(id: string, values: Float32Array, simTime: number, format: (v: number) => string, color?: string): void {
+  private nextOrbitChart(id: string, values: Float32Array, simTime: number, format: (v: number) => string): void {
     if (!this.sat || !this.series) return;
     const periodMs = this.sat.periodMin * 60000;
     drawLineChart($<HTMLCanvasElement>(id), {
       values: values.subarray(SAMPLES_PER_ORBIT, SAMPLES_PER_ORBIT * 2 + 1),
       lit: this.series.sunlit.subarray(SAMPLES_PER_ORBIT, SAMPLES_PER_ORBIT * 2 + 1),
       cursor: (simTime - this.seriesNow) / periodMs,
-      color,
       format,
       xLabels: ['now', `+${duration(periodMs / 2)}`, `+${duration(periodMs)}`],
     });
   }
 
-  private updatePasses(simTime: number, realSeconds: number, observer: Observer, look: Look | null): void {
+  /**
+   * The pass list, worked out only when it has gone stale: a new object, a moved ground station,
+   * a jump in time, six hours gone by, or the first pass over. The Live tab's "Next pass" and the
+   * Passes tab share it, so it is never worked out per frame and never twice for one object.
+   */
+  private refreshPasses(simTime: number, observer: Observer, look: Look | null): void {
     if (!this.sat || !this.satrec) return;
     const stale = Number.isNaN(this.passesAt) || simTime < this.passesAt - 1000
       || simTime - this.passesAt > 6 * 3.6e6 || (this.passes[0] && simTime > this.passes[0].endMs);
@@ -420,6 +484,7 @@ export class Inspector {
       this.passesAt = simTime;
       this.passes = findPasses(this.satrec, observer, simTime);
       this.shownPass = 0;
+      this.lastSlow = -Infinity; // whoever shows the list writes it again now
       this.renderPassList(simTime);
       $('pass-site').textContent = `Seen from ${observer.name || 'the ground station'} (${latText(observer.latDeg)}, ${lonText(observer.lonDeg)}). Change it in Settings.`;
       let note = '';
@@ -430,6 +495,30 @@ export class Inspector {
       }
       $('pass-note').textContent = note;
     }
+  }
+
+  /** The Live tab's line: when it next comes over the ground station, for how long and how high. */
+  private writeNextPass(simTime: number, look: Look | null): void {
+    const pass = this.passes[0];
+    let when = '', note = '';
+    if (pass && simTime >= pass.startMs) {
+      when = 'Passing over now';
+      note = `${duration(pass.endMs - simTime)} left, up to ${Math.round(pass.peakElDeg)}°`;
+    } else if (pass) {
+      when = dayTime(pass.startMs, simTime);
+      note = `${duration(pass.endMs - pass.startMs)}, up to ${Math.round(pass.peakElDeg)}°`;
+    } else if (look && look.elDeg > 0) {
+      when = 'Stays in your sky';
+    } else {
+      when = 'None in the next two days';
+    }
+    $('tm-next').textContent = when;
+    $('tm-next-note').textContent = note;
+  }
+
+  private updatePasses(simTime: number, realSeconds: number, observer: Observer, look: Look | null): void {
+    if (!this.sat || !this.satrec) return;
+    this.refreshPasses(simTime, observer, look);
     if (realSeconds - this.lastSlow > 1) {
       this.lastSlow = realSeconds;
       this.renderPassList(simTime); // refresh the "in 12 min" countdowns

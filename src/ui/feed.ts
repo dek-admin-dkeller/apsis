@@ -91,7 +91,7 @@ export function renderFeed(catalog: Catalog, facts: Map<number, CatalogFacts>, o
     .sort((a, b) => (a[0] < b[0] ? 1 : -1))
     .slice(0, 6);
   if (!trains.some(([id]) => id === activeTrain)) activeTrain = '';
-  sectionNote($('feed-trains'), trains.length > 0 ? String(trains.length) : ''); // the figure on the section's tile
+  sectionNote($('feed-trains'), trains.length > 0 ? `${trains.length} ${trains.length === 1 ? 'train' : 'trains'}` : ''); // the figure on the section's tile
   $('feed-trains').replaceChildren(...trains.map(([id, launch]) => {
     const when = launch.date ? `${Number(launch.date.slice(8, 10))} ${MONTHS[Number(launch.date.slice(5, 7)) - 1]}` : id;
     const family = launch.first.name.replace(/[-\s]?\d+.*$/, '') || launch.first.name;

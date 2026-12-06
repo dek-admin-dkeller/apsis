@@ -1,0 +1,306 @@
+/*
+ * The cards of the right-hand side (1.0.3): the selected object (#inspector), a craft or a world
+ * away from the Earth (#place-card), a launch (#launch-card) and a close approach (#encounter).
+ * They are built from the same parts, so a craft at Mars reads like a satellite at the Earth:
+ *
+ *   .insp-head   fixed: a chip and the kind, the buttons, the name (large), one status line
+ *   .tabs        fixed: one pill, the chosen tab white
+ *   .insp-body   scrolls: the picture (.insp-hero), large figures (.bigs, .telemetry), rows
+ *                (.rows, .kv), charts (.fig), groups with a quiet heading (.insp-group,
+ *                .insp-label), controls as round buttons (.acts, .act), a link at the foot
+ *
+ * Imported by main.ts after menu.css and before mobile.css: a phone keeps its own sheet rules
+ * (the card is a sheet there; mobile.css section 7 makes #inspector the scroller).
+ * One accent for state, nothing glows, a control under the pointer grows a little.
+ */
+
+.card { display: flex; flex-direction: column; }
+
+/* ---- the header ---- */
+.insp-head { flex: none; padding: 10px 8px 0 16px; }
+.insp-top { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.insp-chip {
+  flex: none; display: inline-grid; place-items: center; height: 24px; padding: 0 8px; border-radius: 6px;
+  background: var(--lift); color: var(--text); font: 600 13px var(--font-ui); white-space: nowrap;
+}
+.insp-chip:empty { display: none; }
+.insp-kind { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px var(--font-ui); color: var(--muted); }
+.insp-head h2 {
+  margin: 0 8px 4px 0; font: 700 22px/28px var(--font-ui); letter-spacing: -0.01em;
+  /* Up to two lines: "Fermi Gamma-ray Space Telescope" does not fit on one. */
+  overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+.insp-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin: 0 8px 0 0; font: 500 13px/1.4 var(--font-ui); color: var(--muted); }
+.insp-sub:empty { display: none; }
+.insp-sub > span:empty { display: none; }
+.insp-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); }
+.insp-state::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.insp-state.is-ok::before { background: var(--accent); }
+.insp-new { margin: 4px 8px 0 0; font: 500 12px/1.35 var(--font-ui); color: var(--accent); }
+.insp-new.is-hidden { display: none; }
+.card .icon-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.card .icon-btn.star[aria-pressed='true'] { color: var(--text); border-color: transparent; }
+.card .icon-btn.star[aria-pressed='true'] svg { fill: currentColor; }
+.card .op-logo { height: 22px; max-width: 56px; }
+
+/* ---- the tabs: one pill ---- */
+.card > .tabs {
+  flex: none; display: flex; gap: 0; margin: 12px 16px 0; padding: 4px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.06);
+}
+.card > .tabs:empty { display: none; }
+.card > .tabs button {
+  flex: 1; min-width: 0; height: 32px; margin: 0; padding: 0 8px; border: 0; border-radius: 999px; background: none;
+  color: var(--muted); font: 600 13px var(--font-ui); white-space: nowrap; transition: transform var(--fast), color var(--fast), background var(--fast);
+}
+.card > .tabs button:hover { color: var(--text); transform: scale(1.03); }
+.card > .tabs button.is-on { background: var(--text); color: var(--ink); }
+
+/* ---- the part that scrolls ---- */
+.card .insp-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px 24px;
+  scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+.card .insp-body, .card .tab-body, #pc-body, #lc-body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; }
+.card .tab-body > *, #pc-body > *, .card .insp-body > * { margin-top: 0; margin-bottom: 0; }
+.card .insp-body > :empty, .card .tab-body > :empty, #pc-body:empty { display: none; }
+.card .tab-body > canvas:empty, .card .tab-body > .insp-hero { display: block; }
+
+/* The picture: a rounded box; its switch and Ride along sit on it. */
+.insp-hero { position: relative; height: 140px; border-radius: 16px; overflow: hidden; background: #000; }
+#insp-model { display: block; width: 100%; height: 100%; }
+#insp-photo, #pc-photo, #lc-photo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+#lc-photo.is-model { object-fit: contain; padding: 14px; box-sizing: border-box; }
+.hero-switch, .hero-ride {
+  position: absolute; bottom: 8px; z-index: 2; display: flex; align-items: center; height: 36px; border: 0; border-radius: 999px;
+  background: rgba(26, 27, 30, 0.88); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+}
+.hero-switch { left: 8px; padding: 3px; }
+.hero-switch button { height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: 600 13px var(--font-ui); transition: transform var(--fast), color var(--fast); }
+.hero-switch button:hover { color: var(--text); transform: scale(1.04); }
+.hero-switch button.is-on { background: var(--text); color: var(--ink); }
+.hero-ride { right: 8px; gap: 6px; padding: 0 14px 0 10px; color: var(--text); font: 600 13px var(--font-ui); transition: transform var(--fast); }
+.hero-ride:hover { transform: scale(1.04); }
+.hero-ride svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.hero-credit {
+  position: absolute; left: 0; right: 0; top: 0; z-index: 1; padding: 7px 12px 16px;
+  background: linear-gradient(rgba(0, 0, 0, 0.7), transparent); /* so the credit reads over any photo */
+  font: 500 12px var(--font-ui); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* Large figures: a quiet name over a number, the unit small beside it. */
+.bigs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.bigs > div { min-width: 0; }
+.bigs dt, .bigs > div > span { display: block; font: 500 13px/1.4 var(--font-ui); color: var(--muted); }
+.bigs dd, .bigs b { display: block; margin: 0; font: 700 22px/28px var(--font-ui); letter-spacing: -0.01em; white-space: nowrap; }
+.bigs dd small { font: 500 13px var(--font-ui); letter-spacing: 0; color: var(--muted); }
+.bigs dd.big-sub { font: 500 12px/1.3 var(--font-ui); letter-spacing: 0; color: var(--muted); }
+.bigs dd.big-sub:empty { display: none; }
+/* The same idea where a card writes its own cells (a craft, a world, a launch): two to a row. */
+.card .telemetry { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; border: 0; border-radius: 0; background: none; overflow: visible; }
+.card .telemetry > div { padding: 0; background: none; }
+.card .telemetry dt { font: 500 13px/1.4 var(--font-ui); color: var(--muted); }
+.card .telemetry dd { font: 700 17px/24px var(--font-ui); letter-spacing: -0.01em; white-space: normal; overflow: visible; }
+
+/* Sunlight, and what it is over. */
+.insp-where { display: flex; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.insp-where svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.insp-where b { font: 600 15px var(--font-ui); }
+.where-over { margin-left: auto; min-width: 0; text-align: right; font: 600 13px/18px var(--font-ui); }
+.where-over span { display: block; }
+.where-over .muted { font-weight: 500; }
+
+/* Charts. */
+.card .fig figcaption { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; font: 500 12px var(--font-ui); color: var(--muted); }
+.card .fig figcaption > span:first-child { font: 600 13px var(--font-ui); color: var(--muted); }
+.map-key { flex: none; display: flex; gap: 12px; }
+.map-key > span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.map-key i { width: 16px; border-top: 2px solid var(--accent); }
+.map-key i.key-back { border-top: 2px dashed var(--muted); }
+.card canvas.chart { border: 0; border-radius: 12px; background: rgba(0, 0, 0, 0.26); }
+.card canvas.chart.map { border-radius: 16px; background: #202125; }
+.card canvas.chart.strip { border-radius: 999px; }
+
+/* A group with a quiet heading; its rows: a name on the left, the value on the right. */
+.insp-group { display: grid; grid-template-columns: minmax(0, 1fr); }
+.insp-group.is-hidden { display: none; }
+.insp-label { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font: 600 13px var(--font-ui); letter-spacing: 0; color: var(--muted); }
+.insp-label svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.acts + .insp-label { margin-top: 14px; }
+.rows { margin: 0; }
+.rows > div { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.rows dt { color: var(--muted); font: 500 15px var(--font-ui); }
+.rows dd { margin: 0 0 0 auto; text-align: right; font: 600 15px/1.3 var(--font-ui); }
+.rows dd small { display: block; font: 500 13px/1.3 var(--font-ui); color: var(--muted); }
+.rows dd small:empty { display: none; }
+.card .kv > div { align-items: baseline; min-height: 0; padding: 7px 0; border-bottom: 0; }
+.card .kv > div:has(> dd:empty) { display: none; }
+.card .kv dt { font: 500 13px var(--font-ui); color: var(--muted); }
+.card .kv dd { font: 600 13px/1.4 var(--font-ui); color: var(--text); }
+.card .note, .card .radio-quiet { font: 500 13px/1.45 var(--font-ui); color: var(--muted); }
+
+/* Aboard now, and the radio (features/radio.ts fills #insp-heard). */
+.insp-aboard {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line);
+  background: none; color: var(--text); font: 500 15px var(--font-ui); text-align: left; cursor: pointer;
+}
+.insp-aboard.is-hidden { display: none; }
+.insp-aboard svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.insp-aboard span { color: var(--muted); }
+.insp-aboard b { margin-left: auto; font-weight: 600; transition: transform var(--fast); transform-origin: right center; }
+.insp-aboard:hover b { transform: scale(1.04); }
+.card #insp-heard { margin: 0; }
+.card #insp-heard:not(:empty) { padding-top: 12px; border-top: 1px solid var(--line); }
+.card .radio-card { gap: 4px; padding: 0; border: 0; border-radius: 0; background: none; }
+.card .radio-head { font: 600 13px var(--font-ui); color: var(--muted); }
+.card .radio-state { font-weight: 500; }
+.card .radio-state.is-ok { color: var(--text); }
+.card .radio-main { font: 500 15px/1.4 var(--font-ui); }
+.card .radio-credit { padding-top: 0; border-top: 0; }
+.card .radio-links { font-size: 13px; }
+.card #insp-radio { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+
+/* Controls, sorted by kind: round buttons, the chosen ones white. */
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.act {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 10px; border: 0; border-radius: 999px;
+  background: var(--lift); color: var(--text); font: 600 13px var(--font-ui); white-space: nowrap; text-decoration: none; cursor: pointer; user-select: none;
+  transition: transform var(--fast), background var(--fast), color var(--fast);
+}
+.act:hover { transform: scale(1.04); text-decoration: none; }
+.act svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.act input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+a.act { padding: 0 14px; }
+a.act.is-hidden { display: none; }
+button.act[aria-pressed='true'], label.act:has(input:checked) { background: var(--text); color: var(--ink); }
+label.act:has(input:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* "Aim <your spacecraft> at this": one quiet line, only while the designer's spacecraft is in orbit. */
+.insp-aim {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line);
+  background: none; color: var(--muted); font: 500 13px var(--font-ui); text-align: left; cursor: pointer; transition: color var(--fast);
+}
+.insp-aim svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; }
+.insp-aim span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insp-aim b { font-weight: 600; color: var(--text); }
+.insp-aim i { font-style: normal; transition: transform var(--fast); }
+.insp-aim:hover, .insp-aim:focus-visible { color: var(--text); }
+.insp-aim:hover i { transform: translateX(2px); }
+.insp-aim.is-hidden { display: none; }
+
+/* How fresh its elements are (features/changes.ts fills #insp-fresh). */
+.card #insp-fresh:not(:empty) { margin-top: 0; padding-top: 6px; border-top: 1px solid var(--line); }
+.card .fresh dd.is-stale, .card .fresh-warn { color: var(--warm); }
+.card .fresh dd.is-flagged { color: var(--accent); }
+
+/* The link at the foot: Wikipedia, a launch's page. */
+.insp-wiki { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 32px; color: var(--muted); font: 600 13px var(--font-ui); text-decoration: none; transition: color var(--fast), transform var(--fast); transform-origin: left center; }
+.insp-wiki svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.insp-wiki:hover { color: var(--text); text-decoration: none; transform: scale(1.03); }
+.insp-wiki:not([href]), .insp-wiki.is-hidden { display: none; }
+
+/* ---- Orbit, Passes, Facts ---- */
+.card #pass-list { margin: 0; }
+.card #pass-list li { padding: 8px 12px; border-left: 0; border-radius: 12px; }
+.card #pass-list li.is-on { background: var(--lift); }
+.card #pass-list b { font: 600 13px var(--font-ui); }
+.card #pass-list .until, .card #pass-list .detail { font: 500 12px/1.4 var(--font-ui); }
+.card .about { margin: 0; padding: 0; border-left: 0; font: 500 13px/1.5 var(--font-ui); color: var(--muted); }
+.card .about a { color: var(--muted); font: 600 13px var(--font-ui); }
+.card .about a:hover { color: var(--text); }
+.card .sec.raw { margin: 0; padding: 12px 0 0; border-top: 1px solid var(--line); }
+.card .sec.raw > summary { font: 600 13px var(--font-ui); }
+.card .sec.raw pre { border: 0; border-radius: 12px; background: rgba(0, 0, 0, 0.26); color: var(--muted); font: 12px/1.5 var(--font-raw); }
+.card #insp-trace { margin: 0; }
+.card .crew-head { font: 600 13px var(--font-ui); color: var(--muted); }
+.card .crew-list { border: 0; border-radius: 0; }
+.card .crew-row { padding: 6px 0; }
+.card .crew-row + .crew-row { border-top: 0; }
+.card .crew-who b { font: 600 13px var(--font-ui); }
+.card .crew-days, .card .crew-initials { font-family: var(--font-ui); }
+
+/* ---- a craft or a world (ui/places.ts) ---- */
+.card .pc-contact { margin: 0; font: 500 13px var(--font-ui); }
+.card .pc-contact.is-live { color: var(--text); }
+.card .pc-blurb { margin: 0; font: 500 15px/1.5 var(--font-ui); color: var(--text); }
+.card .pc-extract { margin: 0; font: 500 13px/1.5 var(--font-ui); color: var(--muted); }
+.card .pc-extract:empty { display: none; }
+.card .pc-kv { margin: 0; }
+.card .pc-label { margin: 4px 0 -8px; font: 600 13px var(--font-ui); color: var(--muted); }
+.card .pc-list { border-top: 0; }
+.card .pc-list button { min-height: 40px; padding: 6px 0; border-bottom: 0; align-items: center; font: 600 15px var(--font-ui); }
+.card .pc-list b { font-weight: 600; transition: transform var(--fast); transform-origin: left center; }
+.card .pc-list span { font: 500 13px var(--font-ui); }
+.card .pc-list button:hover b { color: var(--text); transform: scale(1.03); }
+.card .pc-chip { height: 32px; padding: 0 14px; border: 0; background: var(--lift); font: 600 13px var(--font-ui); transition: transform var(--fast); }
+.card .pc-chip:hover { color: var(--text); transform: scale(1.03); }
+.card .pc-unseen { margin: 0; font-size: 13px; }
+.card .pc-under { margin: 0; }
+
+/* ---- a launch (features/launchCard.ts) ---- */
+.card .lc-goal { margin: 0; font: 500 15px/1.45 var(--font-ui); }
+.card .lc-goal b { font: 600 13px var(--font-ui); }
+.card .lc-track { margin: 6px 6px -6px; }
+.card .lc-fill, .card .lc-mark.is-past { background: var(--accent); border-color: var(--accent); }
+.card .lc-mark { background: var(--solid-strong); }
+.card .lc-ends { margin: 0; }
+.card .lc-stage { margin: 0; font: 600 15px var(--font-ui); }
+.card .lc-next { margin: -10px 0 0; font: 500 13px var(--font-ui); }
+.card .lc-desc { margin: 0; font: 500 13px/1.55 var(--font-ui); }
+.card .lc-alert { margin: 0; padding: 10px 12px; border-left: 0; border-radius: 12px; font-size: 13px; }
+.card .lc-note, #launch-card .lc-facts, #launch-card .at-real { margin: 0; }
+.card .lc-label { margin: 4px 0 -8px; font: 600 13px var(--font-ui); }
+.card .lc-links { border-top: 0; }
+.card .lc-links .lc-link { padding: 7px 0; border-bottom: 0; font: 600 13px var(--font-ui); color: var(--muted); }
+.card .lc-link::after { content: none; }
+.card .lc-link:hover { color: var(--text); text-decoration: none; }
+
+/* ---- a close approach (ui/encounterPanel.ts) ---- */
+.enc-objects { display: grid; gap: 6px; }
+.enc-row { display: flex; align-items: center; gap: 12px; }
+.enc-row > button:first-child {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: var(--lift); color: var(--text); font: 600 15px var(--font-ui); text-align: left; transition: transform var(--fast), background var(--fast), color var(--fast);
+}
+.enc-row > button:first-child:hover { transform: scale(1.02); }
+.enc-row > button.is-on { background: var(--text); color: var(--ink); }
+.enc-objects .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+/* The two colours the picture draws the pair in (render/encounterViz.ts). */
+.enc-objects .dot.a { background: rgb(89, 219, 255); }
+.enc-objects .dot.b { background: #ffb454; }
+.enc-objects span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.enc-objects > .link { justify-self: start; }
+.card .enc-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); border: 0; border-radius: 0; background: none; overflow: visible; }
+.card .enc-hero > div { padding: 0; background: none; }
+.enc-hero b { overflow: hidden; text-overflow: ellipsis; transition: color var(--fast); }
+#enc-range.is-alert { color: var(--red); }
+#enc-scrub { display: block; width: 100%; margin-top: 8px; }
+.enc-actions { display: flex; gap: 8px; }
+.enc-actions .btn { flex: 1; min-width: 0; padding: 0 8px; }
+.card #enc-note { margin: 0; }
+
+@media (min-width: 761px) {
+  /* Full height on the right, as tall as the menu column. */
+  :root { --dock-right: 380px; }
+  .dock-right > .card { height: 100%; max-height: none; }
+  #hud #place-card { bottom: 40px; max-height: none; }
+  /* The fold of the list at the foot is soft, not a line. */
+  .card .insp-body { -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent); mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
+}
+
+/* ---- a phone: the card is a sheet (mobile.css section 7, space.css) that scrolls as one page ---- */
+@media (max-width: 760px) {
+  .card .insp-hero { height: 138px; margin: 0; border-radius: 16px; }
+  .card .hero-switch { top: auto; right: auto; left: 8px; bottom: 8px; }
+  .card .acts { padding: 0; gap: 8px; }
+  .card .act { min-height: 40px; border-radius: 999px; font-size: 13px; }
+  .card .telemetry { border-radius: 0; }
+  .card .telemetry > div { padding: 0; }
+  /* The tabs pin themselves under the name: a solid strip there, the pill inside it. */
+  .card > .tabs { margin: 0; padding: 8px 16px; border-radius: 0; background: var(--m-solid, var(--panel)); }
+  .card > .tabs button { height: 40px; }
+  .card > .tabs button:not(.is-on) { background: none; }
+  .card .insp-body { padding: 6px 16px 20px; }
+}
+/* a craft in contact with the Deep Space Network: what it says, then where that comes from */
+.card .pc-contact.is-live > span { flex: 1 1 auto; min-width: 0; }
+.card .pc-contact .pc-source { flex: none; font-weight: 600; }

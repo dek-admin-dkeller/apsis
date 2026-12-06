@@ -153,9 +153,18 @@ body:not(.away) .foot-note.away-only { display: none; }
 .bell-notify.is-on .bell-switch::after { transform: translateX(16px); }
 
 /* ---- the dome's page of the Tools menu (features/dome.ts) ---- */
-.dome-panel .dome-state { display: flex; align-items: center; gap: 8px; min-height: 0; margin: 0 0 12px; font: 600 13px/1.35 var(--font-ui); color: var(--text); }
-.dome-panel .dome-state:empty { display: none; }
-.dome-panel .dome-state::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.dome-panel .dome-head { margin: 0 0 12px; }
+.dome-panel .dome-state { display: flex; align-items: center; gap: 8px; min-height: 0; margin: 0; font: 600 15px/1.35 var(--font-ui); color: var(--muted); }
+.dome-panel .dome-state::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #5d6066; }
+.dome-panel .dome-state.is-on { color: var(--text); }
+.dome-panel .dome-state.is-on::before { background: var(--accent); }
+.dome-panel .dome-out { margin: 2px 0 0 16px; font: 500 13px/1.4 var(--font-ui); color: var(--muted); font-variant-numeric: tabular-nums; }
+.dome-panel .dome-out:empty { display: none; }
+/* Freeze is a switch (on: the dome keeps its picture); Cut is the one button under it. */
+.dome-panel .dome-freeze > span { display: grid; gap: 1px; }
+.dome-panel .dome-freeze small { font: 500 12px/1.3 var(--font-ui); color: var(--accent); }
+.dome-panel .dome-freeze small:empty { display: none; }
+.dome-panel .dome-cut { width: 100%; margin-top: 8px; }
 .dome-panel .dome-open { width: 100%; }
 .dome-panel .dome-pair { margin-top: 8px; }
 .dome-panel .dome-pair .btn { flex: 1 1 0; }
@@ -344,7 +353,7 @@ body:not(.away) .foot-note.away-only { display: none; }
     pointer-events: none; container-type: inline-size;
   }
   body.panel-open #hud > .timebar { --tb-left: 492px; }
-  #hud:has(.dock-right > .panel:not(.is-hidden)) > .timebar, body.place-card-open #hud > .timebar { --tb-right: 392px; }
+  #hud:has(.dock-right > .panel:not(.is-hidden)) > .timebar, body.place-card-open #hud > .timebar { --tb-right: 412px; }
   .timebar > * { pointer-events: auto; }
   .timebar .tb-row {
     display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 8px; min-width: 0;
@@ -421,14 +430,22 @@ body:not(.away) .foot-note.away-only { display: none; }
   #dome-chip .dome-remote-state::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--accent); }
   #dome-chip .dome-remote button { height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--text); font: 600 13px var(--font-ui); transition: transform var(--fast), background var(--fast), color var(--fast); }
   #dome-chip .dome-remote button:hover:not(:disabled) { background: #44474d; transform: scale(1.03); }
-  #dome-chip .dome-remote button.is-on { color: var(--accent); }
+  #dome-chip .dome-remote button.is-on { background: var(--text); color: var(--ink); }
   /* Tight (the sidebar and a card both open on a laptop): only what is needed to run the clock. */
   @container (max-width: 700px) {
     .timebar #speeds:not(:hover):not(:focus-within) button:not(.is-on) { display: none; }
     .timebar .clock-behind, #dome-chip .dome-remote-state { display: none; }
   }
   @container (max-width: 560px) {
+    /* The date goes (the clock's tooltip and the scrubber still say it); the time and the transport stay whole. */
     .timebar #step-back, .timebar #step-fwd, .timebar .clock-meta { display: none; }
+    .timebar .tb-left { flex: none; overflow: visible; }
+    .timebar .clock { height: 36px; padding: 0 8px; align-content: center; }
+    .timebar .tb-row { gap: 4px; }
+    /* A dome's chip does not fit beside the clock here: it rides above the capsule as one of its own. */
+    #dome-chip { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); }
+    #dome-chip .dome-remote { height: 44px; padding: 0 8px 0 16px; border: 1px solid var(--line); background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+    #dome-chip .dome-remote-state { display: inline; }
   }
   body.away .here-only:is(#speeds button) { display: none; }
 

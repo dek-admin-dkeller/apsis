@@ -1228,9 +1228,16 @@ export class Places {
     const body = target.kind === 'body' ? target.body : null;
     const title = craft ? craft.wiki : body!.wiki;
     $('pc-name').textContent = craft ? craft.name : body!.name;
-    $('pc-kind').textContent = craft ? (craft.agency ? `${craft.role} · ${craft.agency}` : craft.role) : kindText(body!);
-    const dot = $('pc-dot');
-    dot.style.color = craft ? (craft.site ? '#c3dcff' : craft.passing ? '#d9c6b0' : craft.status === 'silent' ? '#9fb0c8' : '#ffb454') : `rgb(${body!.color.map((c) => Math.round(c * 255)).join(',')})`;
+    $('pc-kind').textContent = craft ? craft.role : kindText(body!);
+    // The status line of a satellite's card: a dot and the status, then who runs it. A world has none.
+    const sub = $('pc-sub');
+    sub.replaceChildren();
+    if (craft) {
+      const state = el('span', `insp-state${craft.site || craft.passing || craft.status === 'silent' ? '' : ' is-ok'}`,
+        craft.site ? `Landed ${dayText(craft.launched)}` : craft.passing ? 'Passing' : craft.status === 'silent' ? 'Silent' : 'Operational');
+      sub.append(state);
+      if (craft.agency) sub.append(el('span', '', craft.agency));
+    }
     const wiki = $<HTMLAnchorElement>('pc-wiki');
     if (title) wiki.href = wikiLink(title);
     else wiki.removeAttribute('href');
@@ -1238,8 +1245,6 @@ export class Places {
     // The picture: the article's own photograph, for a craft (no photograph of a world beats the one on screen).
     const hero = $('pc-hero'), photo = $<HTMLImageElement>('pc-photo');
     hero.classList.add('is-hidden');
-    $('pc-tag').textContent = craft ? craft.role : '';
-    $('pc-status').textContent = craft ? (craft.site ? dayText(craft.launched) : craft.passing ? 'Passing' : craft.status === 'silent' ? 'Silent' : 'Operational') : '';
     let extract = '';
     let showExtract: (() => void) | null = null;
     if (title) {
@@ -1276,7 +1281,7 @@ export class Places {
       this.live = null;
       showExtract = null;
       tabs[index][1](into);
-      into.scrollTop = 0;
+      $('pc-scroll').scrollTop = 0;
       this.refreshLive();
     };
     bar.replaceChildren();
@@ -1405,18 +1410,18 @@ export class Places {
         const names = new Set(craft.dsn.map((name) => name.toUpperCase()));
         const link = this.links.find((candidate) => names.has(candidate.craft.toUpperCase()) && (candidate.up || candidate.down));
         contact.className = `pc-contact ${link ? 'is-live' : ''}`;
-        const said = link ? `In contact now · ${link.site} ${link.dish} ${link.up && link.down ? 'sending and receiving' : link.down ? 'receiving' : 'sending'}` : '';
+        const said = link ? `In contact now with ${link.site} ${link.dish}, ${link.up && link.down ? 'sending and receiving' : link.down ? 'receiving' : 'sending'}` : '';
         // Rebuilt only when it changes (this runs twice a second), so the link stays clickable.
         if (contact.dataset.said !== said) {
           contact.dataset.said = said;
           contact.replaceChildren();
           if (link) {
-            const source = el('a', 'pc-source', 'NASA DSN Now ↗');
+            const source = el('a', 'pc-source', 'NASA DSN Now');
             source.href = DSN_NOW_URL;
             source.target = '_blank';
             source.rel = 'noopener noreferrer';
             source.title = 'Where this comes from: NASA’s live Deep Space Network page';
-            contact.append(`${said} · `, source);
+            contact.append(el('span', '', said), source);
           }
         }
       };
@@ -1448,7 +1453,7 @@ export class Places {
       }]);
     }
 
-    tabs.push([site || pass ? 'About' : 'Record', (into) => {
+    tabs.push([site || pass ? 'About' : 'Facts', (into) => {
       const rows: [string, HTMLElement | string][] = [];
       if (site) rows.push(['Landed', `${dayText(craft.launched)} (${fmtInt(yearsSince(craft.launched, now0))} years ago)`]);
       else if (!pass) rows.push(['Launched', `${dayText(craft.launched)} (${fmtInt(yearsSince(craft.launched, now0))} years ago)`]);

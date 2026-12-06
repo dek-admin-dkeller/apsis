@@ -761,9 +761,8 @@
     background: var(--m-solid);
     backdrop-filter: var(--m-blur);
   }
-  #inspector > .insp-hero { flex: none; height: 138px; margin: 2px 12px 0; border-radius: 16px; }
-  #inspector > .acts { flex: none; padding: 10px 12px 2px; gap: 6px; }
-  #inspector .act { min-height: 38px; border-radius: 12px; font-size: 12.5px; }
+  #inspector .insp-hero { height: 138px; }
+  #inspector .act { min-height: 38px; }
   /* The tabs pin themselves under the name once the photo has scrolled away. */
   #inspector > .tabs {
     position: sticky;
@@ -779,9 +778,8 @@
   #launch-card { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
   #launch-card::-webkit-scrollbar { display: none; }
   #launch-card > .insp-head { position: sticky; top: 0; z-index: 5; flex: none; min-height: 56px; background: var(--m-solid); backdrop-filter: var(--m-blur); }
-  #launch-card > .insp-hero { flex: none; height: 138px; margin: 2px 12px 0; border-radius: 16px; }
-  #launch-card > .acts { flex: none; padding: 10px 12px 2px; gap: 6px; }
-  #launch-card .act { min-height: 38px; border-radius: 12px; font-size: 12.5px; }
+  #launch-card .insp-hero { height: 138px; }
+  #launch-card .act { min-height: 38px; }
   #launch-card > .tabs { position: sticky; top: 55px; z-index: 4; flex: none; background: var(--m-solid); backdrop-filter: var(--m-blur); }
   #launch-card > .tabs button { min-height: 40px; }
   #launch-card > .insp-body { flex: none; min-height: auto; overflow: visible; padding-top: 10px; }
@@ -800,7 +798,7 @@
 @media (max-width: 760px) and (orientation: landscape) {
   :root { --status: calc(52px + var(--safe-bottom)); }
   .rail { height: 42px; bottom: calc(5px + var(--safe-bottom)); }
-  #inspector > .insp-hero { height: 84px; }
+  #inspector .insp-hero { height: 84px; }
 }
 
 /* ============================================================== 8. one surface

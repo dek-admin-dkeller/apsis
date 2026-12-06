@@ -14,6 +14,7 @@ import '@fontsource-variable/jetbrains-mono/index.css';
 import '@fontsource-variable/manrope/index.css';
 import './style.css';
 import './ui/menu.css';
+import './ui/card.css';
 import './mobile.css';
 
 import * as THREE from 'three';
@@ -670,9 +671,9 @@ function updateViewShift(dt: number): void {
   const width = window.innerWidth, height = window.innerHeight;
   const narrow = width <= 860; // the home page stacks its picture over its words below this width
   // A computer's sidebar covers the left of the picture (the menu column and the panel, 476 px);
-  // a card on the right covers 376. The picture's centre goes to the middle of what is left.
+  // a card on the right covers 396. The picture's centre goes to the middle of what is left.
   const cardOpen = inspector.isOpen || encPanel.isOpen || sideCardOpen;
-  const side = isPhone() || landing.showing || openPanelName === null || document.body.classList.contains('ui-hidden') ? 0 : (476 - (cardOpen ? 376 : 0)) / 2;
+  const side = isPhone() || landing.showing || openPanelName === null || document.body.classList.contains('ui-hidden') ? 0 : (476 - (cardOpen ? 396 : 0)) / 2;
   sideShift = Math.abs(side - sideShift) < 0.5 ? side : sideShift + (side - sideShift) * Math.min(1, dt * 6);
   const dx = Math.round(heroShift * (narrow ? 0 : -0.21 * width) - sideShift); // a negative offset moves the picture right
   const dy = Math.round(heroShift * (narrow ? 0.17 * height : 0) + sheet / 2); // a positive one moves it up

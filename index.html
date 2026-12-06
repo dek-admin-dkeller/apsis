@@ -431,31 +431,35 @@
            The card about the world or craft being looked at is built from the SAME parts as the
            inspector of a satellite (header, picture, switches, tabs, readings), so a craft at
            Mars reads like a craft at the Earth. Filled by src/ui/places.ts. -->
-      <section class="panel is-hidden" id="place-card" aria-live="polite">
+      <section class="panel card is-hidden" id="place-card" aria-live="polite">
         <header class="insp-head">
-          <i class="dot" id="pc-dot"></i>
-          <div class="insp-title">
-            <h2 id="pc-name"></h2>
-            <p id="pc-kind"></p>
-            <a id="pc-wiki" class="insp-wiki" target="_blank" rel="noopener noreferrer">Wikipedia</a>
+          <div class="insp-top">
+            <span class="insp-kind" id="pc-kind"></span>
+            <button id="pc-close" class="icon-btn" aria-label="Close (Esc)" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
           </div>
-          <button id="pc-close" class="icon-btn" aria-label="Close (Esc)" title="Close (Esc)">×</button>
+          <h2 id="pc-name"></h2>
+          <!-- A craft: a dot and its status, and who runs it. A world has no such line. -->
+          <p class="insp-sub" id="pc-sub"></p>
         </header>
-        <div class="insp-hero is-hidden" id="pc-hero">
-          <img id="pc-photo" alt="" referrerpolicy="no-referrer" />
-          <span class="hero-tag" id="pc-tag"></span>
-          <span class="hero-tag right" id="pc-status"></span>
-        </div>
-        <!-- For a craft in orbit at a place: the same switches as a selected satellite (the same settings). -->
-        <div class="acts is-hidden" id="pc-acts">
-          <label class="act" title="Its path round this world"><input type="checkbox" data-setting="orbitPath" /><span>Orbit</span></label>
-          <label class="act" title="Its path over the ground"><input type="checkbox" data-setting="groundTrack" /><span>Track</span></label>
-          <label class="act" title="The ground it can be seen from"><input type="checkbox" data-setting="footprint" /><span>Footprint</span></label>
-          <label class="act" title="The spacecraft itself, in 3D"><input type="checkbox" data-setting="model" /><span>3D model</span></label>
-          <label class="act act-ground" title="Where it has driven, drawn on the ground (NASA/JPL)"><input type="checkbox" data-setting="roverPaths" /><span>Path driven</span></label>
-        </div>
         <div class="tabs" id="pc-tabs" role="tablist"></div>
-        <div class="insp-body" id="pc-body"></div>
+        <div class="insp-body" id="pc-scroll">
+          <div class="insp-hero is-hidden" id="pc-hero">
+            <img id="pc-photo" alt="" referrerpolicy="no-referrer" />
+          </div>
+          <div id="pc-body"></div>
+          <!-- For a craft in orbit at a place: the same switches as a selected satellite (the same settings). -->
+          <section class="insp-group is-hidden" id="pc-acts">
+            <h3 class="insp-label">Drawn</h3>
+            <div class="acts">
+              <label class="act" title="Its path round this world"><input type="checkbox" data-setting="orbitPath" /><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><ellipse cx="12" cy="12" rx="9.5" ry="4.5" transform="rotate(-28 12 12)"/></svg><span>Orbit</span></label>
+              <label class="act" title="Its path over the ground"><input type="checkbox" data-setting="groundTrack" /><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15c3-8 6-8 9 0s6 8 9 0"/></svg><span>Track</span></label>
+              <label class="act" title="The ground it can be seen from"><input type="checkbox" data-setting="footprint" /><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 5 16M12 4l7 12"/><ellipse cx="12" cy="16" rx="7" ry="3"/></svg><span>Footprint</span></label>
+              <label class="act" title="The spacecraft itself, in 3D"><input type="checkbox" data-setting="model" /><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12 4 7.5M12 12v9"/></svg><span>3D model</span></label>
+              <label class="act act-ground" title="Where it has driven, drawn on the ground (NASA/JPL)"><input type="checkbox" data-setting="roverPaths" /><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18c2-6 6-2 8-8s5-4 8-6"/><circle cx="4" cy="18" r="1.5"/></svg><span>Path driven</span></label>
+            </div>
+          </section>
+          <a id="pc-wiki" class="insp-wiki" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H5v14h14v-5M13 4h7v7M20 4l-9 9"/></svg><span>Wikipedia</span></a>
+        </div>
       </section>
 
       <!-- On the solar system, the world the camera has gone up to: its name, where it is, and the
@@ -984,71 +988,96 @@
 
       <!-- ============ right dock: inspector / encounter ============ -->
       <aside class="dock dock-right">
-        <section class="panel is-hidden" id="inspector" aria-live="polite">
+        <!-- The card of the selected object (src/ui/inspector.ts, src/ui/card.css). Fixed at the top:
+             what it is, its name, its status line and the tabs. Each tab scrolls under them. The Live
+             tab goes from the most useful thing down: the picture, three large figures, sunlight and
+             where it is, the ground track, the view from the ground station, who is aboard and the
+             radio, then the controls sorted by kind (the camera, what is drawn). -->
+        <section class="panel card is-hidden" id="inspector" aria-live="polite">
           <header class="insp-head">
-            <i class="dot" id="insp-dot"></i>
-            <div class="insp-title">
-              <h2 id="insp-name"></h2>
-              <p id="insp-sub"></p>
-              <!-- Always there: the object's article, or Wikipedia's search for its name when none is known. -->
-              <a id="insp-wiki" class="insp-wiki" target="_blank" rel="noopener noreferrer">Wikipedia</a>
-              <!-- A launch of the last three days (main.ts, updateNewLine): when, and what came up with it. -->
-              <p id="insp-new" class="insp-new is-hidden"></p>
+            <div class="insp-top">
+              <span class="insp-chip" id="insp-short"></span>
+              <span class="insp-kind" id="insp-kind"></span>
+              <img id="insp-oplogo" class="op-logo is-hidden" alt="" referrerpolicy="no-referrer" />
+              <button id="insp-star" class="icon-btn star" aria-pressed="false" aria-label="Add to the watchlist" title="Add to the watchlist">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg>
+              </button>
+              <button id="insp-close" class="icon-btn" aria-label="Deselect (Esc)" title="Deselect (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
-            <img id="insp-oplogo" class="op-logo is-hidden" alt="" referrerpolicy="no-referrer" />
-            <button id="insp-star" class="icon-btn star" aria-pressed="false" aria-label="Add to the watchlist" title="Add to the watchlist">
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6l2.3 4.7 5.2.8-3.75 3.65.9 5.15L10 14.45 5.35 16.9l.9-5.15L2.5 8.1l5.2-.8z" /></svg>
-            </button>
-            <button id="insp-close" class="icon-btn" aria-label="Deselect (Esc)" title="Deselect (Esc)">×</button>
+            <h2 id="insp-name"></h2>
+            <!-- A dot and the catalogue's status, the NORAD number, the international designator. -->
+            <p class="insp-sub" id="insp-sub"></p>
+            <!-- A launch of the last three days (main.ts, updateNewLine): when, and what came up with it. -->
+            <p id="insp-new" class="insp-new is-hidden"></p>
           </header>
-          <div class="insp-hero">
-            <canvas id="insp-model"></canvas>
-            <img id="insp-photo" class="is-hidden" alt="" referrerpolicy="no-referrer" />
-            <span class="hero-tag" id="insp-kind"></span>
-            <span class="hero-tag right" id="insp-status"></span>
-            <div class="hero-switch is-hidden" id="hero-switch" role="group" aria-label="Picture">
-              <button data-hero="photo" class="is-on">Photo</button><button data-hero="model">3D</button>
-            </div>
-            <a class="hero-credit is-hidden" id="insp-credit" target="_blank" rel="noopener noreferrer"></a>
-            <button class="hero-ride" id="insp-ride" title="See what this object sees (V)">Ride along</button>
-          </div>
-          <div class="acts">
-            <button class="act" id="insp-lock" aria-pressed="true" title="Keep the camera on this object">Camera lock</button>
-            <label class="act" title="Orbit path"><input type="checkbox" data-setting="orbitPath" /><span>Orbit</span></label>
-            <label class="act" title="Path over the ground"><input type="checkbox" data-setting="groundTrack" /><span>Track</span></label>
-            <label class="act" title="Area that can see the object"><input type="checkbox" data-setting="footprint" /><span>Footprint</span></label>
-          </div>
-          <!-- Only while the designer's spacecraft is in orbit: one quiet line, never a button bar (main.ts, updateAim). -->
-          <button type="button" class="insp-aim is-hidden" id="insp-aim" title="Open the designer's collision course with this object as the target">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="1.6" /><path d="M8 0.5v3M8 12.5v3M0.5 8h3M12.5 8h3" /></svg>
-            <span>Aim <b id="insp-aim-name"></b> at this</span>
-            <i aria-hidden="true">›</i>
-          </button>
           <div class="tabs" id="insp-tabs" role="tablist">
             <button role="tab" data-tab="live" class="is-on">Live</button>
             <button role="tab" data-tab="orbit">Orbit</button>
             <button role="tab" data-tab="passes">Passes</button>
-            <button role="tab" data-tab="record">Record</button>
+            <button role="tab" data-tab="record">Facts</button>
           </div>
           <div class="insp-body">
             <!-- Live -->
             <div class="tab-body" data-tab-body="live">
-              <dl class="telemetry">
+              <div class="insp-hero">
+                <canvas id="insp-model"></canvas>
+                <img id="insp-photo" class="is-hidden" alt="" referrerpolicy="no-referrer" />
+                <a class="hero-credit is-hidden" id="insp-credit" target="_blank" rel="noopener noreferrer"></a>
+                <div class="hero-switch is-hidden" id="hero-switch" role="group" aria-label="Picture">
+                  <button data-hero="photo" class="is-on">Photo</button><button data-hero="model">3D</button>
+                </div>
+                <button class="hero-ride" id="insp-ride-hero" title="See what this object sees (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 7 17-7-4-7 4z"/></svg>Ride along</button>
+              </div>
+              <dl class="bigs">
                 <div><dt>Altitude</dt><dd id="tm-alt">–</dd></div>
-                <div><dt>Speed</dt><dd id="tm-speed">–</dd></div>
-                <div><dt>Latitude</dt><dd id="tm-lat">–</dd></div>
-                <div><dt>Longitude</dt><dd id="tm-lon">–</dd></div>
-                <div><dt>Sunlight</dt><dd id="tm-sun">–</dd></div>
-                <div><dt>Over</dt><dd id="tm-over">–</dd></div>
-                <div><dt id="tm-range-label">Range</dt><dd id="tm-range">–</dd></div>
-                <div><dt>Azimuth / elevation</dt><dd id="tm-look">–</dd></div>
+                <div><dt>Speed</dt><dd id="tm-speed">–</dd><dd class="big-sub" id="tm-speed-hour"></dd></div>
+                <div><dt>Period</dt><dd id="tm-period">–</dd></div>
               </dl>
-              <div id="insp-fresh"></div>
-              <div id="insp-heard"></div>
+              <div class="insp-where">
+                <svg id="tm-sun-day" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg>
+                <svg id="tm-sun-night" class="is-hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg>
+                <b id="tm-sun">–</b>
+                <span class="where-over"><span id="tm-over">–</span><span class="muted" id="tm-pos"></span></span>
+              </div>
               <figure class="fig">
-                <figcaption><span>Ground track</span><span class="muted">one orbit back, two ahead</span></figcaption>
+                <figcaption><span>Ground track</span><span class="map-key"><span><i class="key-back"></i>One orbit back</span><span><i class="key-ahead"></i>Two ahead</span></span></figcaption>
                 <canvas id="map-canvas" class="chart map"></canvas>
               </figure>
+              <!-- From the ground station of Settings: its real name is written into the heading. -->
+              <section class="insp-group">
+                <h3 class="insp-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><span id="tm-station">From your ground station</span></h3>
+                <dl class="rows">
+                  <div><dt>Range</dt><dd id="tm-range">–</dd></div>
+                  <div><dt>Azimuth / elevation</dt><dd><span id="tm-look">–</span><small id="tm-look-note"></small></dd></div>
+                  <div id="tm-next-row"><dt>Next pass</dt><dd><span id="tm-next">–</span><small id="tm-next-note"></small></dd></div>
+                </dl>
+              </section>
+              <!-- Who is aboard (the two crewed stations; the names are on the Facts tab) and the radio. -->
+              <button type="button" class="insp-aboard is-hidden" id="tm-aboard-row" title="Who they are: the Facts tab">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0M16 5.3a3 3 0 0 1 0 5.4M18 14a5.5 5.5 0 0 1 3 5"/></svg>
+                <span>Aboard now</span><b id="tm-aboard"></b>
+              </button>
+              <div id="insp-heard"></div>
+              <section class="insp-group">
+                <h3 class="insp-label">Camera</h3>
+                <div class="acts">
+                  <button class="act" id="insp-lock" aria-pressed="true" title="Keep the camera on this object"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Lock on it</button>
+                  <button class="act" id="insp-ride" title="See what this object sees (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 7 17-7-4-7 4z"/></svg>Ride along</button>
+                </div>
+                <h3 class="insp-label">Drawn</h3>
+                <div class="acts">
+                  <label class="act" title="Orbit path"><input type="checkbox" data-setting="orbitPath" /><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><ellipse cx="12" cy="12" rx="9.5" ry="4.5" transform="rotate(-28 12 12)"/></svg><span>Orbit</span></label>
+                  <label class="act" title="Path over the ground"><input type="checkbox" data-setting="groundTrack" /><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15c3-8 6-8 9 0s6 8 9 0"/></svg><span>Track</span></label>
+                  <label class="act" title="Area that can see the object"><input type="checkbox" data-setting="footprint" /><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 5 16M12 4l7 12"/><ellipse cx="12" cy="16" rx="7" ry="3"/></svg><span>Footprint</span></label>
+                </div>
+              </section>
+              <!-- Only while the designer's spacecraft is in orbit: one quiet line, never a button bar (main.ts, updateAim). -->
+              <button type="button" class="insp-aim is-hidden" id="insp-aim" title="Open the designer's collision course with this object as the target">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="1.6" /><path d="M8 0.5v3M8 12.5v3M0.5 8h3M12.5 8h3" /></svg>
+                <span>Aim <b id="insp-aim-name"></b> at this</span>
+                <i aria-hidden="true">›</i>
+              </button>
+              <div id="insp-fresh"></div>
               <figure class="fig">
                 <figcaption><span>Altitude over the next orbit</span><span class="muted" id="alt-range"></span></figcaption>
                 <canvas id="alt-canvas" class="chart"></canvas>
@@ -1094,7 +1123,7 @@
               <p class="note" id="pass-note"></p>
               <div id="insp-radio"></div>
             </div>
-            <!-- Record -->
+            <!-- Facts (data-tab "record": the tab's first name) -->
             <div class="tab-body is-hidden" data-tab-body="record">
               <dl class="kv">
                 <div><dt>Purpose</dt><dd id="rc-purpose" class="plain"></dd></div>
@@ -1123,72 +1152,84 @@
               </details>
               <button class="link" id="insp-trace">Follow this object through the screening</button>
             </div>
+            <!-- At the foot of every tab: the object's article, or Wikipedia's search for its name when none is known. -->
+            <a id="insp-wiki" class="insp-wiki" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H5v14h14v-5M13 4h7v7M20 4l-9 9"/></svg><span>Wikipedia</span></a>
           </div>
         </section>
 
         <!-- A launch: the same parts as a satellite's card (features/launchCard.ts fills it). Opened by
              a click on a rocket, a launch's "Watch it climb", or the bell. -->
-        <section class="panel is-hidden" id="launch-card" aria-live="polite">
+        <section class="panel card is-hidden" id="launch-card" aria-live="polite">
           <header class="insp-head">
-            <i class="dot lc-dot"></i>
-            <div class="insp-title">
-              <h2 id="lc-name"></h2>
-              <p id="lc-sub"></p>
-              <a id="lc-page" class="insp-wiki" target="_blank" rel="noopener noreferrer">Launch page</a>
+            <div class="insp-top">
+              <span class="insp-kind" id="lc-sub"></span>
+              <button id="lc-close" class="icon-btn" aria-label="Close (Esc)" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
-            <button id="lc-close" class="icon-btn" aria-label="Close (Esc)" title="Close (Esc)">×</button>
+            <h2 id="lc-name"></h2>
+            <p class="insp-sub"><span class="insp-state" id="lc-status"></span><span id="lc-rocket"></span></p>
           </header>
-          <div class="insp-hero">
-            <img id="lc-photo" alt="" referrerpolicy="no-referrer" />
-            <span class="hero-tag" id="lc-rocket"></span>
-            <span class="hero-tag right" id="lc-status"></span>
-          </div>
-          <div class="acts" id="lc-acts">
-            <button class="act" id="lc-lock" aria-pressed="false" title="Keep the camera on the rocket">Camera lock</button>
-            <button class="act" id="lc-path" aria-pressed="true" title="Its estimated path">Path</button>
-            <a class="act" id="lc-cast" target="_blank" rel="noopener noreferrer">Webcast ↗</a>
-          </div>
           <div class="tabs" id="lc-tabs" role="tablist">
             <button role="tab" data-tab="live" class="is-on">Live</button>
             <button role="tab" data-tab="mission">Mission</button>
-            <button role="tab" data-tab="record">Record</button>
+            <button role="tab" data-tab="record">Facts</button>
           </div>
-          <div class="insp-body" id="lc-body"></div>
+          <div class="insp-body">
+            <div class="insp-hero">
+              <img id="lc-photo" alt="" referrerpolicy="no-referrer" />
+            </div>
+            <div id="lc-body"></div>
+            <section class="insp-group">
+              <h3 class="insp-label">Camera and path</h3>
+              <div class="acts" id="lc-acts">
+                <button class="act" id="lc-lock" aria-pressed="false" title="Keep the camera on the rocket"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Lock on it</button>
+                <button class="act" id="lc-path" aria-pressed="true" title="Its estimated path"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C6 10 12 5 20 4"/><circle cx="20" cy="4" r="1.5"/></svg>Path</button>
+                <a class="act" id="lc-cast" target="_blank" rel="noopener noreferrer">Webcast</a>
+              </div>
+            </section>
+            <a id="lc-page" class="insp-wiki" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H5v14h14v-5M13 4h7v7M20 4l-9 9"/></svg><span>Launch page</span></a>
+          </div>
         </section>
-        <section class="panel is-hidden" id="encounter" aria-live="polite">
-          <header class="panel-head">
+        <!-- A close approach (src/ui/encounterPanel.ts): the two objects, then range now and the
+             countdown as the large figures, then the rest. -->
+        <section class="panel card is-hidden" id="encounter" aria-live="polite">
+          <header class="insp-head">
+            <div class="insp-top">
+              <span class="insp-chip enc-kind" id="enc-kind"></span>
+              <span class="insp-kind"></span>
+              <button id="enc-close" class="icon-btn" aria-label="Close (Esc)" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+            </div>
             <h2>Close approach</h2>
-            <span class="enc-kind" id="enc-kind"></span>
-            <button id="enc-close" class="icon-btn" aria-label="Close (Esc)" title="Close (Esc)">×</button>
           </header>
-          <div class="panel-body">
-            <div class="enc-objects">
-              <div class="enc-row"><button id="enc-a" title="Put the camera on this object"><i class="dot a"></i><span></span></button><button class="link" id="enc-a-info">Details</button></div>
-              <div class="enc-row"><button id="enc-b" title="Put the camera on this object"><i class="dot b"></i><span></span></button><button class="link" id="enc-b-info">Details</button></div>
-              <button class="link" id="enc-both">Camera on both</button>
+          <div class="insp-body">
+            <div class="tab-body">
+              <div class="enc-objects">
+                <div class="enc-row"><button id="enc-a" title="Put the camera on this object"><i class="dot a"></i><span></span></button><button class="link" id="enc-a-info">Details</button></div>
+                <div class="enc-row"><button id="enc-b" title="Put the camera on this object"><i class="dot b"></i><span></span></button><button class="link" id="enc-b-info">Details</button></div>
+                <button class="link" id="enc-both">Camera on both</button>
+              </div>
+              <div class="enc-hero bigs">
+                <div><span>Range now</span><b id="enc-range">–</b></div>
+                <div><span id="enc-count-label">To closest point</span><b id="enc-countdown">–</b></div>
+              </div>
+              <dl class="kv">
+                <div><dt>Miss distance</dt><dd id="enc-miss"></dd></div>
+                <div><dt>Passing speed</dt><dd id="enc-speed"></dd></div>
+                <div><dt>Closest point at</dt><dd id="enc-tca"></dd></div>
+                <div><dt>Altitude</dt><dd id="enc-alt"></dd></div>
+                <div><dt>Over</dt><dd id="enc-over"></dd></div>
+              </dl>
+              <figure class="fig">
+                <figcaption><span>Range around the closest point</span><span class="muted" id="enc-span"></span></figcaption>
+                <canvas id="enc-canvas" class="chart"></canvas>
+                <input type="range" id="enc-scrub" min="0" max="1000" value="500" aria-label="Move time through the approach" />
+              </figure>
+              <div class="enc-actions">
+                <button class="btn btn-primary" id="enc-replay">Replay approach</button>
+                <button class="btn" id="enc-goto">Go to closest point</button>
+              </div>
+              <div id="enc-export"></div>
+              <p class="note" id="enc-note"></p>
             </div>
-            <div class="enc-hero">
-              <div><span>Range now</span><b id="enc-range">–</b></div>
-              <div><span id="enc-count-label">To closest point</span><b id="enc-countdown">–</b></div>
-            </div>
-            <dl class="kv">
-              <div><dt>Miss distance</dt><dd id="enc-miss"></dd></div>
-              <div><dt>Passing speed</dt><dd id="enc-speed"></dd></div>
-              <div><dt>Closest point at</dt><dd id="enc-tca"></dd></div>
-              <div><dt>Altitude</dt><dd id="enc-alt"></dd></div>
-              <div><dt>Over</dt><dd id="enc-over"></dd></div>
-            </dl>
-            <figure class="fig">
-              <figcaption><span>Range around the closest point</span><span class="muted" id="enc-span"></span></figcaption>
-              <canvas id="enc-canvas" class="chart"></canvas>
-              <input type="range" id="enc-scrub" min="0" max="1000" value="500" aria-label="Move time through the approach" />
-            </figure>
-            <div class="enc-actions">
-              <button class="btn btn-primary" id="enc-replay">Replay approach</button>
-              <button class="btn" id="enc-goto">Go to closest point</button>
-            </div>
-            <div id="enc-export"></div>
-            <p class="note" id="enc-note"></p>
           </div>
         </section>
       </aside>
