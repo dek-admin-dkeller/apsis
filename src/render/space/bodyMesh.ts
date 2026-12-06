@@ -53,9 +53,14 @@ const LOOKS: Partial<Record<BodyId, Look>> = {
   triton: { haze: 0.04, rim: [0.6, 0.7, 1.0], rimStrength: 0.05, gain: 1.1 },
 };
 
-/** How soft a body's edge of night is and how bright its day: what the markers need to be lit as their bodies are (spaceView.ts, buildMarks). */
-export function lookOf(id: BodyId): { haze: number; gain: number } {
-  return LOOKS[id] ?? AIRLESS;
+/**
+ * How soft a body's edge of night is, how bright its day, and the glow of its air along the
+ * sunlit limb (colour times strength): what the markers need to be lit as their bodies are
+ * (spaceView.ts, buildMarks).
+ */
+export function lookOf(id: BodyId): { haze: number; gain: number; rim: [number, number, number] } {
+  const look = LOOKS[id] ?? AIRLESS;
+  return { haze: look.haze, gain: look.gain, rim: [look.rim[0] * look.rimStrength, look.rim[1] * look.rimStrength, look.rim[2] * look.rimStrength] };
 }
 
 const VERTEX = /* glsl */ `

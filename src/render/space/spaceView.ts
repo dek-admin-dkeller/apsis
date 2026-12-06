@@ -1451,7 +1451,7 @@ export class SpaceView {
   private buildMarks(): void {
     const count = this.items.length;
     if (count === 0) return;
-    const colors = new Float32Array(count * 3), shapes = new Float32Array(count), looks = new Float32Array(count * 2), rings = new Float32Array(count * 2);
+    const colors = new Float32Array(count * 3), shapes = new Float32Array(count), looks = new Float32Array(count * 2), rims = new Float32Array(count * 3), rings = new Float32Array(count * 2);
     this.items.forEach((item, i) => {
       if (item.target.kind === 'craft') {
         const craft = item.target.craft;
@@ -1463,6 +1463,7 @@ export class SpaceView {
       colors.set(body.color, i * 3);
       const look = lookOf(body.id);
       looks.set([look.haze, look.gain], i * 2);
+      rims.set(look.rim, i * 3);
     });
     const geometry = new THREE.BufferGeometry();
     // Drawn craft first, then moons and dwarf planets, then planets: where marks fall on one
@@ -1474,6 +1475,7 @@ export class SpaceView {
     geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
     geometry.setAttribute('aShape', new THREE.BufferAttribute(shapes, 1));
     geometry.setAttribute('aLook', new THREE.BufferAttribute(looks, 2));
+    geometry.setAttribute('aRim', new THREE.BufferAttribute(rims, 3));
     geometry.setAttribute('aRing', new THREE.BufferAttribute(rings, 2));
     geometry.setAttribute('aRadius', new THREE.BufferAttribute(new Float32Array(count), 1));
     geometry.setAttribute('aShow', new THREE.BufferAttribute(new Float32Array(count), 1));
@@ -1495,6 +1497,7 @@ export class SpaceView {
         attribute vec3 aColor;
         attribute float aShape;   // 0 a craft's dot, 1 a planet's globe, 2 a moon's or dwarf planet's smaller globe
         attribute vec2 aLook;     // the body's haze and gain (bodyMesh.ts, LOOKS)
+        attribute vec3 aRim;      // the glow of its air along the sunlit limb, colour times strength (the same)
         attribute vec2 aRing;     // its rings' inner and outer radius, in radii of the globe (0: none)
         attribute float aRadius;  // the body's drawn radius, scene units (0 for a craft)
         attribute float aShow;    // 0: switched off (hidden behind something, a moon not yet clear of its planet…)
@@ -1514,8 +1517,10 @@ export class SpaceView {
         varying vec3 vToZ;
         varying vec3 vSun;        // the way to the Sun and the body's north pole, in the sprite's axes
         varying vec3 vPole;
+        varying vec3 vRim;
         void main() {
           vColor = aColor;
+          vRim = aRim;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           // The real disc's radius on screen, pixels: the mark gives way to it between 6 and 10.
           float disc = aRadius * uPxPerRad / max(length(mv.xyz), 1.0e-9);
@@ -1556,6 +1561,7 @@ export class SpaceView {
         varying vec3 vToZ;
         varying vec3 vSun;
         varying vec3 vPole;
+        varying vec3 vRim;
         void main() {
           vec2 q = (gl_PointCoord - 0.5) * 2.0;
           if (vKind.x < 0.5) {
@@ -1579,14 +1585,20 @@ export class SpaceView {
           vec2 corner = vec2(mod(cell, ${ATLAS_COLS.toFixed(1)}), floor(cell / ${ATLAS_COLS.toFixed(1)})) * vec2(${(CELL_W + 2 * CELL_PAD).toFixed(1)}, ${(CELL_H + 2 * CELL_PAD).toFixed(1)}) + ${CELL_PAD.toFixed(1)};
           vec3 map = texture2D(uAtlas, (corner + uv * vec2(${CELL_W.toFixed(1)}, ${CELL_H.toFixed(1)})) / vec2(${ATLAS_W.toFixed(1)}, ${ATLAS_H.toFixed(1)})).rgb;
           vec3 albedo = vKind.z < -0.5 ? vColor : map;
-          // Lit as the body is (BODY_FRAGMENT in bodyMesh.ts: change both), without its shadows
-          // and its rim, and with more fill on the night side: a symbol must still read as round.
+          // Lit as the body is (BODY_FRAGMENT in bodyMesh.ts: change both), without its shadows,
+          // and with more fill on the night side: a symbol must still read as round.
           float ndl = dot(n, vSun);
           float hard = pow(max(ndl, 0.0), 0.75);
           float soft = clamp((ndl + 0.12) / 1.12, 0.0, 1.0);
           float lit = mix(hard, soft * soft * (3.0 - 2.0 * soft), vLook.x);
           float limb = mix(1.0, 0.42 + 0.58 * pow(max(n.z, 0.0), 0.55), vLook.x);
           vec3 col = albedo * (lit * limb * vLook.y + 0.07);
+          // The air's glow along the sunlit limb, as the disc has it, INSIDE the globe: it is what
+          // makes the Earth a pale blue world from far off rather than a dark navy speck (its
+          // oceans are dark), and the marker then hands over to a disc of the same tone. The
+          // disc's thin shell of air outside its edge is left out: on a dozen pixels it would be a ring.
+          float edge = 1.0 - clamp(n.z, 0.0, 1.0);
+          col += vRim * (edge * edge * edge) * smoothstep(-0.15, 0.4, ndl);
           // The globe, its edge one pixel soft. Nothing round it: no outline and no glow (the owner's rule).
           float disc = clamp((1.0 - r) * vEdge + 0.5, 0.0, 1.0);
           // Colour times cover, and cover: the rings are laid over that, then the two divided again.
