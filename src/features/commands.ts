@@ -103,7 +103,6 @@ export function installCommands(app: App): void {
     panel('live', 'live,live and coming up,what is happening', 'Open Live: every live list');
     panel('tools', 'tools,tools menu', 'Open Tools');
     panel('layers', 'layers,layers panel,map layers', 'Open Layers');
-    panel('conj', 'close approaches,close approach panel,conjunctions', 'Open the close-approach monitor');
     panel('settings', 'settings,settings panel,preferences,options', 'Open Settings');
     panel('help', 'help,help menu', 'Open Help');
     add('Panel', 'close panel,close panels,close the panel', false, () => ({ text: 'Close the open panel', run: () => app.openPanel(null) }));
@@ -119,6 +118,7 @@ export function installCommands(app: App): void {
     section('constellations', 'constellations,constellation,coverage,networks', 'Open the constellations');
     section('growth', 'growth by year,growth,by year,history,since 1957', 'Open growth by year');
     section('designer', 'design a satellite,designer,design,my own satellite', 'Open the satellite designer');
+    section('monitor', 'close approaches,close approach panel,conjunctions,open the monitor', 'Open the close-approach monitor');
     section('watchlist', 'watchlist,watch list,starred,favourites,favorites', 'Open the watchlist');
     section('appearance', 'colours,colors,colour by,color by,appearance,marker size', 'Open the colour and marker settings');
 

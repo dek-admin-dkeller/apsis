@@ -43,8 +43,8 @@
 
 /* A menu shows its list of rows, or the one section opened from it (ui/sidebar.ts). */
 section[data-menu].has-open .menu-list, section[data-menu].has-open .side-filter, section[data-menu].has-open .panel-foot { display: none; }
-section[data-menu] .sec, #panel-dome .sec { padding: 0; border: 0; }
-section[data-menu] .sec > summary, #panel-dome .sec > summary { display: none; } /* the panel's heading says which section it is */
+section[data-menu] .sec { padding: 0; border: 0; }
+section[data-menu] .sec > summary { display: none; } /* the panel's heading says which section it is */
 .side-back {
   display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none;
   color: var(--muted); font: 600 13px var(--font-ui); cursor: pointer;
@@ -165,7 +165,7 @@ body:not(.away) .foot-note.away-only { display: none; }
 .bell-notify.is-on .bell-switch { background: var(--accent); }
 .bell-notify.is-on .bell-switch::after { transform: translateX(16px); }
 
-/* ---- the dome's page, opened by the column's Dome button (features/dome.ts) ---- */
+/* ---- the dome's page, a section of Tools (features/dome.ts) ---- */
 .dome-panel .dome-head { margin: 0 0 12px; }
 .dome-panel .dome-state { display: flex; align-items: center; gap: 8px; min-height: 0; margin: 0; font: 600 15px/1.35 var(--font-ui); color: var(--muted); }
 .dome-panel .dome-state::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #5d6066; }
@@ -405,14 +405,16 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   .rail-view-list .rail-view { padding: 4px 0 5px; }
   .rail-views.is-open .rail-view-top .rail-pill, .rail .rail-view.is-current .rail-pill { background: var(--lift); }
   .rail-name { white-space: nowrap; }
-  .rail-sub { font: 500 12px/1.2 var(--font-ui); color: var(--muted); }
   .rail-key { position: absolute; top: 3px; right: 7px; min-width: 0; height: auto; padding: 0; background: none; color: #9a9da4; font: 500 12px/1 var(--font-ui); }
   .rail-rule { flex: none; height: 1px; margin: 6px 14px; background: var(--line); }
-  .rail .rail-badge { display: none; } /* the phone's count: here the words under "Monitor" say it */
   .rail .rail-btn[data-panel='live'] { display: none; } /* a phone's tab: here Live is the bell in the time capsule */
-  /* A dome is on: a small dot in the accent on its button (state, not a glow). */
+  /* A dome is on: a small dot in the accent on Tools (state, not a glow), and before the figure of
+     the dome's row in Tools (ui/sidebar.ts, wireDome). */
   .rail .rail-btn.is-live .rail-pill::after { content: ''; position: absolute; top: 0; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-  #hud:has(#panel-conj.is-on) .rail-sub, .rail-btn[data-panel='conj'].is-screening .rail-sub { color: var(--text); }
+  .row.is-live .row-v { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+  .row.is-live .row-v::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  /* The monitor's row: the number of close approaches in the ink while the screening is on. */
+  #panel-tools:has(#panel-conj.is-on) .row[data-open='monitor'] .row-v { color: var(--text); }
   /* A short window: the views keep their icons and lose their words. */
   /* A window a little short for the whole column (a tablet on its side): less air between its items. */
   @media (max-height: 860px) {

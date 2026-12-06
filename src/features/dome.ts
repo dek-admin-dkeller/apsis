@@ -1,7 +1,7 @@
 /**
  * Planetarium dome: a second window that shows the app as a domemaster (the circular fisheye
- * every fulldome system takes), driven by this window. Reserved element: #dome-body, in the
- * panel of the menu column's Dome button, #panel-dome (computers only).
+ * every fulldome system takes), driven by this window. Reserved element: #dome-body, the section
+ * of Tools → Planetarium dome (computers only; a button of its own in the column until 1.0.4).
  *
  * How it is meant to be used (docs/PLANETARIUM.md has the whole plan):
  *   - On the dome's computer, or on a laptop whose second output feeds the dome system, the
@@ -300,7 +300,7 @@ export function installDome(app: App): void {
   };
   remoteAll.addEventListener('click', () => {
     remoteAll.blur();
-    // The controls are the Dome menu's page; under "View here" there is no menu, so a window of their own.
+    // The controls are the dome's page in Tools; under "View here" there is no menu, so a window of their own.
     if (document.body.classList.contains('dome-here-on')) setDesk(!!desk.hidden);
     else app.openSection('dome');
   });

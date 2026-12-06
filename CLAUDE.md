@@ -330,8 +330,10 @@ after the old bar-and-rail was called "elementary". On a computer (> 760 px):
   click, on "/" and on anything that focuses `#search` (`app.focusSearch`). It closes when it is
   empty and left, and on Escape (which clears what was typed too); it stays open while it holds
   text or the chip of a chosen type. The path gives way at the same pace.
-- **Left:** one labelled column (`.rail`): Explore (O), Dome, Monitor (C), Tools (T), Layers (L), a
-  hairline, the views of the place, then Settings (,) and Help (?) at the foot. **The views are
+- **Left:** one labelled column (`.rail`): Explore (O), Tools (T), Layers (L), a hairline, the
+  views of the place, then Settings (,) and Help (?) at the foot. (The dome and the monitor had
+  buttons here until 1.0.4; they are rows of Tools now, at the owner's request: "the user can
+  always pin them from there".) **The views are
   ONE item** (`#rail-views`, `ui/viewMenu.ts`): a button (`#view-toggle`) that shows the icon
   and name of the view in use (or "View" once the camera has been moved by hand, or with a
   card's own framing), and opens the place's views under it (`#view-list`, its height animated
@@ -344,7 +346,7 @@ after the old bar-and-rail was called "elementary". On a computer (> 760 px):
   (`openPanel` / `showPanels` in `main.ts`; `PanelName` in `ui/app.ts`). **The column and its
   menus are the same at the Earth, at every world and on the solar system**: the owner's first
   complaint was that the dome, the tools and the settings could only be reached at the Earth.
-  Only what Explore, Monitor and Layers HOLD follows the place, and so do the views and speeds.
+  Only what Explore, Layers and the monitor HOLD follows the place, and so do the views and speeds.
 - **Right:** `.dock-right` holds `#inspector`, `#encounter` or `#launch-card`; `#place-card` away
   from the Earth. **All four are one kind of card** (`.card`, `ui/card.css`, 352 px wide).
   **The sizes are one set of numbers** on `:root` in `menu.css` (a computer: `--edge` 16,
@@ -403,10 +405,8 @@ after the old bar-and-rail was called "elementary". On a computer (> 760 px):
 | Menu | What it holds |
 | --- | --- |
 | Explore (`objects`) | At the Earth `#panel-objects`: Find (notable objects, My location), Your watchlist, the type / orbit / height filters, Colour by; its header carries the object count (`#explore-count`). At another world `#panel-here` (what is there: `Places.toggleHere`). On the solar system `#panel-system`: a way to the search, the craft round the Sun, and the worlds as a grid of globes opened only when asked (never a list of planets: see "Places") |
-| Dome (`dome`, computers only) | `#panel-dome`: the planetarium dome's page (`#dome-body`, `features/dome.ts`) in one section that is always open. The column's button shows a small accent dot while a dome is on (`Sidebar.wireDome` copies the section's `.sum-note`). It took Live's place in the column in the polish round: the owner uses the dome more than the live lists |
 | Live (`live`) | No button in a computer's column: the bell in the time capsule opens it ("All live lists"), and so do the search's actions. A phone keeps its Live tab. `features/bell.ts` draws Now and Coming up into `#bell-list` (in the bell's popup on a computer, at the top of this panel on a phone), then every "activity" section as a row in three groups: Over you, Around the Earth, Deep space |
-| Monitor (`conj`) | `#panel-conj` at the Earth, `#panel-watch` elsewhere |
-| Tools (`tools`) | Present: Autopilot tour (`#autopilot`), Save a picture (`#shot`), Record a video (`#record`). Study: Constellations, Growth by year, Contact timeline (`#contacts-open`), Spacecraft catalogue (`#gallery-open`). Build: Designer. Each has a pin |
+| Tools (`tools`) | Present: Planetarium dome (computers only), Autopilot tour (`#autopilot`), Save a picture (`#shot`), Record a video (`#record`). Study: Close-approach monitor, Constellations, Growth by year, Contact timeline (`#contacts-open`), Spacecraft catalogue (`#gallery-open`). Build: Designer. Each has a pin. The dome (section `dome`: `#dome-body`, `features/dome.ts`) is with the ways of presenting, the monitor (section `monitor`) with the ways of studying what is in orbit; each comes first in its group, as the two most used (they were menus of their own until 1.0.4). While a dome is on, Tools has a small accent dot and the dome's row a dot before its "On" (`Sidebar.wireDome`). The monitor's section holds `#panel-conj` at the Earth (the switch `#conj-toggle`, Right now, Coming hours) and `#panel-watch` elsewhere (`placeWatch.ts`), the old panels' ids, one shown for the place (`showPanels`, `space.css`); its row's figure is `#stat-pairs`, the Earth's count. `openMonitor()` in main.ts opens it: C, switching the screening on, the search, the tour |
 | Layers (`layers`) | Rows with switches in plain groups, and a filter field |
 | Settings (`settings`) | Flat groups; Data has the data's age and the download |
 | Help (`help`) | How it works, Take the tour, Keyboard shortcuts, About and credits, Home page |
@@ -431,9 +431,9 @@ text, an AI feel"): keep a row to an icon, a name and a short figure.
 - **Earth-only items** (`data-earth` on the row) stay listed and enabled everywhere. Away from the
   Earth they carry a small "Earth" tag, and choosing one goes to the Earth
   (`places.visit('earth')`) and opens it on arrival. Leaving the Earth closes an Earth-only
-  section (`Sidebar.leaveEarth`) and the place's own Explore / Monitor; Live, Tools, Layers,
-  Settings and Help stay open across the move.
-- **Pins** (`.pin` on each `.tool-item`; `apsis.pins`, to begin with Save a picture; the dome has its own button and no pin):
+  section (`Sidebar.leaveEarth`) and the place's own Explore; Live, Tools, Layers, Settings and
+  Help stay open across the move (the monitor, not Earth-only, turns to the new place's own).
+- **Pins** (`.pin` on each `.tool-item`; `apsis.pins`, to begin with Save a picture; the dome and the monitor can be pinned, not to begin with):
   a pinned tool is a button in the time capsule that presses the tool's own row.
 - The filter fields (`.side-filter`) of Tools and Layers hide what does not match (`is-filtered-out`;
   NOT `is-filtered`, which `filters.ts` puts on `<body>` while a catalogue filter hides objects: a
@@ -472,9 +472,10 @@ Phones (≤ 760 px, `src/mobile.css` section 2; the 1.0.3 "Sidebar" design's pho
   and share. Search opens the ordinary field over the capsule (`m-search-open` on `<body>`,
   `#m-search-close` puts it away); Explore's "Find an object" (`#m-find`) opens the same field.
 - the tab bar (`#hud > .rail`): Explore, Live (with the badge), Tools, Layers, More. More
-  (`#m-more`, `#panel-more`) is a short sheet with Monitor (its state copied from `#stat-pairs`
-  into `#m-monitor-state`), Settings and Help; its rows are `data-proxy` buttons that click the
-  column's own (hidden) buttons, so there is one handler for each.
+  (`#m-more`, `#panel-more`) is a short sheet with Settings and Help; its rows are `data-proxy`
+  buttons that click the column's own (hidden) buttons, so there is one handler for each. The
+  monitor is in the phone's Tools, as on a computer (it was in More until 1.0.4); the dome is
+  a computer's only.
 - two pills above the bar. Left, the time pill: the `.timebar` itself at phone size (play or
   pause, the clock, one speed button `#m-speed` that opens `#speeds` above it, Now with the
   live dot). While the clock is not the present the time is in the warning tone and
@@ -593,10 +594,10 @@ owns the two views and every move between the three.
 - **No menu of planets.** The picture is the menu on the solar system (a list of planets down
   the side was built and rejected). Every moon is on the solar system at its true place, a marker
   until the camera is close. Since 1.0.3 the menu column is THE SAME at every place (Explore,
-  Live, Monitor, Tools, Layers, Settings, Help); only what some of them hold follows the place:
+  Live, Tools, Layers, Settings, Help); only what some of them hold follows the place:
   Explore (the list of what is at that world, `#panel-here`; on the solar system the craft round
   the Sun and, only when asked for, the worlds as a grid of globes, `#panel-system`: still not a
-  list of planets), Monitor (`#panel-watch`), Layers (`data-everywhere`, `data-place`,
+  list of planets), the monitor in Tools (`#panel-watch`), Layers (`data-everywhere`, `data-place`,
   `data-away`), the views and the speeds. `space.css` hides what does not apply with
   `body.away` / `body.on-map`.
 
@@ -670,7 +671,7 @@ How the pieces fit:
   group, keys 1–4, `SpaceView.goView`): whole, close, night, moons; on the solar system
   whole, inner, above.
 - **A close-approach monitor at every world AND on the solar system** (`ui/placeWatch.ts`,
-  `#panel-watch`, the rail's Monitor button, G for the cells): the craft in flight there (on the
+  `#panel-watch`, Tools → Close-approach monitor or C, G for the cells): the craft in flight there (on the
   solar system: the craft round the Sun, with cells 10,000 times wider, 1–100 million km, each
   a true cube, the solar system being at true scale) go through the SAME
   `hashedPairs`, once a second,
@@ -932,7 +933,7 @@ tracker. Each module draws inside an empty element reserved for it in `index.htm
 | `dsn.ts` | `#dsn-body` | Live Deep Space Network links (`space/dsn.ts`): one read 4 s after start for the tile, then once a minute only while on screen |
 | `ascent.ts` | `.ascent-tags` (its own layer), objects in `app.eciGroup` | Estimated climbs of launches (`data/ascent.ts`) on the simulated clock; `watchLaunch()` is used by `launches.ts` and `bell.ts` |
 | `bell.ts` | `#bell` (the time capsule) and its popup `#bell-pop`; `#bell-list`, `#live-foot` and the badge `#bell-dot`, which it moves into the Live sheet on a phone | Three kinds of row on the REAL clock: alerts (a launch in flight or within 20 min, a shower within a day of its peak, an asteroid within 6 h; counted on the bell's badge), ongoing (DSN contacts, a shower in its active weeks: routine, never counted, the owner's rule) and coming up (next launches, asteroid, shower peak); each row goes there (`app.showDeepCraft`, `app.goEarth`). Launch list through `loadLaunches()` (its hour-old copy, so at most one request an hour), DSN feed once every 5 min while the tab is visible |
-| `dome.ts` | `#dome-body` (the Dome button's panel `#panel-dome`, at every world, computers only), `#dome-chip` (the time capsule) | The planetarium dome: a second window drawn as a domemaster fisheye (`render/dome.ts`) from a calm camera of its own, with names, "View here" over this window, recording, calibration, and a display on another computer that the operator can reload. See "The planetarium dome" |
+| `dome.ts` | `#dome-body` (Tools → Planetarium dome, at every world, computers only), `#dome-chip` (the time capsule) | The planetarium dome: a second window drawn as a domemaster fisheye (`render/dome.ts`) from a calm camera of its own, with names, "View here" over this window, recording, calibration, and a display on another computer that the operator can reload. See "The planetarium dome" |
 
 To add a feature: write the module, reserve an element if it needs one (in the Live or Tools
 menu: a row `.row[data-open]` and a `<details class="sec" data-section>` in that panel), add one import and one name
@@ -1969,7 +1970,7 @@ dome, and a view from the Sun (built, then taken out in 1.0.2: the owner did not
 
 - **The dome's picture never carries a control** (the owner's rule: "there shouldnt be any buttons
   in the dome view"). The pop-up dome window has none. Everything is on the operator's screen:
-  the dome's own page, opened by the Dome button in the menu column (reachable at every world since 1.0.3; two tabs: Show for
+  the dome's own page, Tools → Planetarium dome (a button of its own in the column from 1.0.3 to 1.0.4; at every world; two tabs: Show for
   what is used during a show, Setup for what is set once for a room), and, while a dome is on,
   `.dome-remote`, the dome chip in the time capsule (`#dome-chip`: Freeze, Cut, how far behind the
   dome is, All controls, which opens that page). "View here" hides the whole interface, so there

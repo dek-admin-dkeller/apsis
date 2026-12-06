@@ -24,6 +24,11 @@ and a new Cupola aboard the Space Station).
 
 ### Changed
 
+- **The planetarium dome and the close-approach monitor are in Tools.** The menu column is
+  shorter (Explore, Tools, Layers, the views, Settings, Help): the dome (on a computer) and the
+  monitor are rows of Tools, each with a pin to keep it one click away in the time bar. C still
+  switches the screening on and opens the monitor, and a dot on Tools says a dome is on. On a
+  phone the monitor moved from More to Tools.
 - **T opens Tools**, like O for Explore and L for Layers, at every place. The camera lock moved
   to K.
 

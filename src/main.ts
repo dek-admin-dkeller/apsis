@@ -660,8 +660,15 @@ $('locate-top').addEventListener('click', () => locate());
 
 // ---- tool panels (the rail on the left opens one at a time) -------------------------------
 
-// The menu is the same at every place: Explore, Live, Monitor, Tools, Layers, Settings, Help.
-// Only what Explore and Monitor hold follows the place (showPanels).
+// The menu is the same at every place: Explore, Live, Tools, Layers, Settings, Help. Only what
+// Explore holds follows the place (showPanels), and the close-approach monitor in Tools.
+/** The close-approach monitor: a section of Tools since 1.0.4 (it had a button of its own in the column). */
+const monitorSection = document.querySelector<HTMLDetailsElement>("details[data-section='monitor']")!;
+const monitorOpen = (): boolean => openPanelName === 'tools' && monitorSection.open;
+/** Open the monitor (C, the screening switched on, the search, the tour): Tools, on its section. */
+function openMonitor(): void {
+  sidebar.open('monitor');
+}
 function openPanel(name: PanelName | null): void {
   if (name !== null && name !== openPanelName) sidebar.arrive(name);
   openPanelName = name;
@@ -673,7 +680,7 @@ function openPanel(name: PanelName | null): void {
 /**
  * Show the open menu's panel and hide the others. Explore is the Earth's catalogue in the tracker,
  * the list of what is there at another world, and the craft round the Sun on the solar system;
- * Monitor is the tracker's or that place's. Called again whenever the place changes.
+ * the monitor (in Tools) is the tracker's or that place's. Called again whenever the place changes.
  */
 function showPanels(): void {
   const away = places.whereNow().spot !== 'tracker';
@@ -688,9 +695,11 @@ function showPanels(): void {
     button.classList.toggle('is-on', on);
     button.setAttribute('aria-expanded', String(on));
     if (panel === 'objects') places.toggleHere(on && away);
-    else if (panel === 'conj') places.toggleWatch(on && away);
-    $(`panel-${panel}`).classList.toggle('is-hidden', !on || (away && (panel === 'objects' || panel === 'conj')));
+    $(`panel-${panel}`).classList.toggle('is-hidden', !on || (away && panel === 'objects'));
   }
+  // The monitor away from the Earth screens only while it is on screen (the Earth's own is
+  // hidden there by space.css, and this one at the Earth).
+  places.toggleWatch(away && monitorOpen());
   // Away from the tracker the views move their own picture clear of the sidebar (and ease it themselves).
   places.setSide(Sheets.isPhone || openPanelName === null ? 0 : -(chrome.edge + chrome.rail + chrome.side) / 2 / window.innerWidth);
 }
@@ -711,6 +720,7 @@ for (const button of document.querySelectorAll<HTMLElement>('.rail-btn[data-pane
 for (const button of document.querySelectorAll<HTMLElement>('[data-close-panel]')) {
   button.addEventListener('click', () => openPanel(null));
 }
+monitorSection.addEventListener('toggle', () => showPanels()); // (opened or left: the place's monitor starts or stops)
 
 // ---- phones: panels are bottom sheets ------------------------------------------------------
 
@@ -760,16 +770,9 @@ function updateViewShift(dt: number): void {
   else kit.camera.setViewOffset(width, height, dx, dy, width, height);
 }
 
-// A phone's rows that stand in for a control elsewhere simply press it (More's Monitor, Settings, Help).
+// A phone's rows that stand in for a control elsewhere simply press it (More's Settings and Help).
 for (const button of document.querySelectorAll<HTMLElement>('[data-proxy]')) {
   button.addEventListener('click', () => document.querySelector<HTMLElement>(button.dataset.proxy!)?.click());
-}
-// More's Monitor row says what the column's button says under its name on a computer ("Off", or the count).
-{
-  const from = $('stat-pairs'), into = $('m-monitor-state');
-  const copy = () => (into.textContent = from.textContent);
-  new MutationObserver(copy).observe(from, { childList: true, characterData: true, subtree: true });
-  copy();
 }
 // The place pill's sheet: a view chosen puts the sheet away (the picture is what was asked for); "About
 // Mars" opens that world's card, which a phone does not open by itself on arrival; and the way out.
@@ -1169,7 +1172,7 @@ function setConjunction(on: boolean, showPanel = true): void {
   $('sb-screen-wrap').classList.toggle('is-hidden', !on);
   if (on) {
     screenDirty = true;
-    if (showPanel) openPanel('conj');
+    if (showPanel) openMonitor();
   } else {
     closeEncounter();
     markers.setPairs(new Uint32Array(0), new Uint32Array(0), screeningDistance);
@@ -2307,7 +2310,7 @@ const tour = new Tour({
     closeEncounter(true);
     if (selected) select(null);
   },
-  openPanel: (name) => openPanel(name),
+  openPanel: (name) => (name === 'monitor' ? openMonitor() : openPanel(name)),
   setMonitor: (on) => {
     if (on !== conjunctionOn) setConjunction(on);
   },
@@ -2448,12 +2451,13 @@ function leaveTracker(): void {
 }
 /**
  * The place is changing between the Earth and somewhere else. Live, Tools, Layers, Settings and
- * Help are the same everywhere and stay open; Explore and Monitor belong to the place being left,
- * and so does an Earth-only section. A phone's sheet is always put away.
+ * Help are the same everywhere and stay open (the monitor in Tools turns to the new place's);
+ * Explore belongs to the place being left, and so does an Earth-only section. A phone's sheet is
+ * always put away.
  */
 function closePlacePanel(): void {
   sidebar.leaveEarth();
-  if (isPhone() || openPanelName === 'objects' || openPanelName === 'conj') openPanel(null);
+  if (isPhone() || openPanelName === 'objects') openPanel(null);
   else showPanels();
 }
 
@@ -2554,7 +2558,7 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (places.elsewhere && event.key.toLowerCase() === 'g') return setGrid(!gridOn); // the screening cells of any world, and of the solar system
-  if (places.elsewhere && event.key.toLowerCase() === 'c') return togglePanel('conj'); // the monitor of this place
+  if (places.elsewhere && event.key.toLowerCase() === 'c') return monitorOpen() ? openPanel(null) : openMonitor(); // the monitor of this place
   if (places.elsewhere && !['0', 'r', '[', ']', 'n', 'p', 'a', 'm', 'f', 'h', '/', ' ', 'escape', '?', 'o', 'l', 't', ','].includes(event.key.toLowerCase())) return;
   switch (event.key.toLowerCase()) {
     case '0': goHome(); break;
@@ -3409,7 +3413,7 @@ function quietForNewData(): boolean {
     && !encPanel.isOpen && replay === null // no close approach on screen or being replayed
     && fp.mode === 'off' && !cinema.isPlaying && !cinema.isRecording && !tour.isRunning
     && constMembers.length === 0 // a constellation on show
-    && openPanelName !== 'conj' // the monitor's lists, or a "coming hours" scan being read
+    && !monitorOpen() // the monitor's lists, or a "coming hours" scan being read
     && !document.querySelector('.overlay:not(.is-hidden)'); // an open page (the contact timeline works from these objects)
 }
 

@@ -213,7 +213,7 @@
     -webkit-backdrop-filter: var(--m-blur);
     z-index: 4;
   }
-  /* Five of the column's buttons; Monitor, Settings and Help open from More, the views from the place pill. */
+  /* Five of the column's buttons; Settings and Help open from More, the views from the place pill. */
   .rail > * { display: none; }
   .rail > .rail-btn:is([data-panel='objects'], [data-panel='live'], [data-panel='tools'], [data-panel='layers'], [data-panel='more']) { display: flex; }
   .rail .rail-btn {
@@ -225,7 +225,7 @@
   .rail .rail-pill svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .rail .rail-btn.is-on { background: none; color: var(--text); }
   .rail .rail-btn.is-on .rail-pill { background: var(--text); color: var(--ink); }
-  .rail-key, .rail-sub, .rail-badge { display: none; }
+  .rail-key { display: none; }
   .rail .bell-dot { top: -3px; right: 2px; }
   .rail .bell-dot:empty { top: 0; right: 10px; }
 
@@ -435,8 +435,6 @@
   .dock-left .pc-list button { min-height: 48px; }
   .dock-left .pc-chip { height: 40px; padding: 0 16px; font-size: 15px; }
   .browse-sliders { grid-template-columns: 1fr; }
-  /* Monitor: the lists no longer scroll on their own: the whole sheet does. */
-  #panel-conj .panel-body > #pair-list, #panel-conj .panel-body > #ahead-list, #ahead #ahead-list { flex: none; min-height: 0; max-height: none; margin-right: 0; padding-right: 0; overflow: visible; }
   #ahead { min-width: 0; }
   #ahead .segmented { width: 100%; }
   /* Explore: plain groups; My location is one more of the Find chips. */

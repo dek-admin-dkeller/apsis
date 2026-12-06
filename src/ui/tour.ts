@@ -11,14 +11,14 @@ import './tour.css';
 export interface TourActions {
   selectByName(name: string): void; // e.g. 'ISS (ZARYA)': selects it and flies the camera there
   deselect(): void;
-  openPanel(name: 'objects' | 'layers' | 'conj' | 'settings' | 'help' | null): void;
+  openPanel(name: 'objects' | 'layers' | 'monitor' | 'settings' | 'help' | null): void; // 'monitor': its section of Tools
   setMonitor(on: boolean): void; // close-approach monitor on/off
   preset(which: 1 | 2 | 3): void; // whole Earth / low orbit / GEO ring
   locate(): void; // asks the browser for the user's location and marks it on the globe
   openHowTo(): void; // opens the "How it works" page
 }
 
-type PanelName = 'objects' | 'layers' | 'conj' | 'settings' | 'help' | null;
+type PanelName = 'objects' | 'layers' | 'monitor' | 'settings' | 'help' | null;
 
 interface Step {
   title: string;
@@ -105,11 +105,11 @@ export class Tour {
       {
         title: 'Close approaches',
         body: 'The monitor checks every object against all the others about once a second. Click a pair in the list to watch both spacecraft pass each other.',
-        target: '#panel-conj',
+        target: '#panel-tools',
         enter: () => {
           this.ensureDeselected();
           this.ensureMonitor();
-          this.ensurePanel('conj');
+          this.ensurePanel('monitor');
         },
       },
       {
