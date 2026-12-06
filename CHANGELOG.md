@@ -117,6 +117,12 @@ new look, and the same design on a phone and a tablet.
 - The bell, the camera menu and the readouts in the top bar (each has a new home, above).
 - The rate shown in the status line (the time bar shows it).
 
+### Fixed
+
+- Clicking a spacecraft or rover at Mars, the Moon or another world no longer takes the camera
+  into the planet: the craft, its model and the ground under it stay in the picture. A recent
+  change had fixed a world's depth range on arrival, so it no longer followed the camera in.
+
 ## 1.0.2 - not yet released
 
 Dome and About changes for the review at the Culp Planetarium, the second step towards 1.1.0.
