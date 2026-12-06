@@ -448,6 +448,18 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   #hud > .dock-right { top: var(--top); right: var(--edge); bottom: 40px; }
   #hud #place-card { top: var(--top); right: var(--edge); max-height: calc(100% - var(--top) - 40px); }
   .dock-right > .panel, #place-card { border-radius: 22px; box-shadow: none; }
+  /* A card hidden with the chevron in its header (ui/cardTuck.ts) leaves a handle where its top was:
+     a graphite capsule with its name. A pointer on it makes it a little larger; no glow, no ring. */
+  #card-handle {
+    position: absolute; top: var(--top); right: var(--edge); z-index: 2;
+    display: flex; align-items: center; gap: 4px; max-width: 220px; height: 36px; padding: 0 14px 0 8px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+    color: var(--text); font: 600 13px var(--font-ui); cursor: pointer;
+  }
+  #card-handle svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  #card-handle span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #card-handle:hover { scale: 1.05; }
+  #card-handle span:empty { display: none; }
 
   /* ---- the time capsule ---- */
   #hud > .timebar {
@@ -459,6 +471,7 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   }
   body.panel-open #hud > .timebar { --tb-left: calc(var(--edge) + var(--rail) + var(--side-w) + 16px); }
   #hud:has(.dock-right > .panel:not(.is-hidden)) > .timebar, body.place-card-open #hud > .timebar { --tb-right: calc(var(--edge) + var(--card-w) + 16px); }
+  body.card-tucked #hud#hud > .timebar { --tb-right: var(--edge); } /* the card is hidden (the id twice: to outweigh the rule above) */
   /* A narrow window (a tablet upright) has no room for the sidebar and a card side by side: the card
      steps aside while the sidebar is open, and is back when it closes. */
   @media (max-width: 1000px) {
@@ -702,6 +715,14 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   }
   /* The one leaving is out of the way of the one arriving (one menu opened from another). */
   .dock > .panel.is-hidden { position: absolute; top: 0; left: 0; right: 0; }
+  /* A card hidden with its chevron (ui/cardTuck.ts) leaves by the right edge as a closing one does,
+     and comes back the same way: the same card, only not shown, so its tab and scroll are kept.
+     Its handle comes in from the same edge. */
+  body.card-tucked .dock-right > .panel, body.card-tucked #hud #place-card {
+    display: none; opacity: 0; transform: translateX(var(--from)); pointer-events: none;
+    transition-duration: var(--fast); transition-timing-function: var(--leave);
+  }
+  @starting-style { #card-handle:not(.is-hidden) { opacity: 0; translate: var(--shift) 0; } }
 
   /* The day's scrubber rises out of the time capsule, and sinks back. */
   body.quiet-ui .timebar .tl { transition: opacity var(--mid) var(--enter), transform var(--mid) var(--enter), display var(--mid) allow-discrete; }

@@ -17,7 +17,7 @@ const PARTS = [
   '.top-main', '.top-actions', '#yours', // the top capsules (on a phone, the chip under them)
   '#hud > .rail', // the menu column (a phone's tab bar)
   '.timebar .tb-row', '.timebar .tl', '#dome-chip', // the time capsule, its scrubber, a dome's chip above it
-  '#hud > .dock-left > .panel', '#hud > .dock-right > .panel', '#place-card', // the sidebar and the cards
+  '#hud > .dock-left > .panel', '#hud > .dock-right > .panel', '#place-card', '#card-handle', // the sidebar, the cards, a hidden card's handle
   '#filter-banner', '#m-place', '#place-hud', '.browse', // the banner, a phone's place pill, the solar system's caption, browsing a type
 ].join(', ');
 const MARGIN = 4; // pixels kept between a name and the interface

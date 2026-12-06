@@ -287,6 +287,7 @@ export class Places {
   private readonly system = $('panel-system'); // Explore on the solar system: the craft round the Sun, the worlds on request
   private cardShift: [number, number] = [0, 0]; // how far the picture is moved aside for the card or caption
   private side = 0; // and for a computer's open sidebar (a share of the width; negative = to the right)
+  private tucked = false; // the card is hidden (ui/cardTuck.ts): no room is kept for it
   private readonly hud = $('place-hud');
   private readonly watcher: PlaceWatch;
   private readonly pathEl = $('path');
@@ -1190,9 +1191,16 @@ export class Places {
     this.side = x;
     this.applyShift();
   }
+  /** The card has been hidden with its chevron, or brought back (ui/cardTuck.ts): what is looked at goes to the middle of the whole picture, or beside the card again. */
+  tuckCard(on: boolean): void {
+    if (on === this.tucked) return;
+    this.tucked = on;
+    this.applyShift();
+  }
   private applyShift(): void {
-    this.place.setShift(this.cardShift[0] + this.side, this.cardShift[1]);
-    this.map.setShift(this.cardShift[0] + this.side, this.cardShift[1]);
+    const x = (this.tucked ? 0 : this.cardShift[0]) + this.side;
+    this.place.setShift(x, this.cardShift[1]);
+    this.map.setShift(x, this.cardShift[1]);
   }
 
   private fillHere(): void {
@@ -1345,6 +1353,7 @@ export class Places {
     const body = target.kind === 'body' ? target.body : null;
     const title = craft ? craft.wiki : body!.wiki;
     $('pc-name').textContent = craft ? craft.name : body!.name;
+    $('pc-name').dataset.short = craft ? craft.short : body!.name; // (the handle of a hidden card says this: ui/cardTuck.ts)
     $('pc-kind').textContent = craft ? craft.role : kindText(body!);
     // The status line of a satellite's card: a dot and the status, then who runs it. A world has none.
     const sub = $('pc-sub');

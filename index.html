@@ -396,6 +396,7 @@
         <header class="insp-head">
           <div class="insp-top">
             <span class="insp-kind" id="pc-kind"></span>
+            <button class="icon-btn card-hide d-only" type="button" aria-label="Hide the card (I)" title="Hide the card (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
             <button id="pc-close" class="icon-btn" aria-label="Close (Esc)" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
           </div>
           <h2 id="pc-name"></h2>
@@ -422,6 +423,10 @@
           <a id="pc-wiki" class="insp-wiki" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H5v14h14v-5M13 4h7v7M20 4l-9 9"/></svg><span>Wikipedia</span></a>
         </div>
       </section>
+
+      <!-- A card hidden with the chevron in its header (or I) leaves this at the right edge, where the
+           card's top was: its name, and the way back to it as it was (src/ui/cardTuck.ts; computers only). -->
+      <button id="card-handle" class="is-hidden" type="button" aria-label="Show the card (I)" title="Show the card (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><span id="card-handle-name"></span></button>
 
       <!-- On the solar system, the world the camera has gone up to: its name, where it is, and the
            way in. Words in the picture, not a panel beside it. -->
@@ -1011,6 +1016,7 @@
               <button id="insp-star" class="icon-btn star" aria-pressed="false" aria-label="Add to the watchlist" title="Add to the watchlist">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg>
               </button>
+              <button class="icon-btn card-hide d-only" type="button" aria-label="Hide the card (I)" title="Hide the card (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
               <button id="insp-close" class="icon-btn" aria-label="Deselect (Esc)" title="Deselect (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
             <h2 id="insp-name"></h2>
@@ -1172,6 +1178,7 @@
           <header class="insp-head">
             <div class="insp-top">
               <span class="insp-kind" id="lc-sub"></span>
+              <button class="icon-btn card-hide d-only" type="button" aria-label="Hide the card (I)" title="Hide the card (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
               <button id="lc-close" class="icon-btn" aria-label="Close (Esc)" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
             <h2 id="lc-name"></h2>
@@ -1205,6 +1212,7 @@
             <div class="insp-top">
               <span class="insp-chip enc-kind" id="enc-kind"></span>
               <span class="insp-kind"></span>
+              <button class="icon-btn card-hide d-only" type="button" aria-label="Hide the card (I)" title="Hide the card (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
               <button id="enc-close" class="icon-btn" aria-label="Close (Esc)" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
             <h2>Close approach</h2>
@@ -1645,6 +1653,7 @@
           <div><dt><kbd>K</kbd></dt><dd>Lock the camera on it</dd></div>
           <div><dt><kbd>V</kbd></dt><dd>Ride along with it</dd></div>
           <div><dt><kbd>S</kbd></dt><dd>Add it to or remove it from the watchlist</dd></div>
+          <div><dt><kbd>I</kbd></dt><dd>Hide its card, or bring it back</dd></div>
         </dl>
         <h3 class="keys-group">Tools</h3>
         <dl class="keys">

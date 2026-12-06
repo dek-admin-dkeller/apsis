@@ -77,6 +77,7 @@ import type { App, FrameInfo, SearchProvider } from './ui/app.ts';
 import type { DomeLabel, DomeSolid } from './render/dome.ts';
 import { freshLaunches, type FreshLaunch } from './data/fresh.ts';
 import { KeepClear } from './ui/keepClear.ts';
+import { CardTuck } from './ui/cardTuck.ts';
 import { measure, nameSize } from './render/nameSize.ts';
 import { Labels } from './ui/labels.ts';
 import { DOCKED_KM, Monitor } from './ui/monitor.ts';
@@ -282,6 +283,7 @@ const places = new Places({
   cardOpened: () => sheets.reset(),
   cardChosen: () => {
     viewMenu.clear(); // the camera goes to what was chosen
+    cardTuck.show(); // and a hidden card comes back for it
     if (isPhone() && openPanelName !== null) openPanel(null); // one sheet at a time on a phone: the card, not the menu it was chosen from
   },
   figures: () => sky.constellations,
@@ -386,6 +388,9 @@ const inspector = new Inspector(
   },
   () => observer,
 );
+// The card on the right can be hidden without letting go of what it is about (ui/cardTuck.ts).
+const cardTuck = new CardTuck(() => Sheets.isPhone);
+cardTuck.onChange = (tucked) => places.tuckCard(tucked); // (the tracker's picture follows in updateViewShift)
 const encPanel = new EncounterPanel({
   onClose: () => closeEncounter(),
   onInspect: (sat) => {
@@ -755,7 +760,8 @@ function updateViewShift(dt: number): void {
   // what is left. (The numbers are the stylesheet's: `chrome`, read by readChrome.)
   // (Up to 1000 px wide the two do not fit side by side, and the card steps aside for the sidebar: menu.css.)
   // There a card alone covers half of the picture, so the centre goes to the middle of what the column and the card leave.
-  const anyCard = inspector.isOpen || encPanel.isOpen || sideCardOpen;
+  // A card hidden with its chevron (ui/cardTuck.ts) leaves the picture the whole width.
+  const anyCard = (inspector.isOpen || encPanel.isOpen || sideCardOpen) && !cardTuck.tucked;
   const cardOpen = width > 1000 && anyCard;
   const chromeOff = isPhone() || landing.showing || document.body.classList.contains('ui-hidden');
   const menuWide = chrome.edge + chrome.rail + chrome.side, cardWide = chrome.card + chrome.edge;
@@ -959,6 +965,8 @@ function select(sat: Satellite | null): void {
   }
   model.setKind(describe(sat).kind);
   rig.follow = true;
+  // A hidden card comes back for what was chosen; stepping through a type with the browse bar keeps it hidden.
+  if (!document.body.classList.contains('browsing')) cardTuck.show();
   if (isPhone()) openPanel(null); // one sheet at a time on a phone
   sheets.reset();
   haptic();
@@ -1083,6 +1091,7 @@ function openEncounter(aIndex: number, bIndex: number): void {
   if (isPhone()) openPanel(null);
   sheets.reset();
   encPairNorads = [catalog.sats[aIndex].noradId, catalog.sats[bIndex].noradId];
+  cardTuck.show(); // (another pair chosen while this card was hidden)
   const encounter = encPanel.open(catalog.sats[aIndex], catalog.sats[bIndex], clock.time, screeningDistance);
   const { approach, windowS } = encounter;
   encViz.show(encounter.recA, encounter.recB, approach, windowS);
@@ -2559,7 +2568,7 @@ window.addEventListener('keydown', (event) => {
   }
   if (places.elsewhere && event.key.toLowerCase() === 'g') return setGrid(!gridOn); // the screening cells of any world, and of the solar system
   if (places.elsewhere && event.key.toLowerCase() === 'c') return monitorOpen() ? openPanel(null) : openMonitor(); // the monitor of this place
-  if (places.elsewhere && !['0', 'r', '[', ']', 'n', 'p', 'a', 'm', 'f', 'h', '/', ' ', 'escape', '?', 'o', 'l', 't', ','].includes(event.key.toLowerCase())) return;
+  if (places.elsewhere && !['0', 'r', '[', ']', 'n', 'p', 'a', 'm', 'f', 'h', '/', ' ', 'escape', '?', 'o', 'l', 't', 'i', ','].includes(event.key.toLowerCase())) return;
   switch (event.key.toLowerCase()) {
     case '0': goHome(); break;
     case '1': preset(1); break;
@@ -2576,6 +2585,7 @@ window.addEventListener('keydown', (event) => {
     case 'g': setGrid(!gridOn); break;
     case 't': togglePanel('tools'); break;
     case 'k': if (selected) setLock(!rig.follow); break; // K for the camera lock (it was T until T became Tools)
+    case 'i': cardTuck.toggle(); break; // hide the card on the right, or bring it back (at every place)
     case 'r': timeControls.flip(); replay = null; screenDirty = true; break;
     case '[': timeControls.step(-1); break;
     case ']': timeControls.step(1); break;
@@ -2953,7 +2963,8 @@ function restBlocked(): boolean {
   const body = document.body.classList;
   if (landing.showing || openPanelName !== null) return true; // the home page; a menu's panel (a phone's sheet)
   // A card: the inspector, a close approach, a launch, or a world's or craft's away from the Earth.
-  if (document.querySelector('.dock-right > .panel:not(.is-hidden), #place-card:not(.is-hidden)')) return true;
+  // (Not one hidden with its chevron: the visitor put it away to have the picture.)
+  if (!cardTuck.tucked && document.querySelector('.dock-right > .panel:not(.is-hidden), #place-card:not(.is-hidden)')) return true;
   // A page over everything, the command bar, or a popup.
   if (document.querySelector('.overlay:not(.is-hidden), .cmd:not(.is-hidden)')) return true;
   // The search's list, the bell's popup, the speeds, the time controls. (Not the open field by
@@ -3157,6 +3168,7 @@ const app: App = {
   sideCard: (open) => {
     sideCardOpen = open;
     if (open) {
+      cardTuck.show(); // (another launch chosen while its card was hidden)
       if (selected) select(null);
       closeEncounter(true);
       if (isPhone()) openPanel(null); // one sheet at a time on a phone

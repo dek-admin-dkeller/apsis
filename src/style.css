@@ -142,8 +142,10 @@ body.touring #filter-banner { opacity: 0; pointer-events: none; transition: opac
    --rest-back. Cards and panels are not in the list: resting cannot begin while one is open. */
 :root { --rest-to: 0.62; --rest-dim: 2.6s; --rest-gone: 10s; --rest-back: 180ms; }
 #hud > :is(.topbar, .rail, .timebar, .statusbar, .dock-left, .filter-banner), #m-place, #place-hud { transition: opacity var(--rest-back) ease-out; }
-body.ui-rest #hud > :is(.topbar, .rail, .timebar, .statusbar, .filter-banner), body.ui-rest #m-place { opacity: var(--rest-to); transition: opacity var(--rest-dim) ease; }
-body.ui-rest.ui-gone #hud > :is(.topbar, .rail, .timebar, .statusbar, .filter-banner), body.ui-rest.ui-gone #m-place {
+/* A hidden card's handle (ui/cardTuck.ts) rests with them; its own slide in and its hover are here too. */
+#card-handle { transition: opacity var(--rest-back) ease-out, translate var(--mid) var(--enter), scale var(--fast); }
+body.ui-rest #hud > :is(.topbar, .rail, .timebar, .statusbar, .filter-banner), body.ui-rest #m-place, body.ui-rest #card-handle { opacity: var(--rest-to); transition: opacity var(--rest-dim) ease; }
+body.ui-rest.ui-gone #hud > :is(.topbar, .rail, .timebar, .statusbar, .filter-banner), body.ui-rest.ui-gone #m-place, body.ui-rest.ui-gone #card-handle {
   opacity: 0; visibility: hidden; transition: opacity var(--rest-gone) ease-in, visibility 0s linear var(--rest-gone);
 }
 

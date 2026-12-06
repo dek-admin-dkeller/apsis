@@ -22,6 +22,12 @@ and a new Cupola aboard the Space Station).
 
 ### Added
 
+- **Hide a card without letting go.** On a computer, the chevron beside a card's × (or I)
+  slides the card away to the right edge and leaves a small tab with its name: the picture has
+  the whole width, and the object stays selected. The tab (or I again) brings the card back as
+  it was, on the same tab and scrolled to the same place. Choosing something else brings it
+  back too, except while stepping through a search's results with the bar at the bottom.
+
 ### Changed
 
 - **The planetarium dome and the close-approach monitor are in Tools.** The menu column is

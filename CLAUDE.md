@@ -349,6 +349,14 @@ after the old bar-and-rail was called "elementary". On a computer (> 760 px):
   Only what Explore, Layers and the monitor HOLD follows the place, and so do the views and speeds.
 - **Right:** `.dock-right` holds `#inspector`, `#encounter` or `#launch-card`; `#place-card` away
   from the Earth. **All four are one kind of card** (`.card`, `ui/card.css`, 352 px wide).
+  **A card can be hidden without deselecting** (1.0.4, `ui/cardTuck.ts`; computers only): the
+  chevron `.card-hide` beside its × (or I) puts `card-tucked` on `<body>`, which slides the card
+  out (`display: none` after the slide, so it is the same card: tab and scroll kept) and shows
+  `#card-handle` where its top was, with its short name (`#insp-short`, a craft's `data-short`).
+  While hidden the picture's centre has the whole width (`updateViewShift`, `Places.tuckCard`),
+  the time capsule runs to the edge, and `restBlocked()` does not count it. It ends when the card closes or another card opens;
+  choosing another object shows it (`select()`, a launch, a pair, `cardChosen`), except while
+  the browse bar is stepping (`body.browsing`).
   **The sizes are one set of numbers** on `:root` in `menu.css` (a computer: `--edge` 16,
   `--top-h` 42, `--top` 72, `--rail` 72, `--side-w` 340, `--card-w` 352, `--timebar` 44; a
   touch screen wider than a phone sets them a finger's size in `mobile.css` section 1; under
@@ -527,7 +535,8 @@ everything back in 180 ms. **The timings are four custom properties in ONE block
 `style.css`** (`--rest-to`, `--rest-dim`, `--rest-gone`, `--rest-back`; `mobile.css` only
 changes two of them): the owner's "fade should take longer" never applied before, because a
 second `transition` rule on the same elements won. **What holds it off is one list,
-`restBlocked()`**: the home page, a menu, a card (`.dock-right`, `#place-card`), an overlay,
+`restBlocked()`**: the home page, a menu, a card (`.dock-right`, `#place-card`; not one hidden
+with its chevron, whose handle rests with the column), an overlay,
 the command bar, the search's list (not the open field alone: it stays open while a chosen
 type's chip shows, and the menu then never rested), the bell's popup, the speeds, the time controls, a focused field,
 a tour, a film, first person, a flight in progress, and (with a mouse) the pointer resting on
