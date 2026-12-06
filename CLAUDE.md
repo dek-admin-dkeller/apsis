@@ -328,13 +328,36 @@ after the old bar-and-rail was called "elementary". On a computer (> 760 px):
   complaint was that the dome, the tools and the settings could only be reached at the Earth.
   Only what Explore, Monitor and Layers HOLD follows the place, and so do the views and speeds.
 - **Right:** `.dock-right` holds `#inspector`, `#encounter` or `#launch-card`; `#place-card` away
-  from the Earth. (The card's inside is unchanged in 1.0.3: a later step.)
+  from the Earth. **All four are one kind of card** (`.card`, `ui/card.css`, 380 px wide; the
+  constants 396 in `updateViewShift` and `--tb-right: 412px` in `menu.css` follow that width):
+  a fixed header (`.insp-top`: the short-name chip `#insp-short`, the kind, the operator's logo,
+  the star, close; the name; `.insp-sub`: a `.insp-state` dot and word, NORAD number,
+  designator), fixed pill tabs, and ONE scrolling `.insp-body` that holds everything else, the
+  picture and the controls included (they were fixed parts above the tabs before 1.0.3). A
+  satellite's tabs are Live / Orbit / Passes / **Facts** (it was "Record"; `data-tab="record"`
+  and `Tab` in `inspector.ts` keep the old value). Its Live tab, in order: picture (`.insp-hero`
+  with Photo / 3D and Ride along, `#insp-ride-hero`), three large figures (`.bigs`: altitude,
+  speed with km/h under it via `fmtPerHour`, period), sunlight and what it is over
+  (`.insp-where`), the ground track with its legend, "From <ground station>" (range, azimuth /
+  elevation with "below your horizon", the next pass from the cache `refreshPasses` shares with
+  the Passes tab), "Aboard now" (`#tm-aboard-row`, stations only, opens Facts), the radio card
+  (`#insp-heard`), Camera (`#insp-lock`, `#insp-ride`) and Drawn (the three `data-setting`
+  checkboxes), `#insp-aim`, `#insp-fresh`, the altitude chart, and the Wikipedia link
+  (`#insp-wiki`) at the foot. Charts (`ui/charts.ts`) use the interface's colours: the accent
+  for the thing itself, white for "now", grey for the rest, red for the alert distance; the
+  ground map is two flat tones made once from `textures/earth-water.png` (`calmWorld`).
+  Every other window (How it works, keys, About, Share, the catalogue, the contact timeline,
+  the tour, captions, the first-person banner, the hover card, suggestions, the toast) takes
+  the same look from `ui/windows.css`, which only restyles (selectors start at `body` to win
+  over the feature stylesheets that load later; a computer only).
 - **Bottom:** the time capsule (`.timebar`: a transparent wrapper between the sidebar and the
   card; `.tb-row` is the capsule) with transport, clock, speeds, Now, the pinned tools (`#pins`)
   and, while a dome is on, the dome chip (`#dome-chip`). The day-long scrubber (`.tl`) is a
   capsule of its own above it while the bar is pointed at (`.is-open`), or always with "Quiet
   time bar" off. When the room is tight (`@container`) only the running speed shows; the others
-  come back under the pointer.
+  come back under the pointer. Tighter still (the sidebar and a card both open at 1440 px) the
+  date and the step buttons go, the time and the transport stay whole, and a dome's chip rides
+  above the capsule as one of its own.
 - **Status line:** plain words on the picture, no bar: camera and ground point on the left; on
   the right ONE object count ("of 19,572" only while a filter hides something), the AGE of the
   tracking data ("Tracking data 2 h 57 min old", `showDataAge`; never a bare download time:
@@ -537,7 +560,7 @@ How the pieces fit:
   which the owner called "super AI and elementary". Keep it words in the picture: no box.
 - **Everything else gets the card, built from the inspector's own parts** (`#place-card`
   uses `.insp-head`, `.insp-hero`, `.acts`, `.tabs`, `.telemetry`, `.kv`): a craft has Live /
-  Orbit / Record, a world Now / Facts / About, a landing site Site / About. The switches
+  Orbit / Facts, a world Now / Facts / About, a landing site Site / About. The switches
   (`#pc-acts`) are the tracker's own settings (`orbitPath`, `groundTrack`, `footprint`,
   `model`); `SpaceView` draws the ground track in the body's turning frame (a child of its
   mesh) and the footprint as the circle acos(R / r) from the point under the craft.
@@ -1427,7 +1450,7 @@ addresses, never a third party) whether a file has been published again, and tak
 - `modelThumbnail(kind)` (in `satModels.ts`) renders a model once per kind: it tries eight
   headings and two diagonal leans with an orthographic camera cropped to the model's real
   outline and keeps the pose that covers most of the square with the most light and colour.
-- The inspector always has a Wikipedia link under the name (`#insp-wiki`): the article from
+- The inspector always has a Wikipedia link at the foot of its card (`#insp-wiki`; under the name until 1.0.3): the article from
   `articleFor` (`data/wiki.ts`), else the object's own name tried once as a title
   (`wikiGuess`, through Wikipedia's query API so that a missing page is not an error in the
   console; accepted only if the article reads like one about something in space), else
@@ -1571,7 +1594,7 @@ so the site works from any sub-path.
   lock / Path / Webcast, and Live (the mission's GOAL in a line, mission time, height, speed, "In
   orbit" counting down to engine cut-off then up since it, a track of the climb's milestones with
   the next one, "Shown live until" = two orbits after orbit), Mission (description, type, orbit,
-  customer, rocket, provider, window, weather) and Record (the provider's, the pad's and the
+  customer, rocket, provider, window, weather) and Facts (the provider's, the pad's and the
   world's launch counts; every link). It opens from a click or tap on the rocket, the preview's
   "Details", the bell (which also locks the camera) or "Watch it climb". `App.sideCard(open)` makes
   it one card among the others: opening it closes a satellite's card and a close approach; a
@@ -1794,6 +1817,13 @@ dome, and a view from the Sun (built, then taken out in 1.0.2: the owner did not
   the chip moves to the corner of the window (`placeRemote()`) and All controls opens
   `.dome-desk` (a window the SAME controls element is moved into: `setDesk()` reparents
   `.dome-panel`, so there is one set of controls and one set of listeners).
+  The controls open with a header written from the real state by `writeHead()`: what is driven
+  (`.dome-state`: "Dome window open", "Showing the dome here", "Linked to dome display G9U8D",
+  "The dome is off") and one short line about its picture (`.dome-out`, `outWords()`: "4K, 60
+  frames a second", plus "frozen", how far behind, "recording 0:12"; the full figures are its
+  tooltip and the link line on Setup). **Freeze is a switch** (`.dome-hold`, `role="switch"`,
+  with "Frozen: the dome keeps its picture" under its name) so its state is plain in the dark;
+  the chip's button reads "Frozen" on white while it is on. Cut is the one button under it.
   In "View here" the chip and "Leave the dome view" fade out 2.5 s after the pointer rests
   (`body.dome-rest`) unless the desk is open. A dome-only switch is a setting in `DomeSaved`
   read by `drawFrame()`; what the operator's own Layers show is never changed for the dome.

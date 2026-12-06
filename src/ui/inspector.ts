@@ -284,7 +284,7 @@ export class Inspector {
     $('el-bstar').textContent = o.BSTAR.toExponential(4);
     $('shape-note').textContent = o.ECCENTRICITY < 0.005 ? 'nearly circular' : `eccentricity ${o.ECCENTRICITY.toFixed(3)}`;
 
-    // ---- Record tab
+    // ---- Facts tab (data-tab "record")
     $('rc-purpose').textContent = profile.purpose;
     $('rc-operator').textContent = profile.operator ?? 'Not identified';
     $('rc-owner').textContent = facts ? ownerName(facts.owner) : '–';

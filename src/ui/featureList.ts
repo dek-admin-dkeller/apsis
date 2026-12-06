@@ -69,7 +69,7 @@ export const FEATURES: FeatureGroup[] = [
     title: 'Follow one object',
     summary: 'Pick anything and stay with it: where it is, what it is, and what it can see.',
     items: [
-      { name: 'Inspector', text: 'Live height, speed and position, the path over the ground, the shape of the orbit, its record (owner, launch date, size) and a link to its Wikipedia article.' },
+      { name: 'Inspector', text: 'A card for whatever is selected: height, speed and period, the path over the ground, the next pass over you, the shape of the orbit, its facts (owner, launch date, size) and a link to its Wikipedia article.' },
       { name: '3D models and photos', text: '127 kinds of spacecraft, landers and rockets modelled in 3D: every spacecraft beyond Earth orbit and nearly every landing site has its own, from Gaia and JUICE to Viking, Lunokhod and Apollo’s lunar module, and the big satellite fleets too. Beside a real photo where one exists.', fresh: true },
       { name: 'Ride along', text: 'Sit on a satellite and look out from it.' },
       { name: 'Passes over you', text: 'When it will next cross your sky, and the path it will take across it.' },
@@ -177,7 +177,7 @@ export const HOW: Record<string, string> = {
   'Ride along': 'Object card',
   'Passes over you': 'Object card → Passes',
   'Watchlist and contact timeline': 'Explore; Tools → Contact timeline',
-  'People in space': 'Help → Keyboard shortcuts',
+  'People in space': 'A station’s card → Facts',
   'Last heard': 'Object card → Live',
   'Radio and Doppler': 'Object card → Passes',
   'Freshness and orbit changes': 'Object card',

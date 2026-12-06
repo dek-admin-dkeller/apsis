@@ -1355,13 +1355,13 @@
             <p>Cut space into cubes exactly <i>d</i> wide. If two objects are closer than <i>d</i>, they are less than one cube apart along every axis, so they sit in the same cube or in two touching cubes. Around any cube there are only 3 × 3 × 3 = <b>27</b> of those.</p>
             <figure class="doc-figure">
               <svg viewBox="0 0 284 86" aria-hidden="true">
-                <rect x="95" y="1" width="94" height="72" fill="rgba(127,227,255,.07)" stroke="#7fe3ff" stroke-width="1" stroke-dasharray="3 3" />
+                <rect x="95" y="1" width="94" height="72" fill="rgba(90,162,255,.07)" stroke="#5aa2ff" stroke-width="1" stroke-dasharray="3 3" />
                 <path d="M1 1h282v72H1zM1 25h282M1 49h282M32.3 1v72M63.7 1v72M95 1v72M126.3 1v72M157.7 1v72M189 1v72M220.3 1v72M251.7 1v72" fill="none" stroke="rgba(150,185,230,.2)" stroke-width="1" />
-                <rect x="126.3" y="25" width="31.4" height="24" fill="rgba(127,227,255,.22)" stroke="#7fe3ff" stroke-width="1.4" />
+                <rect x="126.3" y="25" width="31.4" height="24" fill="rgba(90,162,255,.22)" stroke="#5aa2ff" stroke-width="1.4" />
                 <line x1="140" y1="38" x2="170" y2="30" stroke="#ff4d5e" stroke-width="1.4" />
-                <circle cx="140" cy="38" r="3.2" fill="#fff" /><circle cx="170" cy="30" r="3.2" fill="#ff4d5e" /><circle cx="110" cy="62" r="2.6" fill="#7fe3ff" />
-                <g fill="#5d6f86"><circle cx="16" cy="14" r="2.4" /><circle cx="48" cy="60" r="2.4" /><circle cx="74" cy="20" r="2.4" /><circle cx="22" cy="40" r="2.4" /><circle cx="208" cy="58" r="2.4" /><circle cx="238" cy="16" r="2.4" /><circle cx="266" cy="42" r="2.4" /><circle cx="228" cy="38" r="2.4" /></g>
-                <g font-size="9" font-family="Inter Variable, sans-serif" text-anchor="middle"><text x="48" y="84" fill="#5d6f86">never compared</text><text x="142" y="84" fill="#7fe3ff">the cubes that are checked</text><text x="236" y="84" fill="#5d6f86">never compared</text></g>
+                <circle cx="140" cy="38" r="3.2" fill="#fff" /><circle cx="170" cy="30" r="3.2" fill="#ff4d5e" /><circle cx="110" cy="62" r="2.6" fill="#5aa2ff" />
+                <g fill="#aeb1b7"><circle cx="16" cy="14" r="2.4" /><circle cx="48" cy="60" r="2.4" /><circle cx="74" cy="20" r="2.4" /><circle cx="22" cy="40" r="2.4" /><circle cx="208" cy="58" r="2.4" /><circle cx="238" cy="16" r="2.4" /><circle cx="266" cy="42" r="2.4" /><circle cx="228" cy="38" r="2.4" /></g>
+                <g font-size="9" font-family="Manrope Variable, sans-serif" text-anchor="middle"><text x="48" y="84" fill="#aeb1b7">never compared</text><text x="142" y="84" fill="#5aa2ff">the cubes that are checked</text><text x="236" y="84" fill="#aeb1b7">never compared</text></g>
               </svg>
               <figcaption>Flat picture of a 3D idea: the white object is only measured against objects in the highlighted block.</figcaption>
             </figure>
@@ -1581,32 +1581,51 @@
       <div class="panel keys-card">
         <header class="panel-head"><h2>Keyboard shortcuts</h2><button class="icon-btn" id="keys-close" aria-label="Close">×</button></header>
         <p class="note keys-crew" id="crew-summary"></p>
+        <h3 class="keys-group">Mouse</h3>
         <dl class="keys">
-          <div><dt>Drag</dt><dd>Rotate around the Earth, or around the selected object</dd></div>
+          <div><dt>Drag</dt><dd>Turn round the Earth, or round what is selected</dd></div>
           <div><dt>Scroll</dt><dd>Zoom</dd></div>
           <div><dt>Right-drag</dt><dd>Pan</dd></div>
-          <div><dt>Click a dot</dt><dd>Inspect it and lock the camera to it</dd></div>
+          <div><dt>Click a dot</dt><dd>Open its card and follow it</dd></div>
+        </dl>
+        <h3 class="keys-group">Menus</h3>
+        <dl class="keys">
           <div><dt><kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Search: an object, a type, a place, a time or an action</dd></div>
-          <div><dt><kbd>Esc</kbd></dt><dd>Close or deselect</dd></div>
+          <div><dt><kbd>O</kbd></dt><dd>Explore</dd></div>
+          <div><dt><kbd>L</kbd></dt><dd>Layers</dd></div>
+          <div><dt><kbd>C</kbd></dt><dd>Close-approach screening on or off</dd></div>
+          <div><dt><kbd>,</kbd></dt><dd>Settings</dd></div>
+          <div><dt><kbd>?</kbd></dt><dd>Help</dd></div>
+          <div><dt><kbd>Esc</kbd></dt><dd>Close what is open, or deselect</dd></div>
+          <div><dt><kbd>H</kbd></dt><dd>Hide or show the interface</dd></div>
+          <div><dt><kbd>F</kbd></dt><dd>Full screen</dd></div>
+        </dl>
+        <h3 class="keys-group">Views</h3>
+        <dl class="keys">
+          <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Earth, low orbit, GEO ring</dd></div>
+          <div><dt><kbd>4</kbd></dt><dd>The sky from the ground station</dd></div>
+          <div><dt><kbd>5</kbd></dt><dd>The Earth with the Moon beyond it</dd></div>
+          <div><dt><kbd>0</kbd> or the logo</dt><dd>This place's usual view: close everything, back to now</dd></div>
+          <div><dt><kbd>G</kbd></dt><dd>Screening cells</dd></div>
+        </dl>
+        <h3 class="keys-group">Time</h3>
+        <dl class="keys">
           <div><dt><kbd>Space</kbd></dt><dd>Pause or play</dd></div>
           <div><dt><kbd>R</kbd></dt><dd>Run time backwards</dd></div>
           <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Step 10 minutes</dd></div>
           <div><dt><kbd>N</kbd></dt><dd>Back to now</dd></div>
-          <div><dt><kbd>0</kbd> or the logo</dt><dd>This place's usual view: close everything, back to now</dd></div>
-          <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Earth, low orbit, GEO ring</dd></div>
-          <div><dt><kbd>O</kbd> <kbd>L</kbd> <kbd>,</kbd> <kbd>?</kbd></dt><dd>Explore, Layers, Settings, Help</dd></div>
-          <div><dt><kbd>C</kbd></dt><dd>Close-approach screening on or off</dd></div>
-          <div><dt><kbd>G</kbd></dt><dd>Screening cells</dd></div>
-          <div><dt><kbd>T</kbd></dt><dd>Camera lock on the selected object</dd></div>
-          <div><dt><kbd>V</kbd></dt><dd>Ride along with the selected object</dd></div>
-          <div><dt><kbd>4</kbd></dt><dd>Sky view from the ground station</dd></div>
-          <div><dt><kbd>5</kbd></dt><dd>Earth with the Moon beyond it</dd></div>
-          <div><dt><kbd>S</kbd></dt><dd>Add to or remove from the watchlist</dd></div>
+        </dl>
+        <h3 class="keys-group">What is selected</h3>
+        <dl class="keys">
+          <div><dt><kbd>T</kbd></dt><dd>Lock the camera on it</dd></div>
+          <div><dt><kbd>V</kbd></dt><dd>Ride along with it</dd></div>
+          <div><dt><kbd>S</kbd></dt><dd>Add it to or remove it from the watchlist</dd></div>
+        </dl>
+        <h3 class="keys-group">Tools</h3>
+        <dl class="keys">
           <div><dt><kbd>P</kbd></dt><dd>Save a picture</dd></div>
-          <div><dt><kbd>A</kbd></dt><dd>Autopilot tour</dd></div>
           <div><dt><kbd>M</kbd></dt><dd>Record a video</dd></div>
-          <div><dt><kbd>F</kbd></dt><dd>Full screen</dd></div>
-          <div><dt><kbd>H</kbd></dt><dd>Hide or show the interface</dd></div>
+          <div><dt><kbd>A</kbd></dt><dd>Autopilot tour</dd></div>
         </dl>
       </div>
     </div>

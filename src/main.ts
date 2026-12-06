@@ -15,6 +15,7 @@ import '@fontsource-variable/manrope/index.css';
 import './style.css';
 import './ui/menu.css';
 import './ui/card.css';
+import './ui/windows.css';
 import './mobile.css';
 
 import * as THREE from 'three';

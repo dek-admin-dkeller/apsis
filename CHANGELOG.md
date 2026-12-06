@@ -16,9 +16,10 @@ update.
 
 ## 1.0.3 - not yet released
 
-A new menu on a computer, the third step towards 1.1.0. This step is the layout and where
-everything lives. The object's card and the phone layout follow in later steps; a phone keeps
-the layout it had, in the new colours and type.
+A new menu on a computer, the third step towards 1.1.0: the layout and where everything
+lives, the card of whatever is selected, the dome's controls and every other window in the
+new look. The phone layout follows in a later step; a phone keeps the layout it had, in the
+new colours and type.
 
 ### Added
 
@@ -42,6 +43,11 @@ the layout it had, in the new colours and type.
 - Explore on the solar system lists the spacecraft in flight round the Sun, and shows the
   worlds as a grid of globes when asked.
 - A filter field in Layers.
+- **On an object's card:** its period beside altitude and speed, the speed in km/h as well,
+  what it is flying over in words ("Over the North Pacific"), the next pass over your ground
+  station with its time and height, and how many people are aboard a space station.
+- The dome's controls say what is being driven and its picture in one line ("Linked to dome
+  display G9U8D", "4K, 60 frames a second").
 
 ### Changed
 
@@ -73,6 +79,25 @@ the layout it had, in the new colours and type.
   what is set once for a room. While a dome is on, Freeze and Cut are a chip in the time bar
   at every place (it used to be a strip beside the menu).
 - Layers are rows with switches, and Settings are flat groups with one line each.
+- **The object's card** has a fixed header (short name, kind, star and close; the name;
+  status, NORAD number and designator) and fixed tabs, and everything under them scrolls: the
+  picture, three large figures, sunlight and position, the ground track, the view from your
+  ground station, then the camera and drawing controls. The cards of a world, a spacecraft
+  away from the Earth, a launch and a close approach are laid out the same way.
+- The card's **Record** tab is now called **Facts**. The Wikipedia link moved from under the
+  name to the foot of the card.
+- **The ground track** is drawn on a calm two-tone map: one orbit back as a dashed line, two
+  ahead in blue, the object as a white dot.
+- **Charts** use the interface's colours: blue for the curve, white for now, grey for the
+  rest, red only for the alert distance.
+- **Freeze the dome is a switch**, so it is plain whether the dome is frozen. In the time
+  bar's chip the button reads "Frozen" while it is.
+- When the sidebar and a card are both open on a small screen the time bar keeps the whole
+  time and the transport and drops the date, and the dome's chip sits just above it.
+- How it works, Keyboard shortcuts (now in groups), About, Share, the spacecraft catalogue,
+  the contact timeline, the tour, the autopilot's captions, the ride-along banner, the hover
+  card, the search suggestions and the notices are all in the new look.
+- The figure on a row of the Live menu says what it counts ("9 in contact", "11 this month").
 
 ### Removed
 

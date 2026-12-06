@@ -14,7 +14,7 @@
  *            the drawing was estimated (the owner asked for "the goal, and the time left that it
  *            would be considered live")
  *   Mission  the service's description, type, orbit, customer, rocket, provider, window, weather
- *   Record   the provider's, the pad's and the world's launch counts, and every link there is
+ *   Facts    (data-tab "record") the provider's, the pad's and the world's launch counts, and every link there is
  *
  * Everything comes from Launch Library 2 (The Space Devs), read once an hour by data/launches.ts;
  * the photo is theirs too (their image store), else the rocket's own 3D model.

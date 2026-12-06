@@ -196,9 +196,10 @@ const STYLE = `
 html { background: #e8e7e3; }
 body { width: 210mm; max-width: 100%; min-height: 297mm; margin: 22px auto; padding: 11mm 17mm; background: #fff; color: #161616;
   font: 9.2pt/1.32 "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.18); }
-.print { position: fixed; top: 14px; right: 16px; padding: 8px 14px; min-height: 38px; border: 1px solid #161616; border-radius: 3px; background: #fff; color: #161616;
+.print { position: fixed; top: 16px; right: 16px; padding: 0 18px; min-height: 40px; border: 0; border-radius: 999px; background: #1a1b1e; color: #f5f6f7;
   font: 600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; cursor: pointer; }
-.print:hover { background: #161616; color: #fff; }
+.print { transition: transform 140ms; }
+.print:hover { transform: scale(1.04); }
 .kicker { margin: 0; font-size: 8.6pt; letter-spacing: 0.04em; color: #555; }
 h1 { margin: 1pt 0 0; font-size: 17pt; line-height: 1.2; font-weight: 600; }
 .lede { margin: 4pt 0 0; color: #333; }
