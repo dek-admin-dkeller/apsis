@@ -521,7 +521,7 @@ export function installBell(app: App): void {
             inner.append(chip);
           }
           // Where "in contact" comes from: NASA's own live page of the same feed.
-          const source = el('a', 'bell-source', 'Source: NASA DSN Now ↗');
+          const source = el('a', 'bell-source', 'Source: NASA DSN Now');
           source.href = DSN_NOW_URL;
           source.target = '_blank';
           source.rel = 'noopener noreferrer';

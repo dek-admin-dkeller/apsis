@@ -1409,7 +1409,6 @@ details[data-feature]:has(> div:empty) { display: none; }
 .at-open:hover { color: var(--cyan); }
 
 /* ---- a launch's card (features/launchCard.ts): the inspector's parts ---- */
-#launch-card .lc-dot { color: var(--amber); }
 #lc-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #lc-photo.is-model { object-fit: contain; padding: 14px; box-sizing: border-box; }
 #lc-page.is-hidden, #lc-cast.is-hidden { display: none; }

@@ -197,7 +197,7 @@ export function installLaunches(app: App): void {
       // Where this comes from, and where to read more: the launch's page for readers (Space Launch
       // Now, The Space Devs' own site for the Launch Library data shown here).
       if (launch.pageUrl) {
-        const more = el('a', 'launch-more', 'Launch page ↗');
+        const more = el('a', 'launch-more', 'Launch page');
         more.href = launch.pageUrl;
         more.target = '_blank';
         more.rel = 'noopener noreferrer';

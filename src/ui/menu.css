@@ -442,7 +442,10 @@ body:not(.away) .foot-note.away-only { display: none; }
     .timebar .tb-left { flex: none; overflow: visible; }
     .timebar .clock { height: 36px; padding: 0 8px; align-content: center; }
     .timebar .tb-row { gap: 4px; }
-    /* A dome's chip does not fit beside the clock here: it rides above the capsule as one of its own. */
+  }
+  /* A dome's chip is wide. Whenever the capsule cannot hold it beside the clock and the speeds
+     (a sidebar or a card open on a laptop), it rides above the capsule as one of its own. */
+  @container (max-width: 1040px) {
     #dome-chip { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); }
     #dome-chip .dome-remote { height: 44px; padding: 0 8px 0 16px; border: 1px solid var(--line); background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
     #dome-chip .dome-remote-state { display: inline; }
