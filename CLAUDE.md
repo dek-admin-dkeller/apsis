@@ -209,7 +209,7 @@ src/ui/                     places (+ space.css: the moves between the tracker, 
 index.html                  all static markup; ids are the contract between HTML and the ui modules
 scripts/                    fetch-data.mjs, fetch-radio.mjs, fetch-deep.mjs (+ deep-craft.mjs, horizons.mjs), diff-elements.mjs
                             (writes changes.json), carry-over.mjs (push builds keep the published data), build-borders.mjs,
-                            bench.mjs, shots.mjs, make-deep-fixture.mjs, build-space-maps.py, build-earth-maps.py and build-sky.py (all four
+                            bench.mjs, shots.mjs, smoke.mjs (both use browser.mjs: find a browser, stop all of it), make-deep-fixture.mjs, build-space-maps.py, build-earth-maps.py and build-sky.py (all four
                             run by hand), and the
                             checks behind `npm run check`: check-changes, check-visibility, check-report, decay-check,
                             test-command (the search: grammar, matching, keyword index), check-groups, check-deep (fixtures/ holds its two reference files), check-sky (fixtures/usno-celnav.json), check-scale (the solar system is drawn at true scale)
@@ -269,6 +269,9 @@ it (the owner found a text-only page bland):
 - **Showcase:** real screens in `public/shots/*.webp`, listed in `SHOTS` (`featureList.ts`).
   Retake them with `npm run shots` (`scripts/shots.mjs`: headless Chrome driven over the
   DevTools protocol against the running dev server) whenever the interface changes visibly.
+  Each picture is taken by a browser of its own and after a move of the pointer (the idle fade
+  would hide the menu). Open every one afterwards: the new menu, a drawn globe, no specks
+  (`--only <name>` retakes one; `SHOTS_ANGLE=swiftshader` draws in software).
   The tabs advance by themselves every 5 s like a slideshow. The timer IS the thin progress
   line on the active tab (a CSS animation, `ld-tab-progress`; its `animationend` moves on), so
   pausing is one class: it runs only while the picture is on screen and the page visible,
@@ -1686,7 +1689,10 @@ so the site works from any sub-path.
   scenes wrap their lines (hanging indent, a right gutter for the numbered markers).
 - **Headless Chrome leaves profiles behind**: `smoke.mjs` and `shots.mjs` delete theirs when
   they finish. Any test script that starts Chrome with `--user-data-dir` must do the same: one
-  afternoon of runs without it filled the owner's disk.
+  afternoon of runs without it filled the owner's disk. **And browser processes**: on Windows
+  Edge hands over to a second process as it starts, so killing the process a script spawned
+  (even `taskkill /T`) stops nothing. `scripts/browser.mjs` (`stopBrowser`) finds the browser by
+  its profile folder's name instead; use it, and count `msedge.exe` after a session of runs.
 
 - **The share window is made for presenting** (`ui/share.ts`, `#share-dialog`): the QR code
   large, the site's address to TYPE in large mono type (no "https://", no trailing slash: GitHub

@@ -4,19 +4,21 @@
  * The home page shows the tracker itself — real screens, not drawings. This script takes
  * those pictures, so they can be retaken whenever the interface changes: it starts a headless
  * Chrome, opens the running app at a few share links, presses a few buttons, and saves each
- * screen as a WebP file in public/shots/.
+ * screen as a WebP file in public/shots/. Open every picture afterwards: each must show the menu
+ * and a drawn globe (`--only <name>` retakes one).
  *
- * Needs: Google Chrome installed, and the app being served (`npm run dev`, or pass another
+ * Needs: Google Chrome installed (or Edge on Windows; `CHROME=/path` names another), and the app being served (`npm run dev`, or pass another
  * address: `npm run shots -- --url http://localhost:4173`). No npm packages: Chrome is driven
  * over its DevTools protocol through the WebSocket that Node has built in.
  */
 
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gstime } from 'satellite.js';
+import { BROWSER, stopBrowser } from './browser.mjs';
 
 const arg = (name, fallback) => {
   const at = process.argv.indexOf(`--${name}`);
@@ -25,11 +27,7 @@ const arg = (name, fallback) => {
 const APP = arg('url', 'http://localhost:5173').replace(/\/$/, '');
 const ONLY = arg('only', '');
 const OUT = fileURLToPath(new URL('../public/shots/', import.meta.url));
-const CHROME = [
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-].find((path) => existsSync(path));
+const CHROME = BROWSER;
 const PORT = 9377;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -85,14 +83,27 @@ const SHOTS = [
 ];
 
 if (!CHROME) {
-  console.error('Google Chrome was not found: install it, or edit the CHROME list in scripts/shots.mjs.');
+  console.error('Google Chrome was not found: install it, or set CHROME=/path/to/chrome.');
   process.exit(1);
+}
+// Every picture is taken by a browser of its own (this script run again with --only). In one
+// browser kept open across the pictures, the later ones came out with a black globe and stray
+// specks on a Windows machine whose graphics card misbehaves; a fresh one draws each correctly.
+if (!ONLY) {
+  let failed = false;
+  for (const shot of SHOTS) {
+    const once = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), '--url', APP, '--only', shot.name], { stdio: 'inherit' });
+    if (once.status !== 0) failed = true;
+  }
+  process.exit(failed ? 1 : 0);
 }
 mkdirSync(OUT, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), 'apsis-shots-'));
 const chrome = spawn(CHROME, [
   '--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, '--no-first-run', '--hide-scrollbars',
-  '--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1440,900', 'about:blank',
+  // The graphics card draws the pictures: through Metal on a Mac, Direct3D on Windows, the default elsewhere.
+  '--mute-audio', ...(process.env.SHOTS_ANGLE ? [`--use-angle=${process.env.SHOTS_ANGLE}`, '--enable-unsafe-swiftshader'] : process.platform === 'darwin' ? ['--use-angle=metal'] : process.platform === 'win32' ? ['--use-angle=d3d11'] : []),
+  '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1440,900', 'about:blank',
 ], { stdio: 'ignore' });
 
 try {
@@ -149,15 +160,18 @@ try {
     if (shot.setup) await run(shot.setup);
     await sleep(shot.settle);
     await run(CLEAN);
+    // Left alone the interface dims and then goes (main.ts, updateRest): the pointer moves, as a
+    // visitor's would, so the picture shows the menu.
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 3, y: height - 3 });
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: height - 2 });
+    await sleep(500);
     const { data } = await send('Page.captureScreenshot', { format: 'webp', quality: 80 });
     writeFileSync(join(OUT, `${shot.name}.webp`), Buffer.from(data, 'base64'));
     console.log(`saved public/shots/${shot.name}.webp  (${Math.round(Buffer.from(data, 'base64').length / 1024)} KB)`);
   }
   socket.close();
 } finally {
-  // On Windows kill() stops only Chrome's first process: stop the whole tree there.
-  if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' });
-  else chrome.kill();
+  stopBrowser(chrome, profile); // every process of it (see browser.mjs: on Windows kill() is not enough)
   await sleep(600);
   try {
     rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }); // Chrome may still be writing as it exits

@@ -14,26 +14,18 @@
 // protocol like scripts/shots.mjs. Without a GPU (CI) Chrome draws WebGL in software
 // (SwiftShader): slower, hence the generous limits.
 
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BROWSER, stopBrowser } from './browser.mjs';
 
 const PORT = 4199;
 const DEBUG_PORT = 9399;
 const APP = `http://localhost:${PORT}`;
 const LOAD_LIMIT_MS = 180000;
-const CHROME = [
-  process.env.CHROME,
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/google-chrome',
-  '/usr/bin/google-chrome-stable',
-  '/usr/bin/chromium',
-  '/usr/bin/chromium-browser',
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', // Edge is Chromium: the same protocol
-].find((path) => path && existsSync(path));
+const CHROME = BROWSER;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 if (!existsSync(new URL('../dist/index.html', import.meta.url))) {
@@ -151,10 +143,7 @@ try {
 } catch (error) {
   problems.push(`smoke test itself: ${error instanceof Error ? error.message : String(error)}`);
 } finally {
-  // On Windows kill() stops only Chrome's first process and its children live on (hundreds
-  // piled up over an afternoon of runs): stop the whole tree there.
-  if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' });
-  else chrome.kill();
+  stopBrowser(chrome, profile); // every process of it (see browser.mjs: on Windows kill() is not enough)
   server.kill();
   await sleep(600);
   try {
