@@ -245,6 +245,35 @@ Verified so far: in a browser on a laptop, not on any dome.
     pixels means the dome computer's desktop is smaller than 4K, or the window is not full
     screen.
 
+### Changed on 6 Dec, for the review in the week of 7 Dec
+
+What went wrong at the first session, and what was done:
+
+- **The frozen picture kept trying to follow, and snapping back.** A dome display obeyed every
+  Apsis page that had typed its code. With two pages linked (a second window or tab, a page left
+  open on the dome computer, another laptop), one froze the dome and the other released it,
+  several times a second. A display now follows one page only: the one that linked last. The
+  other is told, and says so ("Another Apsis window has linked to dome display … and drives it
+  now"). With a single page linked, the frozen picture was checked pixel for pixel and does
+  not change, whatever the operator does.
+- **The dome's camera flew through planets, moons and models.** It now knows what is solid in
+  the scene (the worlds near the camera, the Sun, the Moon, a selected craft's model) and goes
+  round them, never nearer to a surface than the operator's own view is.
+- **A long way is cut instead of travelled.** If the dome would need more than four seconds
+  to reach the operator's view (at 6° a second: a turn of more than about 19°, or five times
+  nearer or further), it does what a planetarium does: fades to black, and comes back at the
+  new view about a second later. While the app is flying the camera somewhere (a click on a
+  planet, a journey to another world, the autoplay) it cuts at once and comes back when the
+  flight has landed. While the operator is dragging by hand it still follows calmly, and cuts
+  only when the hand has stopped and the way left is long. A release from Freeze follows the
+  same rule. Fastest turn and Idle drift are as they were.
+- **A turn ends on the view.** The last few degrees used to creep in over two seconds; the
+  dome now slows steadily and stops.
+
+To try at the dome: that a second laptop typing the same code takes the dome over cleanly;
+whether four seconds is the right length for "a long way" (it is one number,
+`LONG_WAY_S`); how the cut feels after a big drag.
+
 ## What Apsis could do on a dome
 
 Roughly in order of value for HPU, and of effort.

@@ -69,10 +69,10 @@ import { drawnOffsetKm, drawnPositionKm, MAP_UNITS_PER_KM, NEAR_SHARE, orbitGood
 import { loadRovers, onRoversRefresh, roverPath } from '../../space/rovers.ts';
 import type { Body, BodyId, Craft, Vec } from '../../space/types.ts';
 import { easeIn, easeOut } from '../cameraRig.ts';
-import { buildModel, modelBase } from '../satModels.ts';
+import { buildModel, MODEL_REACH, modelBase } from '../satModels.ts';
 import { GroundTiles } from '../tiles.ts';
 import { GUIDE_LAYER, type OtherView, type SceneKit } from '../scene.ts';
-import type { DomeLabel } from '../dome.ts';
+import type { DomeLabel, DomeSolid } from '../dome.ts';
 import { addRing, createBody, glowTexture, MAX_OCCLUDERS, type BodyMesh } from './bodyMesh.ts';
 
 export type Where = { kind: 'system' } | { kind: 'place'; body: BodyId };
@@ -2168,6 +2168,27 @@ export class SpaceView {
   restSize(key: string | null): number {
     const item = this.item(key);
     return item && item.radius > 0 ? item.radius / this.restDistance(item) : 1 / 5;
+  }
+
+  /**
+   * What is solid here, for the planetarium dome's camera to go round (render/dome.ts): the
+   * drawn bodies at their drawn size and a little more, and the selected craft's model while
+   * it is shown; the `most` nearest to `eye` (the operator's camera). In this scene's own axes
+   * as drawn this frame: `pos`, from the floating origin, never `at` from the Sun.
+   */
+  solids(eye: THREE.Vector3, out: DomeSolid[], most = 6): void {
+    const found: { solid: DomeSolid; gap: number }[] = [];
+    for (const item of this.items) {
+      if (!item.mesh || !item.shown || !(item.radius > 0)) continue;
+      const radius = item.radius * item.bulge * 1.03;
+      found.push({ solid: { at: item.pos, radius }, gap: eye.distanceTo(item.pos) - radius });
+    }
+    if (this.modelHolder.visible) {
+      const radius = this.modelHolder.scale.x * MODEL_REACH;
+      found.push({ solid: { at: this.modelHolder.position, radius }, gap: eye.distanceTo(this.modelHolder.position) - radius });
+    }
+    found.sort((a, b) => a.gap - b.gap);
+    for (const one of found.slice(0, most)) out.push(one.solid);
   }
 
   /** How long the flight under way still has to run, seconds (0: none). */

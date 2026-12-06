@@ -348,6 +348,8 @@ export interface Sky {
   setPlanets(on: boolean): void;
   /** Unit directions in SCENE coordinates, refreshed in update(): Moon, then Mercury … Saturn. */
   readonly bodies: { name: string; direction: THREE.Vector3 }[];
+  /** The Moon as it is drawn in the tracker's scene: where (scene units, refreshed in update()) and how big (it is drawn four times its size). */
+  readonly moon: { at: THREE.Vector3; radius: number };
   /** Constellation stick figures (on by default; also hidden whenever the stars are). */
   setConstellations(on: boolean): void;
   /** The IAU's constellation boundaries (off by default; also hidden whenever the stars are). */
@@ -701,6 +703,7 @@ export function createSky(kit: SceneKit, after: Promise<unknown> = Promise.resol
 
   return {
     bodies,
+    moon: { at: moon.position, radius: MOON_RADIUS * moon.scale.x },
     update(date, sunDirection, realSeconds) {
       const t = date.getTime();
       const dt = Number.isFinite(lastSeconds) ? Math.min(0.25, Math.max(0, realSeconds - lastSeconds)) : 0;

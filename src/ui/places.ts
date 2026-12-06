@@ -29,7 +29,7 @@
 
 import '../space.css';
 import type * as THREE from 'three';
-import type { DomeLabel } from '../render/dome.ts';
+import type { DomeLabel, DomeSolid } from '../render/dome.ts';
 import type { OtherView, SceneKit } from '../render/scene.ts';
 import { PLACE_REST, PLACE_REST_PHONE, SpaceView, targetKey, type Pose, type SpaceHost, type SpaceOptions, type Target } from '../render/space/spaceView.ts';
 import { wikiSummary } from '../data/wiki.ts';
@@ -415,6 +415,16 @@ export class Places {
     if (this.spot !== 'tracker') this.view(this.spot).domeNames(eye, out);
   }
   /** The radius a camera must stay outside of in one of these scenes: the world in the middle of a place, or the one the camera is beside on the solar system. */
+  /** What is solid in one of the two views' scenes, for the dome's camera to go round (none: not one of them). */
+  solidsOf(scene: THREE.Scene, eye: THREE.Vector3, out: DomeSolid[]): void {
+    if (scene === this.place.view.scene) this.place.solids(eye, out);
+    else if (scene === this.map.view.scene) this.map.solids(eye, out);
+  }
+  /** Is a view's own flight under way in that scene (a click's flight to a world or a craft)? */
+  flyingIn(scene: THREE.Scene): boolean {
+    return scene === this.place.view.scene ? this.place.flying : scene === this.map.view.scene ? this.map.flying : false;
+  }
+
   floorOf(scene: THREE.Scene): number {
     return scene === this.place.view.scene ? this.place.floor : scene === this.map.view.scene ? this.map.floor : 0;
   }

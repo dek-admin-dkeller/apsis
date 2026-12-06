@@ -51,13 +51,27 @@ export interface DomePicture {
   /** What that camera turns about and looks at (the Earth's centre, a followed satellite, a planet's dot). */
   target: THREE.Vector3;
   /** Another scene being dissolved in (the move between the Earth and the solar system), and how far. */
-  other: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; target: THREE.Vector3; floor?: number } | null;
+  other: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; target: THREE.Vector3; floor?: number; solids?: DomeSolid[] } | null;
   amount: number;
   bloom: number;
   /** A first-person view: the camera does not turn about `target`, so the dome turns about the camera's own place. */
   free?: boolean;
   /** The radius of a world at the scene's origin that the dome's camera must stay outside of (scene units; 0 or absent: none). */
   floor?: number;
+  /**
+   * Everything solid in the scene this frame that the dome's camera must go round, never through:
+   * the worlds near the camera, the Sun, the selected craft's model. In the scene's own axes as
+   * drawn this frame (on the solar system: from its floating origin, never from the Sun).
+   */
+  solids?: DomeSolid[];
+  /** The app itself is flying the operator's camera from one thing to another (a click's flight, a journey). */
+  flying?: boolean;
+}
+
+/** Something the dome's camera may not enter: a sphere, its radius already holding a small margin. */
+export interface DomeSolid {
+  at: THREE.Vector3;
+  radius: number;
 }
 
 /** A name to draw on the dome. */
@@ -562,8 +576,35 @@ export interface DomeMotion {
   hold: boolean;
 }
 
-const GAIN = 1.6; // per second: how hard the last few degrees are closed (a soft landing)
-const RAMP_S = 0.9; // seconds to reach full speed from rest (a soft start)
+const RAMP_S = 0.9; // seconds to reach full speed from rest (a soft start), and to stop from it (a soft landing with no long tail)
+/**
+ * The longest the dome's camera may take to reach the operator's view by travelling. A way that
+ * would take longer is not travelled: the dome goes there as a planetarium does, through black
+ * (features/dome.ts makes the cut). At 6° a second that is a turn of about 19°, or a change of
+ * distance of about five times.
+ */
+export const LONG_WAY_S = 4;
+/** The operator's view counts as at rest under these: degrees a second of turning, e-folds a second of distance. */
+const REST_DEG_S = 3;
+const REST_ZOOM_S = 0.2;
+/**
+ * On its way the dome's camera comes no nearer to a solid than this many radii from its centre
+ * (at 2 a world spans 60° of the dome), unless it or the operator's camera already is nearer.
+ */
+const ROOMY = 2;
+const SIM_STEP_S = 0.1;
+
+/** One camera being eased: the dome's own, or the copy of it sent ahead to time the way. */
+interface Follower {
+  q: THREE.Quaternion;
+  at: THREE.Vector3; // where it is, in the scene
+  omega: number; // radians a second
+  zoom: number; // e-folds of distance a second
+}
+const follower = (): Follower => ({ q: new THREE.Quaternion(), at: new THREE.Vector3(), omega: 0, zoom: 0 });
+
+/** The speed for a gap still to close: no faster than `max`, and slowing at the ramp's rate so that it stops ON the mark. */
+const landing = (gap: number, max: number): number => Math.min(max, Math.sqrt((2 * max * gap) / RAMP_S));
 
 /**
  * The pose the dome is drawn from. Each frame it is worked out RELATIVE to what the operator's
@@ -572,6 +613,11 @@ const RAMP_S = 0.9; // seconds to reach full speed from rest (a soft start)
  * the camera is on, in the camera's own axes. So a turn of the operator's view becomes a turn of
  * the dome's about the same point, never a cut through the planet; and a target that carries the
  * operator's camera along (a followed satellite) carries the dome's with it.
+ *
+ * It goes ROUND what is solid (`DomePicture.solids`), never through: a step that would enter a
+ * world, the Sun or a model is slid along a sphere round it instead (`clear`). And it knows how
+ * long its way is (`etaS`, found by sending a copy of itself ahead): a way longer than LONG_WAY_S
+ * is for the caller to cut.
  */
 export class DomeCamera {
   readonly pose: DomePose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), near: 0.1 };
@@ -581,15 +627,19 @@ export class DomeCamera {
   lagDeg = 0;
   /** How fast the operator's own camera is turning, degrees a second (smoothed): near zero once a flight has landed. */
   leadDegS = 0;
+  /** Seconds the dome's camera needs to reach the operator's view as it stands, travelling within its limits and round what is solid (0: there; Infinity: more than it may take). */
+  etaS = 0;
+  /** Seconds the operator's view has been at rest (not turning, not zooming, not on a flight). */
+  restS = 0;
 
   private camera: THREE.PerspectiveCamera | null = null;
   private lastOther: THREE.PerspectiveCamera | null = null;
-  private readonly q = new THREE.Quaternion();
-  private readonly at = new THREE.Vector3(); // where the dome's camera is, in the scene
+  private readonly me = follower();
+  private readonly ahead = follower();
   private free = false;
   private readonly carry = new THREE.Vector3(); // what is left of a jump in position, fading out
-  private omega = 0; // radians a second
-  private zoom = 0; // e-folds of distance a second
+  private leadSideS = 0; // how fast the operator's camera is going round its target, degrees a second (smoothed)
+  private leadZoomS = 0; // and changing its distance, e-folds a second (smoothed)
   private readonly lastP = new THREE.Vector3();
   private readonly lastL = new THREE.Vector3();
   private readonly P = new THREE.Vector3();
@@ -597,25 +647,148 @@ export class DomeCamera {
   private readonly u = new THREE.Vector3();
   private readonly v = new THREE.Vector3();
   private readonly w = new THREE.Vector3();
+  private readonly prev = new THREE.Vector3();
   private readonly inv = new THREE.Quaternion();
+  private readonly swing = new THREE.Quaternion();
   private readonly lastQ = new THREE.Quaternion();
+  private static readonly NONE: DomeSolid[] = [];
+  private static readonly SAME = new THREE.Quaternion();
 
   /** Put the dome's camera exactly where the operator's is, at the next update (a cut). */
   snap(): void {
     this.camera = null;
   }
 
+  /**
+   * Keep a step from `prev` to `at` out of everything solid. `P` is the operator's camera: the
+   * dome's may come as near to a surface as that one is, no nearer. Round each solid the camera
+   * also keeps the distance it had (up to ROOMY radii), so a world passed on the way never
+   * swells to fill the dome. A step that would land inside is put back on the sphere, which
+   * makes the way a slide over the limb; a step that would jump clean across a small solid (a
+   * model) is put on its limb.
+   */
+  private clear(prev: THREE.Vector3, at: THREE.Vector3, P: THREE.Vector3, solids: DomeSolid[], floor: number): void {
+    const { v, w } = this;
+    for (let pass = 0; pass < 2; pass++) {
+      for (const solid of solids) {
+        const c = solid.at;
+        const reach = P.distanceTo(c);
+        const hard = Math.min(solid.radius, reach);
+        const keep = Math.max(hard, Math.min(prev.distanceTo(c), reach, solid.radius * ROOMY));
+        if (keep <= 0) continue;
+        v.copy(at).sub(c);
+        const d = v.length();
+        if (d < keep) {
+          if (d < 1e-12) v.copy(P).sub(c);
+          if (v.lengthSq() < 1e-24) v.set(0, 1, 0);
+          at.copy(c).add(v.setLength(keep));
+          continue;
+        }
+        // Outside at both ends, but through the solid between them?
+        w.copy(at).sub(prev);
+        const length2 = w.lengthSq();
+        if (length2 < 1e-24) continue;
+        const along = v.copy(c).sub(prev).dot(w) / length2;
+        if (along <= 0 || along >= 1) continue;
+        v.copy(prev).addScaledVector(w, along).sub(c); // the nearest point of the step to the centre, from the centre
+        if (v.length() >= hard) continue;
+        if (v.lengthSq() < 1e-24) v.copy(P).sub(c);
+        if (v.lengthSq() < 1e-24) v.set(0, 1, 0);
+        at.copy(c).add(v.setLength(keep));
+      }
+    }
+    // The last word: inside nothing, whatever two solids close together asked of each other.
+    for (const solid of solids) {
+      const hard = Math.min(solid.radius, P.distanceTo(solid.at));
+      v.copy(at).sub(solid.at);
+      if (hard > 0 && v.lengthSq() < hard * hard) {
+        if (v.lengthSq() < 1e-24) v.copy(P).sub(solid.at);
+        if (v.lengthSq() < 1e-24) v.set(0, 1, 0);
+        at.copy(solid.at).add(v.setLength(hard));
+      }
+    }
+    // The world at the origin, as before there were solids (a scene that names none still has its floor).
+    if (floor > 0 && at.lengthSq() < floor * floor) {
+      if (at.lengthSq() < 1e-12) at.copy(P);
+      at.setLength(floor);
+    }
+  }
+
+  /** One step of following: `s` towards the operator's camera (at `P`, turned `Q`, turning about `L`). */
+  private ease(s: Follower, P: THREE.Vector3, Q: THREE.Quaternion, L: THREE.Vector3, free: boolean, step: number, turnDegS: number,
+    solids: DomeSolid[], floor: number): void {
+    const { u, v, w, inv, prev, swing } = this;
+    const maxTurn = THREE.MathUtils.degToRad(Math.max(0.5, turnDegS));
+    // Turning: as fast as the gap allows, never faster than the limit, gathering speed gently
+    // and losing it as gently, to stop on the operator's view (no long tail of last degrees).
+    const before = inv.copy(s.q).invert();
+    const angle = s.q.angleTo(Q);
+    s.omega = Math.min(landing(angle, maxTurn), s.omega + (maxTurn * step) / RAMP_S);
+    if (angle > 1e-7) s.q.rotateTowards(Q, Math.min(angle, s.omega * step));
+    if (free) {
+      s.at.copy(P);
+      return;
+    }
+    // Where the dome's camera is, seen from the target: how far, and on which side in the
+    // camera's own axes (normally straight behind its line of sight). Turning the view turns
+    // the camera about the target, as the operator's own drag does — never through it.
+    prev.copy(s.at);
+    v.copy(s.at).sub(L);
+    const have = Math.max(v.length(), 1e-9);
+    u.copy(v).divideScalar(have).applyQuaternion(before);
+    w.copy(P).sub(L);
+    const wantLength = Math.max(w.length(), 1e-9);
+    // Distance: the same shape as the turn, in halvings and doublings a second.
+    const maxZoom = Math.max(0.5, turnDegS) / 12;
+    const gap = Math.log(wantLength / have);
+    const speed = Math.sign(gap) * landing(Math.abs(gap), maxZoom);
+    s.zoom = Math.abs(speed) < Math.abs(s.zoom) || speed * s.zoom < 0
+      ? speed
+      : Math.sign(speed) * Math.min(Math.abs(speed), Math.abs(s.zoom) + (maxZoom * step) / RAMP_S);
+    const move = Math.abs(gap) < Math.abs(s.zoom * step) ? gap : s.zoom * step;
+    // The side: eased at the turn's own pace (it moves the target across the dome just as a turn does).
+    w.divideScalar(wantLength).applyQuaternion(inv.copy(Q).invert());
+    const off = u.angleTo(w);
+    if (off > 1e-6) {
+      swing.setFromUnitVectors(u, w);
+      u.applyQuaternion(swing.slerp(DomeCamera.SAME, 1 - Math.min(1, (landing(off, maxTurn) * step) / off))).normalize();
+    }
+    s.at.copy(u).applyQuaternion(s.q).multiplyScalar(have * Math.exp(move)).add(L);
+    this.clear(prev, s.at, P, solids, floor);
+  }
+
+  /** Is `s` at the operator's view, near enough that what is left cannot be seen? */
+  private there(s: Follower, P: THREE.Vector3, Q: THREE.Quaternion, L: THREE.Vector3, free: boolean): boolean {
+    return s.q.angleTo(Q) < 0.006 && (free || s.at.distanceTo(P) < 0.015 * Math.max(P.distanceTo(L), 1e-9));
+  }
+
   update(picture: DomePicture, dt: number, motion: DomeMotion): void {
-    const { P, Q, u, v, w, inv, q, at, pose } = this;
+    const { P, Q, v, w, inv, me, pose } = this;
+    const q = me.q, at = me.at;
     const cam = picture.camera;
     const L = picture.target;
+    const solids = picture.solids ?? DomeCamera.NONE;
     cam.getWorldPosition(P);
     cam.getWorldQuaternion(Q);
     const free = !!picture.free || P.distanceToSquared(L) < 1e-18;
     if (this.camera === cam && dt > 1e-4) {
+      const blend = Math.min(1, dt * 6);
       const rate = (this.lastQ.angleTo(Q) / dt) * THREE.MathUtils.RAD2DEG;
-      if (Number.isFinite(rate)) this.leadDegS += (rate - this.leadDegS) * Math.min(1, dt * 6);
-    } else if (this.camera !== cam) this.leadDegS = 0;
+      if (Number.isFinite(rate)) this.leadDegS += (rate - this.leadDegS) * blend;
+      // Going round the target and changing distance, which a turn of the camera alone does not show.
+      v.copy(this.lastP).sub(this.lastL);
+      w.copy(P).sub(L);
+      const was = v.length(), is = w.length();
+      const side = !free && was > 1e-9 && is > 1e-9 ? (v.angleTo(w) / dt) * THREE.MathUtils.RAD2DEG : 0;
+      const zoom = !free && was > 1e-9 && is > 1e-9 ? Math.abs(Math.log(is / was)) / dt : 0;
+      if (Number.isFinite(side)) this.leadSideS += (side - this.leadSideS) * blend;
+      if (Number.isFinite(zoom)) this.leadZoomS += (zoom - this.leadZoomS) * blend;
+      const moving = !!picture.flying || this.leadDegS > REST_DEG_S || this.leadSideS > REST_DEG_S || this.leadZoomS > REST_ZOOM_S;
+      this.restS = moving ? 0 : this.restS + dt;
+    } else if (this.camera !== cam) {
+      this.leadDegS = this.leadSideS = this.leadZoomS = 0;
+      this.restS = 0;
+    }
     this.lastQ.copy(Q);
 
     if (this.camera !== cam) {
@@ -629,7 +802,7 @@ export class DomeCamera {
         at.copy(P);
       }
       this.carry.set(0, 0, 0);
-      this.omega = this.zoom = 0;
+      me.omega = me.zoom = 0;
       this.camera = cam;
       this.free = free;
       this.lastP.copy(P);
@@ -652,63 +825,51 @@ export class DomeCamera {
     this.lastP.copy(P);
     this.lastL.copy(L);
 
+    // Outside the world at the origin, but never further out than the operator's own camera is:
+    // beside a rover the operator is nearer the ground than the usual floor, and the dome, held
+    // above it, looked over the rover's head.
+    const floor = free ? 0 : Math.min(picture.floor ?? 0, P.length());
     if (!motion.calm) {
       q.copy(Q);
       at.copy(P);
       this.carry.set(0, 0, 0);
-      this.omega = this.zoom = 0;
+      me.omega = me.zoom = 0;
     } else if (!motion.hold && dt > 0) {
-      const step = Math.min(dt, 0.1);
-      const maxTurn = THREE.MathUtils.degToRad(Math.max(0.5, motion.turnDegS));
-      // Turning: as fast as the gap asks, never faster than the limit, and gathering speed gently.
-      const before = inv.copy(q).invert();
-      const angle = q.angleTo(Q);
-      this.omega = Math.min(angle * GAIN, maxTurn, this.omega + (maxTurn * step) / RAMP_S);
-      if (angle > 1e-7) q.rotateTowards(Q, Math.min(angle, this.omega * step));
-      if (!free) {
-        // Where the dome's camera is, seen from the target: how far, and on which side in the
-        // camera's own axes (normally straight behind its line of sight). Turning the view turns
-        // the camera about the target, as the operator's own drag does — never through it.
-        v.copy(at).sub(L);
-        const have = Math.max(v.length(), 1e-9);
-        u.copy(v).divideScalar(have).applyQuaternion(before);
-        w.copy(P).sub(L);
-        const wantLength = Math.max(w.length(), 1e-9);
-        // Distance: the same shape as the turn, in halvings and doublings a second.
-        const maxZoom = Math.max(0.5, motion.turnDegS) / 12;
-        const gap = Math.log(wantLength / have);
-        const speed = THREE.MathUtils.clamp(gap * GAIN, -maxZoom, maxZoom);
-        this.zoom = Math.abs(speed) < Math.abs(this.zoom) || speed * this.zoom < 0
-          ? speed
-          : Math.sign(speed) * Math.min(Math.abs(speed), Math.abs(this.zoom) + (maxZoom * step) / RAMP_S);
-        const move = Math.abs(gap) < Math.abs(this.zoom * step) ? gap : this.zoom * step;
-        // The side: eased at the turn's own pace (it moves the target across the dome just as a turn does).
-        w.divideScalar(wantLength).applyQuaternion(inv.copy(Q).invert());
-        const off = u.angleTo(w);
-        if (off > 1e-6) u.lerp(w, Math.min(1, (Math.min(off * GAIN, maxTurn) * step) / off)).normalize();
-        at.copy(u).applyQuaternion(q).multiplyScalar(have * Math.exp(move)).add(L);
-      } else at.copy(P);
-      this.carry.multiplyScalar(Math.exp(-step / 1.2));
+      this.ease(me, P, Q, L, free, Math.min(dt, 0.1), motion.turnDegS, solids, floor);
+      this.carry.multiplyScalar(Math.exp(-Math.min(dt, 0.1) / 1.2));
     }
     this.lagDeg = THREE.MathUtils.radToDeg(q.angleTo(Q));
 
-    // A world at the origin is never entered (the dome's camera can be turning about a target
-    // far out while the operator's has already moved on).
-    // Outside the world at the origin, but never further out than the operator's own camera is:
-    // beside a rover the operator is nearer the ground than the usual floor, and the dome, held
-    // above it, looked over the rover's head.
-    const floor = Math.min(picture.floor ?? 0, P.length());
-    if (floor > 0 && !free && at.lengthSq() < floor * floor) {
-      if (at.lengthSq() < 1e-12) at.copy(P);
-      at.setLength(floor);
+    // Whatever moved this frame (a world carried under the camera by the clock, a model that
+    // grew as the operator drew back), the dome's camera is inside nothing. A camera that is
+    // held (Freeze) is left where it is: its picture is a still.
+    if (!free && !motion.hold) this.clear(at, at, P, solids, floor);
+
+    // How long is the way from here? A copy of the camera is sent ahead, the operator's view
+    // standing as it is now, until it arrives or has taken longer than a way may.
+    if (!motion.calm || this.there(me, P, Q, L, free)) this.etaS = 0;
+    else {
+      const ahead = this.ahead;
+      ahead.q.copy(q);
+      ahead.at.copy(at);
+      ahead.omega = motion.hold ? 0 : me.omega;
+      ahead.zoom = motion.hold ? 0 : me.zoom;
+      let t = 0;
+      for (; t < LONG_WAY_S + 2 * SIM_STEP_S && !this.there(ahead, P, Q, L, free); t += SIM_STEP_S) this.ease(ahead, P, Q, L, free, SIM_STEP_S, motion.turnDegS, solids, floor);
+      this.etaS = t > LONG_WAY_S ? Infinity : t;
     }
+
     pose.quaternion.copy(q);
     pose.position.copy(free ? P : at).add(this.carry);
     // The near plane as the app sets its own: a fiftieth of the way to what is looked at.
     // On the true-scale solar system (`userData.depth`: that camera sets its own planes, which
     // can be millions of units out) the dome keeps the fiftieth with no upper limit.
+    // The dome's camera is not the operator's: where it is nearer to something solid than to
+    // what it looks at (sliding over a limb on its way), that surface sets the near plane.
     const wide = cam.userData.depth === true;
-    pose.near = free ? cam.near : THREE.MathUtils.clamp(pose.position.distanceTo(L) * 0.02, 0.000004, wide ? Infinity : 0.5);
+    let room = pose.position.distanceTo(L);
+    if (!free) for (const solid of solids) room = Math.min(room, Math.max(0, pose.position.distanceTo(solid.at) - solid.radius * 0.97) * 5);
+    pose.near = free ? cam.near : THREE.MathUtils.clamp(room * 0.02, 0.000004, wide ? Infinity : 0.5);
 
     // The scene being dissolved in shows the same world from the same side: give its camera the
     // same lag, in that camera's own axes and at that scene's scale.
@@ -725,10 +886,8 @@ export class DomeCamera {
       this.otherPose.quaternion.copy(oQ).multiply(turn);
       this.otherPose.position.copy(shift).multiplyScalar(scale).applyQuaternion(oQ).add(oP);
       const otherFloor = Math.min(other.floor ?? 0, oP.length());
-      if (otherFloor > 0 && this.otherPose.position.lengthSq() < otherFloor * otherFloor) {
-        if (this.otherPose.position.lengthSq() < 1e-12) this.otherPose.position.copy(oP);
-        this.otherPose.position.setLength(otherFloor);
-      }
+      // (No distance to keep here, only what is solid: `prev` is the pose itself.)
+      this.clear(this.otherPose.position, this.otherPose.position, oP, other.solids ?? DomeCamera.NONE, otherFloor);
       this.otherPose.near = other.camera.near;
     }
   }

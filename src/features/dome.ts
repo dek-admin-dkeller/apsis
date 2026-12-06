@@ -37,7 +37,7 @@
 
 import './dome.css';
 import * as THREE from 'three';
-import { DOME_DEFAULTS, DomeCamera, DomeRenderer, type DomeAim, type DomeOptions, type DomePicture } from '../render/dome.ts';
+import { DOME_DEFAULTS, DomeCamera, DomeRenderer, LONG_WAY_S, type DomeAim, type DomeOptions, type DomePicture } from '../render/dome.ts';
 import { cleanCode, newCode, openLink, type Link } from './domeLink.ts';
 import type { App } from '../ui/app.ts';
 import { $, fmtInt, sectionNote } from '../ui/dom.ts';
@@ -66,8 +66,8 @@ interface DomeSaved extends DomeOptions {
 }
 
 const STORE = 'apsis.dome';
-/** During an autoplay, a view this far ahead of the dome (degrees) is reached by a cut, not a turn. */
-const AUTO_CUT_DEG = 25;
+/** Seconds the operator's view must have been at rest before the dome cuts to it (a pause in the middle of a drag is not the end of it). */
+const REST_S = 0.4;
 const DEFAULTS: DomeSaved = { ...DOME_DEFAULTS, size: 'window', level: true, calm: true, turnDegS: 6, driftPct: 25, labels: true, auto: true, inside: 'cupola' };
 
 /** Where the Earth's horizon sits in a flight deck's windscreen: degrees above the dome's front rim. */
@@ -635,7 +635,9 @@ export function installDome(app: App): void {
         const drift = Math.abs(app.time() - heldTime - elapsed * app.speed());
         // Aboard a spacecraft the ground below is somewhere else within seconds: carrying on from a still would jump.
         const jumped = drift > Math.max(300_000, Math.abs(elapsed * app.speed()) * 0.1) || (freeNow && Math.abs(elapsed * app.speed()) > 3000);
-        const near = saved.calm ? turned <= AUTO_CUT_DEG && moved <= 0.6 : turned < 1 && moved < 0.02;
+        // Near enough to travel to: the dome's camera can be there within LONG_WAY_S, going round
+        // whatever is solid (it has timed the way itself, from where the still was taken).
+        const near = saved.calm ? eye.etaS <= LONG_WAY_S : turned < 1 && moved < 0.02;
         if (force || strayed || jumped || !near || (app.selected()?.noradId ?? 0) !== heldSat || freeNow !== wasFree) {
           thaw = true;
           cut = 'out';
@@ -659,14 +661,25 @@ export function installDome(app: App): void {
     // second the dome was still swinging round all through the next scene (104° behind, measured).
     // So it does what a planetarium does: fades out as the flight begins, waits in the dark until
     // the view has landed (five seconds at most), and comes back there.
+    // The same holds for everything else, since 1.0.3. The dome's camera travels to the operator's
+    // view only when it can be there within LONG_WAY_S (it times the way itself, round what is
+    // solid). A longer way is cut: at once when the app is flying the operator's camera (an
+    // autoplay, a click's flight, a journey), and for the operator's own hand as soon as the view
+    // has come to rest, so a slow drag is still followed calmly and never blinks. Not during a
+    // dissolve: the two scenes are followed together, and the cut waits for the new one.
     const auto = saved.calm && !frozen && app.autoplaying();
-    if (auto && !cut && eye.lagDeg > AUTO_CUT_DEG) cut = 'out';
+    const led = auto || !!picture.flying; // the app is moving the operator's camera
+    if (saved.calm && !frozen && !cut && !busy && !picture.other && !freeNow && eye.etaS > LONG_WAY_S && (led || eye.restS > REST_S)) {
+      cut = 'out';
+      dark = 0;
+    }
     if (cut === 'out') {
       fade -= dt / 0.4;
       if (fade <= 0) {
         fade = 0;
         dark += dt;
-        if (!(busy && dark < 8) && !(auto && eye.leadDegS > 5 && dark < 5)) {
+        // In the dark until the operator's view has landed (five seconds at most), then there.
+        if (!(busy && dark < 8) && !(saved.calm && !thaw && (led ? eye.leadDegS > 5 || !!picture.flying : eye.restS <= 0) && dark < 5)) {
           eye.snap();
           frozen = thaw = false; // a release's fade has reached black: the live picture comes back
           cut = 'in';
