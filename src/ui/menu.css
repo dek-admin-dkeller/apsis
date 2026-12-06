@@ -43,8 +43,8 @@
 
 /* A menu shows its list of rows, or the one section opened from it (ui/sidebar.ts). */
 section[data-menu].has-open .menu-list, section[data-menu].has-open .side-filter, section[data-menu].has-open .panel-foot { display: none; }
-section[data-menu] .sec { padding: 0; border: 0; }
-section[data-menu] .sec > summary { display: none; } /* the panel's heading says which section it is */
+section[data-menu] .sec, #panel-dome .sec { padding: 0; border: 0; }
+section[data-menu] .sec > summary, #panel-dome .sec > summary { display: none; } /* the panel's heading says which section it is */
 .side-back {
   display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none;
   color: var(--muted); font: 600 13px var(--font-ui); cursor: pointer;
@@ -101,12 +101,12 @@ body:not(.away) .foot-note.away-only { display: none; }
 #system-worlds-open[aria-expanded='true'] .row-v { color: var(--text); }
 
 /* ---- Live: now, and coming up (features/bell.ts draws into #bell-list) ---- */
+/* The badge: the number of alerts, and nothing at all when there is none. */
 .bell-dot {
   position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
   background: var(--accent); color: var(--ink); font: 700 12px/16px var(--font-ui); text-align: center; pointer-events: none;
 }
-.bell-dot:empty { min-width: 8px; width: 8px; height: 8px; padding: 0; top: 0; right: 4px; }
-.bell-dot.is-hidden { display: none; }
+.bell-dot.is-hidden, .bell-dot:empty { display: none; }
 #bell-list { margin-bottom: 4px; }
 #bell-list:empty { display: none; }
 .bell-head { display: flex; align-items: center; gap: 8px; margin: 18px 0 4px; font: 600 13px var(--font-ui); color: var(--muted); }
@@ -142,7 +142,19 @@ body:not(.away) .foot-note.away-only { display: none; }
 .bell-source { flex-basis: 100%; margin-top: 2px; font: 500 12px var(--font-ui); color: var(--accent); text-decoration: none; }
 .bell-source:hover { text-decoration: underline; }
 .bell-empty { margin: 0; padding: 4px 0 8px; font-size: 13px; color: var(--muted); }
-/* The notifications switch: the foot of the Live menu. */
+/* The bell's popup (a computer): above the capsule, as wide as a short list needs, scrolling inside itself. */
+.bell-pop {
+  position: absolute; z-index: 6; left: 0; bottom: 66px; display: flex; flex-direction: column; width: 320px; max-width: calc(100vw - 32px);
+  max-height: min(480px, calc(100vh - 180px)); overflow: hidden;
+  border: 1px solid var(--line); border-radius: 20px; background: var(--solid-strong);
+}
+.bell-pop.is-hidden { display: none; }
+.bell-pop-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px 6px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
+.bell-pop .bell-row { padding: 6px 0; }
+.bell-pop .panel-foot { padding: 4px 16px; }
+.bell-pop #bell-all { flex: none; width: auto; min-height: 40px; margin: 0; padding: 0 16px; border-top: 1px solid var(--line); }
+.bell-pop #bell-all svg { width: 18px; height: 18px; }
+/* The notifications switch: the foot of the popup, or of a phone's Live sheet. */
 .panel-foot { flex: none; padding: 10px 20px 12px; border-top: 1px solid var(--line); }
 .panel-foot.is-hidden, .panel-foot:empty { display: none; }
 .bell-notify { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 36px; padding: 0; border: 0; background: none; color: var(--text); font: 600 15px var(--font-ui); text-align: left; cursor: pointer; }
@@ -153,7 +165,7 @@ body:not(.away) .foot-note.away-only { display: none; }
 .bell-notify.is-on .bell-switch { background: var(--accent); }
 .bell-notify.is-on .bell-switch::after { transform: translateX(16px); }
 
-/* ---- the dome's page of the Tools menu (features/dome.ts) ---- */
+/* ---- the dome's page, opened by the column's Dome button (features/dome.ts) ---- */
 .dome-panel .dome-head { margin: 0 0 12px; }
 .dome-panel .dome-state { display: flex; align-items: center; gap: 8px; min-height: 0; margin: 0; font: 600 15px/1.35 var(--font-ui); color: var(--muted); }
 .dome-panel .dome-state::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #5d6066; }
@@ -286,136 +298,176 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
 /* ================================================================ 3. a computer's layout */
 
 @media (min-width: 761px) {
+  /* The numbers of the layout, in ONE place. The column, the sidebar and the card are placed from
+     them below, the time capsule keeps clear of them (--tb-left, --tb-right), and main.ts reads
+     them (`readChrome`) to centre the picture in what they leave free. They were written out as
+     80, 380, 396, 412 and 476 in three files, and had to be changed together.
+     The sizes are those of the polish of 1.0.3 (the owner found the first menu "a little big"):
+     about 15 % smaller than it was, and nothing under 12 px. A phone keeps its own (mobile.css). */
+  :root {
+    --edge: 16px; /* from the window's edge to the interface */
+    --top-h: 42px; /* the top capsules */
+    --top: 72px; /* where the column, the sidebar and the card begin: the edge, a capsule, 14 px */
+    --rail: 72px; /* the menu column */
+    --side-w: 340px; /* the sidebar a menu opens */
+    --card-w: 352px; /* the card on the right */
+    --timebar: 44px; /* the time capsule */
+    --dock-left: var(--side-w);
+    --dock-right: var(--card-w);
+  }
+  @media (max-width: 900px) { :root { --side-w: 272px; --card-w: 300px; } }
   #m-more { display: none; } /* a phone's fifth tab (the rule that lays out the column's buttons would show it) */
   #m-find { display: none; } /* a phone's way to the search, in Explore (`.side-find` would show it; the field is in the top capsule here) */
   /* ---- the top: two capsules, 16 px from the edges ---- */
   #hud > .topbar {
-    top: 16px; left: 16px; right: 16px; height: 48px; padding: 0; gap: 16px; justify-content: space-between;
+    top: var(--edge); left: var(--edge); right: var(--edge); height: var(--top-h); padding: 0; gap: 16px; justify-content: space-between;
     background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none;
   }
   .top-main, .top-actions {
-    display: flex; align-items: center; height: 48px; border: 1px solid var(--line); border-radius: 999px;
+    display: flex; align-items: center; height: var(--top-h); border: 1px solid var(--line); border-radius: 999px;
     background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); pointer-events: auto;
   }
-  .top-main { flex: 0 1 auto; min-width: 0; gap: 4px; padding: 0 8px 0 16px; }
-  .top-actions { flex: none; gap: 2px; padding: 0 6px; }
-  .brand { gap: 8px; margin-right: 12px; cursor: pointer; transition: transform var(--fast); }
+  .top-main { flex: 0 1 auto; min-width: 0; gap: 4px; padding: 0 5px 0 14px; }
+  .top-actions { flex: none; gap: 2px; padding: 0 5px; }
+  .brand { gap: 7px; margin-right: 10px; cursor: pointer; transition: transform var(--fast); }
   .brand:hover { transform: scale(1.03); }
-  .brand .logo { width: 24px; height: 24px; }
-  .brand h1 { font: 700 17px var(--font-ui); letter-spacing: 0; }
-  .search { flex: none; width: clamp(220px, 25vw, 340px); min-width: 0; }
-  .search-icon { left: 13px; width: 16px; height: 16px; }
-  #search { height: 36px; padding: 0 36px 0 38px; border: 0; border-radius: 999px; background: var(--lift); font: 500 15px var(--font-ui); }
+  .brand .logo { width: 22px; height: 22px; }
+  .brand h1 { font: 700 15px var(--font-ui); letter-spacing: 0; }
+  /* The search is small until it is wanted: the icon, one word and its key. It widens into the field
+     (`is-open`, main.ts) when the pointer rests on it, on a click, and on "/"; the path gives way
+     with it, at the same pace, and nothing jumps. */
+  .search { flex: none; width: 104px; min-width: 0; border-radius: 999px; transition: width var(--mid) var(--leave); }
+  .search.is-open { width: clamp(220px, 25vw, 340px); transition-timing-function: var(--enter); }
+  .search-word { position: absolute; left: 34px; top: 50%; transform: translateY(-50%); font: 500 13px var(--font-ui); color: var(--muted); pointer-events: none; transition: opacity var(--fast); }
+  .search.is-open .search-word { opacity: 0; }
+  .search:not(.is-open) #search { background: transparent; cursor: pointer; }
+  .search:not(.is-open) #search::placeholder { color: transparent; }
+  .search:not(.is-open):hover #search { background: var(--lift); }
+  .search:not(.is-open):hover .search-word { color: var(--text); }
+  .search-icon { left: 11px; width: 16px; height: 16px; }
+  #search { height: 32px; padding: 0 34px 0 34px; border: 0; border-radius: 999px; background: var(--lift); font: 500 13px var(--font-ui); transition: background-color var(--fast); }
   #search:focus { box-shadow: inset 0 0 0 1px var(--line-strong); }
   .search-key { right: 8px; }
   .search-filter { right: 5px; height: 26px; border: 0; border-radius: 999px; background: var(--text); color: var(--ink); font-weight: 600; }
   .search-filter:hover { background: #fff; }
   #suggestions { top: calc(100% + 14px); left: -8px; padding: 8px; border: 1px solid var(--line); border-radius: 20px; background: var(--solid-strong); }
-  #suggestions li { padding: 6px 10px; border-radius: 12px; font-size: 15px; }
-  #suggestions li .note { font-size: 13px; }
+  #suggestions li { padding: 5px 10px; border-radius: 12px; font-size: 13px; }
+  #suggestions li .note { font-size: 12px; }
   #suggestions li.is-active { background: var(--lift); }
-  #suggestions .sug-head { font-size: 13px; }
+  #suggestions .sug-head { font-size: 12px; }
   #suggestions.is-examples li .name { font: 500 13px var(--font-raw); }
-  .topbar .path { height: 36px; margin-left: 4px; padding: 0; border: 0; background: none; }
-  .topbar .path-seg { height: 32px; padding: 0 10px; font: 500 15px var(--font-ui); transition: color var(--fast), transform var(--fast); }
+  .topbar .path { height: 32px; margin-left: 4px; padding: 0; border: 0; background: none; }
+  .topbar .path-seg { height: 28px; padding: 0 8px; font: 500 13px var(--font-ui); transition: color var(--fast), transform var(--fast); }
   .topbar .path-seg:hover { background: none; transform: scale(1.04); }
   .topbar .path-seg.is-here { font-weight: 700; color: var(--text); }
   .topbar .path-seg.is-next { color: var(--accent); }
   .topbar .path-seg.is-next:hover { background: none; }
-  .topbar .path-sep { color: var(--muted); font-size: 15px; }
+  .topbar .path-sep { color: var(--muted); font-size: 13px; }
   .topbar .path-seg:first-child svg { display: none; }
   .topbar .path-esc { margin: 0 6px 0 2px; opacity: 1; }
   .topbar .path-esc kbd { padding: 0 6px; border: 0; background: var(--lift); color: var(--muted); }
-  .top-actions .tool { width: 36px; height: 36px; border: 0; border-radius: 50%; color: var(--text); transition: transform var(--fast), background var(--fast); }
+  .top-actions .tool { width: 32px; height: 32px; border: 0; border-radius: 50%; color: var(--text); transition: transform var(--fast), background var(--fast); }
   .top-actions .tool:hover { background: var(--lift); transform: scale(1.05); }
-  .top-actions .tool svg { width: 20px; height: 20px; stroke-width: 1.7; }
+  .top-actions .tool svg { width: 18px; height: 18px; stroke-width: 1.7; }
   .yours { display: grid; gap: 0; padding: 0 12px 0 10px; }
   #yours-go { font: 600 13px var(--font-ui); }
 
   /* ---- the menu column ---- */
   #hud > .rail {
-    top: 80px; bottom: 40px; left: 16px; width: 80px; padding: 8px 0; gap: 0; overflow: hidden auto; scrollbar-width: none;
-    border: 1px solid var(--line); border-radius: 24px; background: var(--glass);
+    top: var(--top); bottom: 40px; left: var(--edge); width: var(--rail); padding: 6px 0; gap: 0; overflow: hidden auto; scrollbar-width: none;
+    border: 1px solid var(--line); border-radius: 22px; background: var(--glass);
   }
   #hud > .rail::-webkit-scrollbar { display: none; }
-  body.panel-open #hud > .rail { border-radius: 24px 0 0 24px; }
+  body.panel-open #hud > .rail { border-radius: 22px 0 0 22px; }
   .rail .rail-btn, .rail .rail-view {
-    position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; padding: 6px 0 7px;
+    position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 5px 0 6px;
     border: 0; background: none; color: var(--text); font: 600 12px/1.25 var(--font-ui);
   }
   .rail .rail-btn::before { content: none; }
   .rail .rail-btn:hover, .rail .rail-view:hover, .rail .rail-btn.is-on { background: none; color: var(--text); }
-  .rail-pill { position: relative; display: grid; place-items: center; width: 44px; height: 30px; border-radius: 999px; transition: transform var(--fast), background var(--fast), color var(--fast); }
-  .rail .rail-pill svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .rail-pill { position: relative; display: grid; place-items: center; width: 38px; height: 26px; border-radius: 999px; transition: transform var(--fast), background var(--fast), color var(--fast); }
+  .rail .rail-pill svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .rail .rail-btn:hover .rail-pill, .rail .rail-view:hover .rail-pill { transform: scale(1.05); background: var(--lift); }
   .rail .rail-btn.is-on .rail-pill { background: var(--text); color: var(--ink); }
   .rail .rail-btn.is-on .rail-name { font-weight: 700; }
   .rail .rail-view:active .rail-pill { background: var(--text); color: var(--ink); }
+  /* The views of the place: one item, and the list it opens under itself (ui/viewMenu.ts). The
+     list's height is animated through its grid row (0fr to 1fr): the one layout property that
+     moves in the menu, on a strip 80 px wide. */
+  .rail-views { flex: none; display: flex; flex-direction: column; width: 100%; }
+  .rail-view-list { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--mid) var(--enter); }
+  .rail-views.is-open .rail-view-list { grid-template-rows: 1fr; }
+  .rail-view-inner { min-height: 0; overflow: hidden; margin: 0 5px; border-radius: 16px; background: rgba(255, 255, 255, 0.045); }
+  .rail-view-inner .rail-key { right: 4px; }
+  .rail-view-list .rail-view { padding: 4px 0 5px; }
+  .rail-views.is-open .rail-view-top .rail-pill, .rail .rail-view.is-current .rail-pill { background: var(--lift); }
   .rail-name { white-space: nowrap; }
   .rail-sub { font: 500 12px/1.2 var(--font-ui); color: var(--muted); }
-  .rail-key { position: absolute; top: 3px; right: 8px; min-width: 0; height: auto; padding: 0; background: none; color: #9a9da4; font: 500 12px/1 var(--font-ui); }
-  .rail-rule { flex: none; height: 1px; margin: 8px 16px; background: var(--line); }
+  .rail-key { position: absolute; top: 3px; right: 7px; min-width: 0; height: auto; padding: 0; background: none; color: #9a9da4; font: 500 12px/1 var(--font-ui); }
+  .rail-rule { flex: none; height: 1px; margin: 6px 14px; background: var(--line); }
   .rail .rail-badge { display: none; } /* the phone's count: here the words under "Monitor" say it */
+  .rail .rail-btn[data-panel='live'] { display: none; } /* a phone's tab: here Live is the bell in the time capsule */
+  /* A dome is on: a small dot in the accent on its button (state, not a glow). */
+  .rail .rail-btn.is-live .rail-pill::after { content: ''; position: absolute; top: 0; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
   #hud:has(#panel-conj.is-on) .rail-sub, .rail-btn[data-panel='conj'].is-screening .rail-sub { color: var(--text); }
   /* A short window: the views keep their icons and lose their words. */
   /* A window a little short for the whole column (a tablet on its side): less air between its items. */
   @media (max-height: 860px) {
     .rail .rail-btn, .rail .rail-view { gap: 2px; padding: 3px 0; }
-    .rail-rule { margin: 3px 16px; }
+    .rail-rule { margin: 3px 14px; }
     #hud > .rail { padding: 4px 0; }
   }
   @media (max-height: 800px) {
-    .rail .rail-view .rail-name { display: none; }
-    .rail .rail-view { padding: 4px 0; }
+    .rail-view-list .rail-view .rail-name { display: none; }
+    .rail-view-list .rail-view { padding: 4px 0; }
   }
 
   /* ---- the sidebar: joined to the column, as tall as it ---- */
-  #hud > .dock-left { top: 80px; bottom: 40px; left: 96px; width: var(--dock-left); }
+  #hud > .dock-left { top: var(--top); bottom: 40px; left: calc(var(--edge) + var(--rail)); width: var(--dock-left); }
   .dock-left > .panel {
-    height: 100%; max-height: none; border: 1px solid var(--line); border-left: 0; border-radius: 0 24px 24px 0;
-    background: var(--glass); box-shadow: none; animation: side-in var(--fast) ease-out;
+    height: 100%; max-height: none; border: 1px solid var(--line); border-left: 0; border-radius: 0 22px 22px 0;
+    background: var(--glass); box-shadow: none;
   }
-  @keyframes side-in { from { opacity: 0; } }
-  .dock-left .panel-head { min-height: 0; gap: 8px; padding: 16px 14px 0 20px; border-bottom: 0; flex-wrap: wrap; }
-  .dock-left .panel-head h2 { flex: 1 1 auto; font: 700 22px/36px var(--font-ui); letter-spacing: -0.01em; }
+  .dock-left .panel-head { min-height: 0; gap: 8px; padding: 12px 10px 0 16px; border-bottom: 0; flex-wrap: wrap; }
+  .dock-left .panel-head h2 { flex: 1 1 auto; font: 700 17px/32px var(--font-ui); letter-spacing: -0.01em; }
   .dock-left .panel-head > :first-child { flex: 1 1 auto; }
-  .dock-left .panel-head .side-back { flex: 1 0 100%; order: -1; height: 20px; margin: -4px 0 -2px -4px; }
+  .dock-left .panel-head .side-back { flex: 1 0 100%; order: -1; height: 20px; margin: -2px 0 -4px -4px; }
   .dock-left .panel-head .side-back.is-hidden { display: none; }
-  .dock-left > .panel > .panel-body { padding: 12px 20px 20px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
+  .dock-left > .panel > .panel-body { padding: 10px 16px 16px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
   /* The fold of a list under the head or above the foot is soft, not a line. */
   .dock-left > .panel:has(.panel-foot:not(.is-hidden):not(:empty)) > .panel-body { padding-bottom: 12px; }
   #panel-objects .sec.is-flat { padding: 0; border-top: 0; }
-  #panel-objects .sec.is-flat + .sec.is-flat { margin-top: 18px; }
+  #panel-objects .sec.is-flat + .sec.is-flat { margin-top: 14px; }
 
   /* ---- the right: the card of what is selected ---- */
-  #hud > .dock-right { top: 80px; right: 16px; bottom: 40px; }
-  #hud #place-card { top: 80px; right: 16px; max-height: calc(100% - 120px); }
-  .dock-right > .panel, #place-card { border-radius: 24px; box-shadow: none; }
+  #hud > .dock-right { top: var(--top); right: var(--edge); bottom: 40px; }
+  #hud #place-card { top: var(--top); right: var(--edge); max-height: calc(100% - var(--top) - 40px); }
+  .dock-right > .panel, #place-card { border-radius: 22px; box-shadow: none; }
 
   /* ---- the time capsule ---- */
   #hud > .timebar {
-    --tb-left: 112px; --tb-right: 16px;
+    --tb-left: calc(var(--edge) + var(--rail) + 16px); --tb-right: var(--edge);
     left: var(--tb-left); right: var(--tb-right); bottom: 40px; z-index: 3; width: auto; height: auto; padding: 0; transform: none;
     display: flex; flex-direction: column; align-items: center; gap: 8px;
     border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
     pointer-events: none; container-type: inline-size;
   }
-  body.panel-open #hud > .timebar { --tb-left: 492px; }
-  #hud:has(.dock-right > .panel:not(.is-hidden)) > .timebar, body.place-card-open #hud > .timebar { --tb-right: 412px; }
+  body.panel-open #hud > .timebar { --tb-left: calc(var(--edge) + var(--rail) + var(--side-w) + 16px); }
+  #hud:has(.dock-right > .panel:not(.is-hidden)) > .timebar, body.place-card-open #hud > .timebar { --tb-right: calc(var(--edge) + var(--card-w) + 16px); }
   /* A narrow window (a tablet upright) has no room for the sidebar and a card side by side: the card
      steps aside while the sidebar is open, and is back when it closes. */
   @media (max-width: 1000px) {
     body.panel-open #hud > .dock-right, body.panel-open #hud #place-card { display: none; }
-    body.panel-open #hud#hud > .timebar { --tb-right: 16px; } /* the id twice: to outweigh the rule above */
+    body.panel-open #hud#hud > .timebar { --tb-right: var(--edge); } /* the id twice: to outweigh the rule above */
   }
   .timebar > * { pointer-events: auto; }
   .timebar .tb-row {
-    display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 8px; min-width: 0;
+    display: flex; align-items: center; gap: 6px; height: var(--timebar); padding: 0 6px; min-width: 0;
     border: 1px solid var(--line); border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
   }
   /* The day-long scrubber: a capsule of its own above, while the bar is pointed at (or always, with "quiet interface" off). */
   .timebar .tl {
-    display: none; width: min(560px, 100cqw); height: 36px; padding: 0 16px; gap: 12px;
+    display: none; width: min(520px, 100cqw); height: 32px; padding: 0 14px; gap: 12px;
     border: 1px solid var(--line); border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
   }
   .timebar.is-open .tl, body:not(.quiet-ui) .timebar .tl { display: grid; }
@@ -425,64 +477,71 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   .tl-now, .tl-now::before { background: var(--accent); }
   .timebar .transport { gap: 2px; }
   .timebar .tb {
-    display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
+    display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
     color: var(--text); font: 600 13px var(--font-ui); transition: transform var(--fast), background var(--fast), color var(--fast);
   }
   .timebar .tb:hover { background: var(--lift); border-color: transparent; transform: scale(1.05); }
-  .timebar .tb svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .timebar .tb svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .timebar .tb-text { display: none; }
-  .timebar #reverse { width: 36px; }
-  .timebar #reverse svg { width: 20px; height: 20px; fill: none; }
+  .timebar #reverse { width: 32px; }
+  .timebar #reverse svg { width: 18px; height: 18px; fill: none; }
   .timebar #reverse[aria-pressed='true'] { color: var(--warm); background: rgba(226, 170, 96, 0.16); border: 0; }
-  .timebar .play { width: 36px; height: 36px; margin: 0 2px; border: 0; background: var(--lift); transition: transform var(--fast), background var(--fast); }
+  .timebar .play { width: 32px; height: 32px; margin: 0 2px; border: 0; background: var(--lift); transition: transform var(--fast), background var(--fast); }
   .timebar .play:hover { background: #383a40; transform: scale(1.05); }
-  .timebar .play::before { box-sizing: content-box; width: 4px; height: 12px; border-left: 3px solid var(--text); border-right: 3px solid var(--text); }
+  .timebar .play::before { box-sizing: content-box; width: 4px; height: 11px; border-left: 3px solid var(--text); border-right: 3px solid var(--text); }
   .timebar .play.is-paused { background: rgba(226, 170, 96, 0.18); border: 0; }
   .timebar .play.is-paused::before { width: 0; height: 0; border: 6px solid transparent; border-left: 10px solid var(--warm); border-right: 0; margin-left: 4px; }
   .timebar .tb-left { flex: 0 1 auto; gap: 8px; overflow: hidden; }
-  .timebar .clock { display: grid; gap: 0; height: 44px; padding: 0 10px; border: 0; border-radius: 14px; text-align: left; transition: transform var(--fast), background var(--fast); }
+  .timebar .clock { display: grid; gap: 0; height: 38px; padding: 0 8px; border: 0; border-radius: 12px; text-align: left; transition: transform var(--fast), background var(--fast); }
   .timebar .clock:hover { background: var(--lift); border-color: transparent; }
   .timebar .clock span { font-family: var(--font-ui); }
-  .timebar #clock-time { min-width: 0; font: 700 17px/1.2 var(--font-ui); letter-spacing: 0; }
-  .timebar .clock-meta { display: flex; gap: 0; font: 500 12px/1.25 var(--font-ui); color: var(--muted); }
+  .timebar #clock-time { min-width: 0; font: 700 15px/1.2 var(--font-ui); letter-spacing: 0; }
+  .timebar .clock-meta { display: flex; gap: 0; font: 500 12px/1.2 var(--font-ui); color: var(--muted); }
   .timebar .clock-meta > span:first-child::after { content: ','; margin-right: 4px; }
   .timebar .clock-meta span { font-size: 12px; }
   .timebar .offset { margin-left: 4px; font: 600 12px var(--font-ui); }
-  .timebar #clock-input { height: 36px; border: 0; border-radius: 999px; background: var(--lift); font: 500 13px var(--font-ui); }
+  .timebar #clock-input { height: 32px; border: 0; border-radius: 999px; background: var(--lift); font: 500 13px var(--font-ui); }
   .timebar .clock-behind { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px var(--font-ui); color: var(--warm); }
   .timebar .clock-behind:empty { display: none; }
   .timebar .tb-right { flex: none; gap: 4px; }
   .timebar #speeds { padding: 0; background: none; }
-  .timebar #speeds button { height: 32px; min-height: 0; padding: 0 10px; font: 600 13px var(--font-ui); color: var(--muted); }
+  .timebar #speeds button { height: 28px; min-height: 0; padding: 0 9px; font: 600 13px var(--font-ui); color: var(--muted); }
   .timebar #speeds button.is-on { background: var(--lift); color: var(--text); }
   .timebar[data-direction='back'] #speeds button.is-on { background: rgba(226, 170, 96, 0.16); color: var(--warm); }
-  .timebar .now { display: flex; align-items: center; width: auto; min-width: 0; height: 32px; padding: 0 12px; border-radius: 999px; font: 700 13px var(--font-ui); }
+  .timebar .now { display: flex; align-items: center; width: auto; min-width: 0; height: 28px; padding: 0 10px; border-radius: 999px; font: 700 13px var(--font-ui); }
   .timebar .now.is-live { color: var(--text); }
   .timebar .now.is-live::before { width: 8px; height: 8px; margin-right: 8px; background: var(--accent); }
   .timebar .now:not(.is-live) { color: var(--warm); background: rgba(226, 170, 96, 0.16); border: 0; }
   .timebar .now:not(.is-live):hover { background: rgba(226, 170, 96, 0.26); }
-  .tb-rule { flex: none; width: 1px; height: 24px; margin: 0 2px; background: var(--line); }
+  .tb-rule { flex: none; width: 1px; height: 20px; margin: 0 2px; background: var(--line); }
   .tb-pins { flex: none; display: flex; align-items: center; gap: 2px; }
-  .tb-pins.is-empty, .tb-rule:has(+ .tb-pins.is-empty) { display: none; }
+  .tb-pins.is-empty { display: none; }
   .tb-pin {
-    display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none;
+    display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none;
     color: var(--text); cursor: pointer; transition: transform var(--fast), background var(--fast), color var(--fast);
   }
-  .tb-pin svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .tb-pin svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .tb-pin:hover { background: var(--lift); transform: scale(1.05); }
   .tb-pin[aria-pressed='true'] { color: var(--accent); }
   .tb-pin[data-tool='record'][aria-pressed='true'] { color: var(--red); }
+  /* The bell: Live, as a notifications button. Its badge counts alerts only. */
+  .tb-bell {
+    position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none;
+    color: var(--text); cursor: pointer; transition: transform var(--fast), background var(--fast), color var(--fast);
+  }
+  .tb-bell svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .tb-bell:hover { background: var(--lift); transform: scale(1.05); }
+  .tb-bell.is-on { background: var(--text); color: var(--ink); }
+  .tb-bell .bell-dot { top: -1px; right: -3px; }
   #dome-chip:empty, #dome-chip:has(> [hidden]) { display: none; }
-  /* While a dome is on, its chip stands in for the dome's pin. */
-  .timebar:has(#dome-chip > .dome-remote:not([hidden])) .tb-pin[data-tool='dome'] { display: none; }
   #dome-chip .dome-remote {
-    position: static; display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 4px 0 12px;
+    position: static; display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 3px 0 12px;
     border: 0; border-radius: 999px; background: var(--lift); color: var(--muted); font: 600 13px var(--font-ui);
   }
   #dome-chip .dome-remote-name { color: var(--text); margin-right: 6px; }
   #dome-chip .dome-remote-state { min-width: 0; margin-right: 6px; font-weight: 500; }
   #dome-chip .dome-remote-state::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--accent); }
-  #dome-chip .dome-remote button { height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--text); font: 600 13px var(--font-ui); transition: transform var(--fast), background var(--fast), color var(--fast); }
+  #dome-chip .dome-remote button { height: 26px; padding: 0 9px; border: 0; border-radius: 999px; background: none; color: var(--text); font: 600 13px var(--font-ui); transition: transform var(--fast), background var(--fast), color var(--fast); }
   #dome-chip .dome-remote button:hover:not(:disabled) { background: #44474d; transform: scale(1.03); }
   #dome-chip .dome-remote button.is-on { background: var(--text); color: var(--ink); }
   /* Tight (the sidebar and a card both open on a laptop): only what is needed to run the clock. */
@@ -494,7 +553,7 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
     /* The date goes (the clock's tooltip and the scrubber still say it); the time and the transport stay whole. */
     .timebar #step-back, .timebar #step-fwd, .timebar .clock-meta { display: none; }
     .timebar .tb-left { flex: none; overflow: visible; }
-    .timebar .clock { height: 36px; padding: 0 8px; align-content: center; }
+    .timebar .clock { height: 32px; padding: 0 8px; align-content: center; }
     .timebar .tb-row { gap: 4px; }
   }
   /* Tighter still (a tablet with the sidebar and a card open): the clock, play, the speed and Now. */
@@ -507,7 +566,7 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
      (a sidebar or a card open on a laptop), it rides above the capsule as one of its own. */
   @container (max-width: 1040px) {
     #dome-chip { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); }
-    #dome-chip .dome-remote { height: 44px; padding: 0 8px 0 16px; border: 1px solid var(--line); background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+    #dome-chip .dome-remote { height: 40px; padding: 0 7px 0 14px; border: 1px solid var(--line); background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
     #dome-chip .dome-remote-state { display: inline; }
   }
   body.away .here-only:is(#speeds button) { display: none; }
@@ -523,7 +582,124 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   .statusbar > span { pointer-events: auto; }
 
   /* What is said in the picture on the solar system stays clear of the capsule. */
-  #place-hud { bottom: 150px; }
+  #place-hud { bottom: 136px; }
 
   /* The home page keeps its own look: nothing above may reach it. */
+}
+
+/* ================================================================ 4. a computer's sizes
+   What sections 1 and 2 style at every width (rows, switches, chips, the Live list), one step
+   smaller on a computer: the polish of 1.0.3 ("the new menu is a little big"). A phone keeps the
+   sizes above; a touch screen wider than a phone keeps its 44 px targets (mobile.css, section 1,
+   which loads after this and sets the heights a finger needs). Nothing under 12 px. */
+
+@media (min-width: 761px) {
+  .row { min-height: 34px; gap: 10px; font-size: 13px; }
+  .row > svg { width: 18px; height: 18px; }
+  .row-v { font-size: 12px; }
+  .row.row-quiet { min-height: 32px; font-size: 12px; }
+  .group-label, .pc-label, .dock-left .pc-label, #here-body > .pc-label:first-child { margin: 14px 0 2px; font-size: 12px; }
+  .side-filter, .side-find { height: 32px; margin: 10px 16px 0; }
+  .side-find { margin: 0 0 6px; }
+  .panel-foot { padding: 6px 16px 8px; }
+  .pin { width: 28px; height: 28px; }
+  .head-note { font-size: 12px; }
+  .btn { height: 32px; padding: 0 14px; }
+  .btn-primary { height: 38px; font-size: 13px; }
+  .icon-btn { width: 32px; height: 32px; }
+  .segmented button { min-height: 26px; padding: 0 10px; }
+  .set-row .segmented button { padding: 0 10px; }
+  .row-toggle, #panel-settings .row-toggle { min-height: 34px; font-size: 13px; }
+  .set-row { min-height: 38px; font-size: 13px; }
+  /* A switch, one step smaller. */
+  .row-toggle input, .layer-tile input, .switch, .bell-switch { width: 34px; height: 20px; }
+  .row-toggle input::before, .layer-tile input::before, .bell-switch::after { left: 3px; top: 3px; width: 14px; height: 14px; }
+  .switch i { width: 14px; height: 14px; }
+  .row-toggle input:checked::before, .layer-tile input:checked::before, .switch[aria-checked='true'] i, .bell-notify.is-on .bell-switch::after { transform: translateX(14px); }
+  .layer-tile { min-height: 34px; gap: 10px; }
+  .layer-tile svg { width: 18px; height: 18px; }
+  .layer-tile span { font-size: 13px; }
+  .layer-tile small { font-size: 12px; }
+  .dock-left .pc-list button { min-height: 34px; padding: 4px 0; font-size: 13px; }
+  .dock-left .pc-list span { font-size: 12px; }
+  .dock-left .pc-chip, .quick button { height: 28px; padding: 0 12px; }
+  .chip { min-height: 32px; }
+  .text-field input { height: 32px; font-size: 13px; }
+  .field-label, .note, .sec-help { font-size: 12px; }
+  /* Live: now and coming up. */
+  .bell-head { margin: 14px 0 2px; font-size: 12px; }
+  .bell-row { gap: 10px; padding: 6px 0; }
+  .bell-icon, .bell-icon svg { width: 18px; height: 18px; }
+  .bell-text b { font-size: 13px; }
+  .bell-text span, .bell-when span, .bell-when b { font-size: 12px; }
+  .bell-when { width: 56px; }
+  .bell-node { width: 28px; }
+  .bell-sub { padding-left: 28px; }
+  .bell-chip b { font-size: 12px; }
+  .bell-notify { min-height: 32px; gap: 10px; font-size: 13px; }
+  .bell-notify svg { width: 18px; height: 18px; }
+  .dome-panel .dome-state { font-size: 13px; }
+}
+
+/* ================================================================ 5. motion
+ *
+ * One set of movements, all of them answers to what the visitor did: what opened, from where, and
+ * what took the place of what. Nothing moves when the page loads and nothing loops. The lengths and
+ * curves are style.css's tokens (--fast 140 ms, --mid 200 ms, --slow 280 ms; --enter for what comes
+ * in, --leave, quicker, for what goes). Only `transform`, `opacity` and `scale` move, with two
+ * small exceptions that are heights and widths of small things: the views' list (its grid row) and
+ * the search field. `prefers-reduced-motion` takes all of it away (style.css).
+ *
+ * Closing moves too: `display` waits for the fade (`transition-behavior: allow-discrete`), and what
+ * opens starts from `@starting-style`. A browser without them shows and hides at once, as before.
+ */
+
+/* A menu's list gives way to one of its sections, and back: the new one comes from the side it was reached from. */
+.panel-body.went-in { animation: step-in var(--mid) var(--enter); }
+.panel-body.went-back { animation: step-back var(--mid) var(--enter); }
+@keyframes step-in { from { opacity: 0; transform: translateX(var(--shift)); } }
+@keyframes step-back { from { opacity: 0; transform: translateX(calc(-1 * var(--shift))); } }
+
+/* A card's tabs: the body chosen fades in over the one that went. */
+.card .tab-body:not(.is-hidden) { animation: tab-in var(--mid) var(--enter); }
+@keyframes tab-in { from { opacity: 0; } }
+
+/* The bell's popup grows from the bell (bell.ts sets where that is) and goes back into it. */
+.bell-pop { transition: opacity var(--fast) var(--enter), transform var(--fast) var(--enter), display var(--fast) allow-discrete; }
+.bell-pop.is-hidden { opacity: 0; transform: scale(var(--pop)); transition-timing-function: var(--leave); }
+@starting-style { .bell-pop:not(.is-hidden) { opacity: 0; transform: scale(var(--pop)); } }
+
+/* The search's list opens from the field. */
+#suggestions { transform-origin: 40px 0; transition: opacity var(--fast) var(--enter), transform var(--fast) var(--enter), display var(--fast) allow-discrete; }
+#suggestions:not(.is-open) { opacity: 0; transform: scale(var(--pop)); transition-timing-function: var(--leave); }
+@starting-style { #suggestions.is-open { opacity: 0; transform: scale(var(--pop)); } }
+
+@media (max-width: 760px) {
+  /* A phone's row of speeds opens from its button. */
+  .timebar.m-speeds-open:not(.is-open) #speeds { transform-origin: 20% 100%; animation: pop-in var(--fast) var(--enter); }
+  @keyframes pop-in { from { opacity: 0; transform: scale(var(--pop)); } }
+}
+
+@media (min-width: 761px) {
+  /* The sidebar comes out of the column and goes back into it; a card comes from the right edge and leaves by it. */
+  .dock-left > .panel, .dock-right > .panel, #hud #place-card {
+    animation: none;
+    transition: opacity var(--mid) var(--enter), transform var(--mid) var(--enter), display var(--mid) allow-discrete;
+  }
+  .dock-left > .panel { --from: calc(-1 * var(--shift)); }
+  .dock-right > .panel, #hud #place-card { --from: var(--shift); }
+  @starting-style {
+    .dock > .panel:not(.is-hidden), #hud #place-card:not(.is-hidden) { opacity: 0; transform: translateX(var(--from)); }
+  }
+  .dock > .panel.is-hidden, #hud #place-card.is-hidden {
+    opacity: 0; transform: translateX(var(--from)); pointer-events: none;
+    transition-duration: var(--fast); transition-timing-function: var(--leave);
+  }
+  /* The one leaving is out of the way of the one arriving (one menu opened from another). */
+  .dock > .panel.is-hidden { position: absolute; top: 0; left: 0; right: 0; }
+
+  /* The day's scrubber rises out of the time capsule, and sinks back. */
+  body.quiet-ui .timebar .tl { transition: opacity var(--mid) var(--enter), transform var(--mid) var(--enter), display var(--mid) allow-discrete; }
+  body.quiet-ui .timebar:not(.is-open) .tl { opacity: 0; transform: translateY(8px); transition-duration: var(--fast); transition-timing-function: var(--leave); }
+  @starting-style { body.quiet-ui .timebar.is-open .tl { opacity: 0; transform: translateY(8px); } }
 }

@@ -1,8 +1,13 @@
 /**
- * The top of the Live menu (the bell of the old top bar): what is happening now, and what is
- * coming up. The list is #bell-list in the sidebar's Live panel; the count that used to sit on
- * the bell is the badge on the menu's Live button (#bell-dot), and the notifications switch is
- * the panel's foot (#live-foot).
+ * The bell: what is happening now, and what is coming up.
+ *
+ * On a computer it is a round button in the time capsule (#bell) that opens a small popup above
+ * itself (#bell-pop): Now and Coming up (#bell-list), the notifications switch (#live-foot) and
+ * "All live lists", which opens the Live panel in the sidebar (the activity rows). On a phone Live
+ * is a tab; its sheet starts with the same list and switch. There is ONE list, one switch and one
+ * badge (#bell-dot): `place()` moves them between the popup and the Live panel, and between the
+ * bell and the tab, as the layout changes. The popup closes on Escape, a second press of the
+ * bell, a click outside it, and when a row is chosen.
  *
  * One list gathered from data the app already reads, never a new source:
  *   live now     spacecraft a Deep Space Network dish is talking to this minute (space/dsn.ts),
@@ -13,10 +18,10 @@
  * Three kinds of row (the owner's rule: only what is out of the ordinary raises an alert):
  *   'alert'    happening now and not routine: a rocket lifting off or in flight, a meteor
  *              shower within a day of its peak, an asteroid within six hours of passing.
- *              These are counted on the Live button's badge.
+ *              These are counted on the bell's badge, and only these: no alert, no badge.
  *   'ongoing'  live but routine: a spacecraft talking to a dish (some dish is talking to some
  *              craft nearly all the time), a shower in the weeks it is active. Listed, marked
- *              live in a quieter way, and never counted: alone they give the button a plain dot.
+ *              live in a quieter way, and never counted or shown on the bell.
  *   'coming'   what is next, soonest first. Every row is a way to go and see it: the craft at its world,
  * the launch pad on the globe, the asteroid on its path, the shower's section.
  *
@@ -92,19 +97,23 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
 const fromNow = (ms: number): string => (ms >= 0 ? `in ${duration(ms)}` : `${duration(-ms)} ago`);
 
 export function installBell(app: App): void {
-  const button = document.querySelector<HTMLElement>(".rail-btn[data-panel='live']");
+  const tab = document.querySelector<HTMLElement>(".rail-btn[data-panel='live']"); // a phone's Live tab
+  const bell = $('bell'); // a computer's bell, in the time capsule
+  const pop = $('bell-pop');
   const panel = $('panel-live');
   const foot = $('live-foot');
   const list = $('bell-list');
   const dot = $('bell-dot');
-  if (!button || !panel || !list) return;
+  if (!tab || !panel || !list) return;
   /** A phone shows one sheet at a time: going to see something puts the Live sheet away. */
-  const isPhone = (): boolean => window.matchMedia('(max-width: 760px)').matches;
+  const phone = window.matchMedia('(max-width: 760px)');
+  const isPhone = (): boolean => phone.matches;
 
   let links: DsnLink[] = latestDsn();
   let launches: Launch[] = [];
   let flybys: Flyby[] = [];
-  let open = false;
+  let open = false; // the list is on screen (and so is drawn)
+  let popOpen = false; // a computer's popup is open
 
   // ---- the Space Station over the visitor (data/ephemeris.ts findPasses) ----------------------
 
@@ -423,11 +432,16 @@ export function installBell(app: App): void {
   function badge(all: Row[]): void {
     const events = all.filter((row) => row.kind === 'alert').length;
     const ongoing = all.filter((row) => row.kind === 'ongoing').length;
+    // The badge is for alerts only (a real notifications button): routine things are in the list, not on the bell.
     dot.textContent = events > 0 ? String(events) : '';
-    dot.classList.toggle('is-hidden', events + ongoing === 0);
-    dot.classList.toggle('is-quiet', events === 0);
-    button!.classList.toggle('is-live', events > 0);
-    button!.title = events > 0 ? `Live: ${events} happening now` : 'Live: what is happening now and coming up';
+    dot.classList.toggle('is-hidden', events === 0);
+    const said = events > 0 ? `Live, ${events} ${events === 1 ? 'alert' : 'alerts'}` : 'Live, no alerts';
+    const title = events > 0 ? `Live: ${events} happening now` : ongoing > 0 ? 'Live: what is happening now and coming up' : 'Live: what is coming up';
+    for (const button of [bell, tab!]) {
+      button.classList.toggle('is-live', events > 0);
+      button.setAttribute('aria-label', said);
+      button.title = title;
+    }
   }
 
   /** The Deep Space Network rows fold into one, opened in place (seven contacts were half the list). */
@@ -463,6 +477,7 @@ export function installBell(app: App): void {
     item.append(text);
     item.addEventListener('click', () => {
       if (isPhone()) app.openPanel(null);
+      setPop(false);
       row.run();
     });
     return item;
@@ -479,7 +494,7 @@ export function installBell(app: App): void {
     const coming = all.filter((row) => row.kind === 'coming');
     const parts: HTMLElement[] = [];
 
-    // The notifications switch is the panel's foot: it stays put while the list scrolls.
+    // The notifications switch is the foot (of the popup, or of a phone's sheet): it stays put while the list scrolls.
     const toggle = notifySwitch();
     foot.replaceChildren(...(toggle ? [toggle] : []));
     foot.classList.toggle('is-hidden', !toggle);
@@ -514,6 +529,7 @@ export function installBell(app: App): void {
             chip.append(el('b', '', row.title), el('span', '', row.note.replace(/^In contact with /, '')));
             chip.addEventListener('click', () => {
               if (isPhone()) app.openPanel(null);
+              setPop(false);
               row.run();
             });
             inner.append(chip);
@@ -536,6 +552,7 @@ export function installBell(app: App): void {
     }
     if (now.length + dishes.length + coming.length === 0) parts.push(el('p', 'bell-empty', 'Nothing to report just now. Contacts, launches and meteor showers appear here as they happen.'));
     list.replaceChildren(...parts);
+    if (popOpen) aim(); // the popup's height follows its list
   }
 
   // ---- asking (politely) --------------------------------------------------------------------
@@ -575,9 +592,73 @@ export function installBell(app: App): void {
     render();
   }
 
-  // The list is "open" (drawn, and the Deep Space Network read once a minute) while the Live
-  // panel is on screen; the panel itself is opened and closed like every other (main.ts, openPanel).
-  new MutationObserver(() => setOpen(!panel.classList.contains('is-hidden'))).observe(panel, { attributes: true, attributeFilter: ['class'] });
+  // ---- the popup (a computer), and where the list lives ---------------------------------------
+
+  const popBody = $('bell-pop-body');
+  const bar = bell.closest<HTMLElement>('.timebar')!;
+  /**
+   * The list is "open" (drawn, and the Deep Space Network read once a minute) while it is on
+   * screen: in the popup on a computer, in the Live sheet on a phone.
+   */
+  const follow = (): void => setOpen(isPhone() ? !panel.classList.contains('is-hidden') : popOpen);
+  /** Stand the popup above the bell, inside the room the capsule has (between the sidebar and a card). */
+  function aim(): void {
+    const room = bar.getBoundingClientRect(), at = bell.getBoundingClientRect(), width = pop.offsetWidth;
+    const centre = at.left + at.width / 2 - room.left;
+    const left = room.width > width ? Math.min(Math.max(centre - width / 2, 0), room.width - width) : (room.width - width) / 2;
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.bottom = `${Math.round(room.bottom - at.top + 14)}px`;
+    pop.style.transformOrigin = `${Math.round(centre - left)}px 100%`; // it opens out of the bell
+  }
+  function setPop(next: boolean): void {
+    if (isPhone()) next = false;
+    if (next === popOpen) return;
+    popOpen = next;
+    pop.classList.toggle('is-hidden', !next);
+    bell.setAttribute('aria-expanded', String(next));
+    bell.classList.toggle('is-on', next);
+    document.body.classList.toggle('bell-open', next); // (main.ts: the interface does not step back under an open popup)
+    follow();
+    if (next) aim();
+  }
+  bell.addEventListener('click', () => {
+    bell.blur(); // or Space would press it again instead of pausing the clock
+    setPop(!popOpen);
+  });
+  $('bell-all').addEventListener('click', () => {
+    setPop(false);
+    app.openPanel('live');
+  });
+  // Escape closes the popup before anything else hears the key; a press anywhere outside it closes it too.
+  window.addEventListener('keydown', (event) => {
+    if (!popOpen || event.key !== 'Escape') return;
+    event.stopPropagation();
+    setPop(false);
+  }, true);
+  document.addEventListener('pointerdown', (event) => {
+    const at = event.target as Node;
+    if (popOpen && !pop.contains(at) && !bell.contains(at)) setPop(false);
+  }, true);
+  window.addEventListener('resize', () => { if (popOpen) aim(); });
+
+  /** One list, one switch, one badge: each is moved to where this layout shows it. */
+  function place(): void {
+    if (isPhone()) {
+      setPop(false);
+      panel.querySelector('.menu-list')!.prepend(list);
+      panel.append(foot);
+      tab!.querySelector('.rail-pill')!.append(dot);
+    } else {
+      popBody.append(list);
+      pop.insertBefore(foot, $('bell-all'));
+      bell.append(dot);
+    }
+    follow();
+  }
+  phone.addEventListener('change', place);
+  place();
+  // (The Live panel is opened and closed like every other: main.ts, openPanel.)
+  new MutationObserver(follow).observe(panel, { attributes: true, attributeFilter: ['class'] });
 
   void loadDeep().then((deep) => {
     if (deep) flybys = deep.flybys;

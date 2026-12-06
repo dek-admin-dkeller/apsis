@@ -24,7 +24,7 @@
 
 import { $ } from './dom.ts';
 
-export type MenuPanel = 'objects' | 'live' | 'tools';
+export type MenuPanel = 'objects' | 'live' | 'tools' | 'dome';
 
 export interface SidebarHost {
   /** Is the picture somewhere other than the Earth's tracker (another world, the solar system)? */
@@ -38,8 +38,8 @@ export interface SidebarHost {
 }
 
 const PINS_KEY = 'apsis.pins';
-/** Pinned to begin with: what a show needs most, and the one-click picture. */
-const FIRST_PINS = ['dome', 'shot'];
+/** Pinned to begin with: the one-click picture. (The dome was a pin until it got a button of its own in the column: a saved 'dome' is ignored.) */
+const FIRST_PINS = ['shot'];
 
 const EARTH_TAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"/></svg>Earth';
 const PIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg>';
@@ -74,6 +74,7 @@ export class Sidebar {
     for (const panel of this.dock.querySelectorAll<HTMLElement>('section[data-menu]')) this.menus.push(this.wireMenu(panel));
     this.wireEarthOnly();
     this.wirePins();
+    this.wireDome();
     for (const field of this.dock.querySelectorAll<HTMLInputElement>('.side-filter input')) this.wireFilter(field);
     // Explore's plain groups (`.sec.is-flat`) do not fold. They stay <details> for the modules that
     // listen to them, so their titles must not take the focus or answer Enter and Space either
@@ -113,13 +114,21 @@ export class Sidebar {
     panel.addEventListener('toggle', (event) => {
       if ((event.target as HTMLElement).dataset?.section) this.layout(menu);
     }, true);
-    this.layout(menu);
+    this.layout(menu, false);
     return menu;
   }
 
   /** Decide what a menu shows: its list of rows, or the one section opened from it. */
-  private layout(menu: Menu): void {
+  private layout(menu: Menu, moved = true): void {
     const opened = menu.sections.find((section) => section.open);
+    // The step between the list and a section shows which way it went (menu.css, "motion").
+    if (moved && menu.panel.classList.contains('has-open') !== !!opened) {
+      const body = menu.panel.querySelector<HTMLElement>('.panel-body')!;
+      body.classList.remove('went-in', 'went-back');
+      void body.offsetWidth; // so the same step, taken twice running, plays twice
+      body.classList.add(opened ? 'went-in' : 'went-back');
+      body.addEventListener('animationend', () => body.classList.remove('went-in', 'went-back'), { once: true });
+    }
     menu.panel.classList.toggle('has-open', !!opened);
     for (const section of menu.sections) section.classList.toggle('is-hidden', section !== opened);
     menu.back.classList.toggle('is-hidden', !opened);
@@ -203,12 +212,33 @@ export class Sidebar {
     return true;
   }
 
+  // ---- the dome's button in the column ---------------------------------------------------------
+
+  /**
+   * While a dome is on, its button in the column says so with a small dot in the accent. The
+   * dome's module keeps "On" or "Recording" in its section's title (`sectionNote`), as every
+   * section does for its row; this copies it.
+   */
+  private wireDome(): void {
+    const button = document.querySelector<HTMLElement>(".rail-btn[data-panel='dome']");
+    const summary = this.dock.querySelector("details[data-section='dome'] > summary");
+    if (!button || !summary) return;
+    const title = button.title;
+    const copy = () => {
+      const state = summary.querySelector('.sum-note')?.textContent ?? '';
+      button.classList.toggle('is-live', state !== '');
+      button.title = state ? `${title} (${state.toLowerCase()})` : title;
+    };
+    new MutationObserver(copy).observe(summary, { childList: true, subtree: true, characterData: true });
+    copy();
+  }
+
   // ---- pins: the tools kept in the time bar ----------------------------------------------------
 
   private wirePins(): void {
     try {
       const saved = JSON.parse(localStorage.getItem(PINS_KEY) ?? 'null') as unknown;
-      if (Array.isArray(saved)) this.pins = saved.filter((name): name is string => typeof name === 'string');
+      if (Array.isArray(saved)) this.pins = saved.filter((name): name is string => typeof name === 'string' && name !== 'dome');
     } catch { /* storage unavailable or not JSON: the first pins */ }
     for (const tool of this.dock.querySelectorAll<HTMLElement>('.tool-item[data-tool]')) {
       const pin = document.createElement('button');

@@ -80,6 +80,16 @@ try {
   let nextId = 1;
   socket.addEventListener('message', (event) => {
     const message = JSON.parse(event.data);
+    // Launch Library allows 15 requests an hour from one address, and they are the visitors': a
+    // script's browser is answered here with an empty list and never asks.
+    if (message.method === 'Fetch.requestPaused') {
+      socket.send(JSON.stringify({ id: nextId++, method: 'Fetch.fulfillRequest', params: {
+        requestId: message.params.requestId, responseCode: 200,
+        responseHeaders: [{ name: 'content-type', value: 'application/json' }, { name: 'access-control-allow-origin', value: '*' }],
+        body: Buffer.from('{"count":0,"next":null,"previous":null,"results":[]}').toString('base64'),
+      } }));
+      return;
+    }
     if (message.method === 'Runtime.exceptionThrown') {
       const d = message.params.exceptionDetails;
       problems.push(`uncaught: ${(d.exception?.description ?? d.text ?? '').split('\n').slice(0, 3).join(' | ')}`);
@@ -102,6 +112,7 @@ try {
   });
   const run = async (expression) => (await send('Runtime.evaluate', { expression: `(async () => { ${expression} })()`, awaitPromise: true, returnByValue: true })).result?.value;
   await send('Page.enable');
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*thespacedevs*' }] });
   await send('Runtime.enable');
 
   /** Open the app at a link and wait for the tracker's interface; true if it came. */
@@ -129,9 +140,12 @@ try {
 
   const started = Date.now();
   check(await open('#smoke'), 'the tracker starts', `${Math.round((Date.now() - started) / 1000)} s`);
-  check(await run(`return !!document.querySelector('.rail-btn[data-panel=live]') && !!document.getElementById('bell-dot') && !!document.getElementById('bell-list');`), 'the Live menu is there');
+  // Live is the bell in the time capsule (a phone keeps it as a tab); the dome has a button in the column.
+  check(await run(`return !!document.getElementById('bell') && !!document.getElementById('bell-dot') && !!document.getElementById('bell-list') && !!document.querySelector('.rail-btn[data-panel=dome]');`), 'the bell and the dome button are there');
   check(await run(`return document.querySelectorAll('.layer-tile').length > 20;`), 'the Layers panel is filled');
-  check(await run(`const live = document.querySelector('.rail-btn[data-panel=live]'); live.click(); await new Promise((r) => setTimeout(r, 800)); const ok = !document.getElementById('panel-live').classList.contains('is-hidden'); live.click(); return ok;`), 'the Live menu opens');
+  // (The bell is a feature module, installed a moment after the tracker shows: the press is tried again until it answers.)
+  check(await run(`const bell = document.getElementById('bell'); const pop = document.getElementById('bell-pop'); for (let tries = 0; tries < 12 && pop.classList.contains('is-hidden'); tries++) { bell.click(); await new Promise((r) => setTimeout(r, 500)); } const ok = !pop.classList.contains('is-hidden') && pop.contains(document.getElementById('bell-list')); document.getElementById('bell-all').click(); await new Promise((r) => setTimeout(r, 800)); const live = !document.getElementById('panel-live').classList.contains('is-hidden') && pop.classList.contains('is-hidden'); document.querySelector('#panel-live [data-close-panel]').click(); return ok && live;`), 'the bell opens its popup, and "All live lists" the Live menu');
+  check(await run(`const dome = document.querySelector('.rail-btn[data-panel=dome]'); dome.click(); await new Promise((r) => setTimeout(r, 800)); const panel = document.getElementById('panel-dome'); const ok = !panel.classList.contains('is-hidden') && panel.contains(document.getElementById('dome-body')); dome.click(); return ok;`), 'the dome opens its panel');
 
   for (const [hash, expect] of [['#place=system', 'Solar system'], ['#place=mars', 'Mars'], ['#craft=roadster', 'Solar system']]) {
     const came = await open(hash);

@@ -400,6 +400,10 @@ export class Places {
   get atPlace(): boolean {
     return this.spot === 'place';
   }
+  /** On the solar system, the standing view the camera was last sent to: the usual inner one, or the whole after a step out from an outer world. */
+  get mapFraming(): 'inner' | 'whole' | 'above' {
+    return this.map.framing;
+  }
   get drifting(): boolean {
     return this.spot === 'place' ? this.place.drifting : this.spot === 'map' ? this.map.drifting : false;
   }
@@ -698,6 +702,8 @@ export class Places {
 
   /** Told whenever where the visitor is (or is heading) changes: a phone's world strip follows it. */
   onWhere: (() => void) | null = null;
+  /** Called when one of this place's views is gone to (the column's "View" item shows which). */
+  onView: ((name: string) => void) | null = null;
 
   /** Where the visitor is, for the world strip: the kind of scene, its world, and on the solar system the world the camera is beside. */
   whereNow(): { spot: Spot; body: BodyId; beside: BodyId | null } {
@@ -941,6 +947,10 @@ export class Places {
   get moving(): boolean {
     return this.busy;
   }
+  /** The camera is on its way somewhere: a journey between scenes, or a flight inside the one on show. */
+  get flying(): boolean {
+    return this.busy || (this.current?.flying ?? false);
+  }
 
   /** Enter (the key, or the prompt on the solar system): go in to the world the camera has gone up to. */
   enter(): void {
@@ -969,7 +979,9 @@ export class Places {
     this.host.jumpToNow();
     this.here.classList.add('is-hidden');
     this.show(this.spot === 'place' && !this.host.isPhone() ? { kind: 'body', body: BODIES[this.hereBody] } : null);
-    this.view(this.spot).goView('whole', this.host.time());
+    const usual = this.spot === 'map' ? 'inner' : 'whole'; // the first of the place's views
+    this.view(this.spot).goView(usual, this.host.time());
+    this.onView?.(usual);
     this.drawPath();
   }
 
@@ -978,6 +990,7 @@ export class Places {
     if (this.busy || this.spot === 'tracker') return;
     if (this.current?.focus) this.show(null);
     this.view(this.spot).goView(name, this.host.time());
+    this.onView?.(name);
     this.drawPath();
   }
 
@@ -1032,6 +1045,9 @@ export class Places {
     if (to.focus) {
       view.setFocus(to.focus, t, 0);
       this.show(to.focus);
+      // Drawn again now the camera is on it: chrome() drew the path before, without the world the
+      // link opens beside, and the views item and the phone's strip (onWhere) took it as no world.
+      this.drawPath();
     } else if (to.kind === 'place' && !this.host.isPhone()) {
       this.show({ kind: 'body', body: BODIES[to.body] });
     }

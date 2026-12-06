@@ -86,6 +86,7 @@ import { CountryLabels } from './render/countryLabels.ts';
 import { thumbnail } from './ui/thumb.ts';
 import { clockBehind, TimeControls, type SimClock } from './ui/timeControls.ts';
 import { Sidebar } from './ui/sidebar.ts';
+import { ViewMenu } from './ui/viewMenu.ts';
 import type { PanelName } from './ui/app.ts';
 import { kindGroups } from './data/spacecraft.ts';
 import { Tour } from './ui/tour.ts';
@@ -157,7 +158,33 @@ let lastTraceAt = -Infinity;
 
 // ---------------------------------------------------------------- modules
 
+/**
+ * A computer's layout, in pixels: the edge, the menu column, the sidebar and the card. The
+ * stylesheet is where they are set (`:root` in ui/menu.css) and this reads them from it, so the
+ * picture is centred in what the menu really leaves free. (They were written out here as 476, 396
+ * and 412, and had to be kept in step with the stylesheet by hand.)
+ */
+const chrome = { edge: 16, rail: 72, side: 340, card: 352 };
+function readChrome(): void {
+  const style = getComputedStyle(document.documentElement);
+  const px = (name: string, fallback: number): number => {
+    const value = parseFloat(style.getPropertyValue(name));
+    return Number.isFinite(value) ? value : fallback;
+  };
+  chrome.edge = px('--edge', 16);
+  chrome.rail = px('--rail', 72);
+  chrome.side = px('--side-w', 340);
+  chrome.card = px('--card-w', 352);
+}
+readChrome();
 const canvas = $<HTMLCanvasElement>('scene');
+// The column's "View" item (ui/viewMenu.ts): it shows the view the camera is in until the camera is moved by hand.
+const viewMenu = new ViewMenu();
+if (!location.hash.includes('=')) viewMenu.mark('[data-view="1"]'); // the tracker opens in its usual view (a share link may open anywhere)
+// (Heard on the way down from the window: a scene's own listener may keep the event to itself.)
+for (const kind of ['pointerdown', 'wheel']) {
+  window.addEventListener(kind, (event) => { if (event.target === canvas) viewMenu.clear(); }, { capture: true, passive: true });
+}
 if (!document.createElement('canvas').getContext('webgl2')) {
   // No 3D graphics here at all: say so instead of sitting on the loading screen for ever.
   $('loading-status').textContent = 'This browser or device cannot show 3D graphics (WebGL 2 is switched off or unsupported).';
@@ -246,6 +273,7 @@ const places = new Places({
   hoverCard: () => store.settings.hoverCard,
   cardOpened: () => sheets.reset(),
   cardChosen: () => {
+    viewMenu.clear(); // the camera goes to what was chosen
     if (isPhone() && openPanelName !== null) openPanel(null); // one sheet at a time on a phone: the card, not the menu it was chosen from
   },
   figures: () => sky.constellations,
@@ -281,12 +309,26 @@ const worldStrip = new WorldStrip({
   up: () => (places.elsewhere ? places.back() : places.openSystem()),
   chosen: () => openPanel(null),
 });
+// A view of a world or of the solar system was chosen (its button, its key, the logo's reset, the path's last name).
+places.onView = (name) => viewMenu.mark(`[data-${places.atPlace ? 'place' : 'map'}-view='${name}']`);
 places.onWhere = () => {
   worldStrip.update();
   const where = places.whereNow();
   $('mp-about-name').textContent = `About ${where.spot === 'place' ? BODIES[where.body].name : 'this world'}`;
   showPanels(); // Explore and Monitor follow the place
+  // The views are this place's. When the place changes (this is called for every redraw of the
+  // path, so compare), the list closes, and the item shows a view only where arriving IS one: the
+  // solar system's usual view.
+  const key = `${where.spot} ${where.spot === 'place' ? where.body : ''} ${where.beside ?? ''}`;
+  if (key === viewPlace) return;
+  const first = viewPlace === '';
+  viewPlace = key;
+  if (first && where.spot === 'tracker') return; // the page opening at the Earth: its usual view is already on the item
+  viewMenu.setOpen(false);
+  if (where.spot === 'map' && !where.beside) viewMenu.mark(`[data-map-view='${places.mapFraming}']`); // (SpaceView.setFocus has already chosen it: Places.pick draws the path after)
+  else viewMenu.clear();
 };
+let viewPlace = '';
 worldStrip.fillGrid($('system-worlds'));
 $('system-worlds-open').addEventListener('click', () => {
   const grid = $('system-worlds');
@@ -307,6 +349,7 @@ const constView = new ConstellationView(kit.eciGroup, globe.earth); // all orbit
 let constMembers: number[] = []; // object indices of the constellation on show
 const fp = new FirstPersonView(kit, canvas, () => {
   // back from a ride-along or sky view: the ordinary camera and the 3D model take over again
+  viewMenu.clear();
   model.enabled = store.settings.model && !encPanel.isOpen;
   if (document.body.classList.contains('sky-immersive')) {
     document.body.classList.remove('sky-immersive'); // the phone's full-screen sky view puts the interface back
@@ -640,9 +683,12 @@ function showPanels(): void {
     $(`panel-${panel}`).classList.toggle('is-hidden', !on || (away && (panel === 'objects' || panel === 'conj')));
   }
   // Away from the tracker the views move their own picture clear of the sidebar (and ease it themselves).
-  places.setSide(Sheets.isPhone || openPanelName === null ? 0 : -238 / window.innerWidth);
+  places.setSide(Sheets.isPhone || openPanelName === null ? 0 : -(chrome.edge + chrome.rail + chrome.side) / 2 / window.innerWidth);
 }
-window.addEventListener('resize', () => showPanels());
+window.addEventListener('resize', () => {
+  readChrome(); // (a narrow window has a narrower sidebar and card)
+  showPanels();
+});
 const togglePanel = (name: PanelName) => openPanel(openPanelName === name ? null : name);
 const sidebar = new Sidebar({
   away: () => places.elsewhere,
@@ -685,14 +731,16 @@ function updateViewShift(dt: number): void {
   heroShift = Math.abs(target - heroShift) < 0.002 ? target : heroShift + (target - heroShift) * Math.min(1, dt * 2.6);
   const width = window.innerWidth, height = window.innerHeight;
   const narrow = width <= 860; // the home page stacks its picture over its words below this width
-  // A computer's sidebar covers the left of the picture (the menu column and the panel, 476 px);
-  // a card on the right covers 396. The picture's centre goes to the middle of what is left.
+  // A computer's sidebar covers the left of the picture (the edge, the menu column and the panel);
+  // a card on the right covers its width and the edge. The picture's centre goes to the middle of
+  // what is left. (The numbers are the stylesheet's: `chrome`, read by readChrome.)
   // (Up to 1000 px wide the two do not fit side by side, and the card steps aside for the sidebar: menu.css.)
   // There a card alone covers half of the picture, so the centre goes to the middle of what the column and the card leave.
   const anyCard = inspector.isOpen || encPanel.isOpen || sideCardOpen;
   const cardOpen = width > 1000 && anyCard;
   const chromeOff = isPhone() || landing.showing || document.body.classList.contains('ui-hidden');
-  const side = chromeOff ? 0 : openPanelName !== null ? (476 - (cardOpen ? 396 : 0)) / 2 : anyCard && width <= 1000 ? (96 - 412) / 2 : 0;
+  const menuWide = chrome.edge + chrome.rail + chrome.side, cardWide = chrome.card + chrome.edge;
+  const side = chromeOff ? 0 : openPanelName !== null ? (menuWide - (cardOpen ? cardWide : 0)) / 2 : anyCard && width <= 1000 ? (chrome.edge + chrome.rail - cardWide - 16) / 2 : 0;
   sideShift = Math.abs(side - sideShift) < 0.5 ? side : sideShift + (side - sideShift) * Math.min(1, dt * 6);
   const dx = Math.round(heroShift * (narrow ? 0 : -0.21 * width) - sideShift); // a negative offset moves the picture right
   const dy = Math.round(heroShift * (narrow ? 0.17 * height : 0) + sheet / 2); // a positive one moves it up
@@ -731,7 +779,14 @@ $('mp-about').addEventListener('click', () => {
 {
   const field = $<HTMLInputElement>('search');
   const chip = $('search-filter');
-  const showSearch = (on: boolean) => document.body.classList.toggle('m-search-open', on);
+  const wrap = field.parentElement!;
+  // A computer's field is small until it is wanted too (menu.css, `.search.is-open`): the same
+  // "in use", and a pointer that has rested on it.
+  let rested = false, restTimer = 0, leaveTimer = 0;
+  const showSearch = (on: boolean) => {
+    document.body.classList.toggle('m-search-open', on);
+    wrap.classList.toggle('is-open', on || rested);
+  };
   // The field is in use while it has the focus, holds text, or shows the chip of a chosen type.
   const inUse = () => document.activeElement === field || field.value !== '' || !chip.classList.contains('is-hidden');
   field.addEventListener('focus', () => showSearch(true));
@@ -741,9 +796,30 @@ $('mp-about').addEventListener('click', () => {
   });
   // The chip can go with no blur at all ("Show everything", Explore's reset, the logo): the field
   // steps back then too. It used to stay over the capsule, empty, and the idle dim never returned.
-  new MutationObserver(() => {
-    if (!inUse()) showSearch(false);
-  }).observe(chip, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => showSearch(inUse())).observe(chip, { attributes: true, attributeFilter: ['class'] });
+  // The pointer resting on it opens it (a pointer passing over does not), and leaving it empty closes it.
+  wrap.addEventListener('pointerenter', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    window.clearTimeout(leaveTimer);
+    restTimer = window.setTimeout(() => {
+      rested = true;
+      showSearch(inUse());
+    }, 220);
+  });
+  wrap.addEventListener('pointerleave', () => {
+    window.clearTimeout(restTimer);
+    leaveTimer = window.setTimeout(() => {
+      rested = false;
+      showSearch(inUse());
+    }, 350);
+  });
+  // Escape closes it: what was typed goes too, or the field would stay open over its text. (Before
+  // the field's own handler, which puts the list away and gives up the focus.)
+  field.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.isComposing || field.value === '') return;
+    field.value = '';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  }, { capture: true });
   $('m-search').addEventListener('click', () => {
     showSearch(true);
     search.focus();
@@ -911,6 +987,7 @@ function skyView(): void {
   if (fp.mode === 'ground') return fp.exit();
   if (encPanel.isOpen) closeEncounter(true);
   fp.enterGround(observer);
+  viewMenu.mark('#view-sky');
 }
 $('view-sky').addEventListener('click', skyView);
 
@@ -1177,6 +1254,7 @@ function homeView(): THREE.Vector3 {
 
 function preset(which: number): void {
   if (fp.mode !== 'off') fp.exit();
+  viewMenu.mark(`[data-view="${which}"]`);
   rig.follow = false;
   inspector.setLock(false);
   const { sun, side, up } = sunFrame();
@@ -2301,7 +2379,7 @@ const cinema = new Cinema({
 let overviewFacts: OverviewFacts | null = null; // worked out once per catalogue
 const spaceTour = new SpaceTour({
   earth: () => places.visit('earth'),
-  system: () => places.visitSystem(),
+  system: () => places.visitSystem().then(() => void places.goView('whole')), // the tour's words there are about every planet: the whole of it, not the usual inner view
   moving: () => places.moving || (!places.elsewhere && rig.flying), // (the tracker's camera is not updated while away: its flight would never end)
   earthView: (name) => {
     if (!places.elsewhere) preset(name === 'geo' ? 3 : 1);
@@ -2463,7 +2541,7 @@ window.addEventListener('keydown', (event) => {
   if (places.elsewhere && ['1', '2', '3', '4', 'enter'].includes(event.key.toLowerCase())) {
     // The same keys as the Earth's views, for the views of this place; Enter goes in to the world the camera is beside.
     if (event.key === 'Enter') places.enter();
-    else places.goView(places.atPlace ? (['whole', 'close', 'night', 'moons'] as const)[Number(event.key) - 1] : (['whole', 'inner', 'above', 'whole'] as const)[Number(event.key) - 1]);
+    else places.goView(places.atPlace ? (['whole', 'close', 'night', 'moons'] as const)[Number(event.key) - 1] : (['inner', 'whole', 'above', 'inner'] as const)[Number(event.key) - 1]);
     return;
   }
   if (places.elsewhere && event.key.toLowerCase() === 'g') return setGrid(!gridOn); // the screening cells of any world, and of the solar system
@@ -2742,8 +2820,9 @@ function updatePlaceStatus(realSeconds: number): void {
   $('sb-sun').title = farText(read.sunKm).replace(/ \(.*\)$/, '');
   if (read.kind === 'map') {
     $('sb-cam').textContent = 'on the solar system';
-    $('sb-sub-label').textContent = 'Beside';
-    $('sb-sub').textContent = read.beside ? BODIES[read.beside].name : 'the whole of it';
+    // Beside a world's dot, that world; otherwise the views (inner, whole, above) all turn about the Sun.
+    $('sb-sub-label').textContent = read.beside ? 'Beside' : 'Centred on';
+    $('sb-sub').textContent = read.beside ? BODIES[read.beside].name : 'the Sun';
     return;
   }
   $('sb-cam').textContent = `${fmtKm(read.heightKm)} above ${BODIES[read.body].name === 'Sun' ? 'the Sun' : BODIES[read.body].name}`;
@@ -2803,11 +2882,16 @@ function watchFrameRate(now: number): void {
   }
 }
 
-// ---- the interface steps back while the globe turns by itself ----
-// Left alone in a whole-Earth view the globe starts its slow drift (cameraRig). The bars around
-// the picture then dim (`ui-rest` on <body>): a little on a computer (style.css), nearly away
-// on a phone, where the screen is small (mobile.css, "the controls step back"). Any touch, key or movement
-// of the pointer brings them straight back; nothing is switched off, a dimmed button still works.
+// ---- the interface steps back while nobody is using it ----
+// Four seconds without a touch, a key or a movement of the pointer, with nothing open, and what
+// stands at the edges of the picture dims (`ui-rest` on <body>): the top capsules, the column, the
+// time capsule, the status line, a phone's pills. A little on a computer, nearly away on a phone,
+// where the screen is small (style.css, "the idle fade"; mobile.css 2i sets how faint). It is the
+// same rule at the Earth, at every world and on the solar system: idleness is what counts, not
+// whether the camera happens to be drifting. (It used to wait for the drift at the Earth, so a
+// held view or "Drift round the Earth" switched off meant it never came; and away from the
+// Earth it began under an open card.) Any input brings everything straight back; nothing is
+// switched off, a dimmed button still works.
 let lastTouchMs = performance.now();
 let resting = false;
 const noteTouch = () => {
@@ -2816,11 +2900,13 @@ const noteTouch = () => {
 };
 for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown']) window.addEventListener(kind, noteTouch, { capture: true, passive: true });
 /**
- * The second step of resting (the owner's request): DIM_MS after the bars have dimmed, they fade
- * out completely over ten seconds (`ui-gone`, the CSS beside `ui-rest`); once gone they cannot be
- * hit by accident. The same input that ends resting brings them back at once.
+ * The second step of resting (the owner's request): once the bars have dimmed and five seconds
+ * more have passed, they fade out completely over ten seconds (`ui-gone`, the CSS beside
+ * `ui-rest`); once gone they cannot be hit by accident. The same input that ends resting brings
+ * them back at once.
  */
-const DIM_MS = 2600; // the dimming itself (style.css)
+const REST_AFTER_MS = 4000; // without input, before resting begins
+const DIM_MS = 2600; // the dimming itself (--rest-dim in style.css)
 const GONE_AFTER_MS = DIM_MS + 5000;
 let restingSince = 0;
 function setResting(on: boolean): void {
@@ -2829,27 +2915,33 @@ function setResting(on: boolean): void {
   document.body.classList.toggle('ui-rest', on);
   if (!on) document.body.classList.remove('ui-gone');
 }
-function updateRest(now: number): void {
-  updateCalm(now);
-  if (resting && now - restingSince > GONE_AFTER_MS && !document.body.classList.contains('ui-gone')) document.body.classList.add('ui-gone');
+const canHover = window.matchMedia('(hover: hover)');
+/**
+ * THE list of what holds resting off: something is open, in use or on its way. One list for every
+ * place; add to it here when a new thing can be open.
+ */
+function restBlocked(): boolean {
+  const body = document.body.classList;
+  if (landing.showing || openPanelName !== null) return true; // the home page; a menu's panel (a phone's sheet)
+  // A card: the inspector, a close approach, a launch, or a world's or craft's away from the Earth.
+  if (document.querySelector('.dock-right > .panel:not(.is-hidden), #place-card:not(.is-hidden)')) return true;
+  // A page over everything, the command bar, or a popup.
+  if (document.querySelector('.overlay:not(.is-hidden), .cmd:not(.is-hidden)')) return true;
+  // The search's list, the bell's popup, the speeds, the time controls. (Not the open field by
+  // itself: it stays open while a chosen type's chip shows, and with that filter on for minutes
+  // the menu never rested. A field being typed in is caught just below.)
+  if ($('suggestions').classList.contains('is-open') || body.contains('bell-open') || timeBar.classList.contains('m-speeds-open') || timeBar.classList.contains('is-open')) return true;
+  if (document.activeElement?.matches('input:not([type=checkbox], [type=radio], [type=range]), textarea, select')) return true; // something is being typed
+  if (tour.isRunning || spaceTour.isPlaying || cinema.isPlaying || fp.mode !== 'off') return true; // a tour, the autopilot, a first-person view
+  if (rig.flying || places.flying) return true; // the camera is on its way somewhere
+  // The pointer is resting ON a menu: it is being read. (Not on a touch screen, where "hover" stays behind after a tap.)
+  if (canHover.matches && document.querySelector('#hud > :is(.topbar, .rail):hover')) return true;
+  return false;
 }
-/** A phone's search field or its row of speeds is open: something is in use. */
-const restBlocked = (): boolean => document.body.classList.contains('m-search-open') || timeBar.classList.contains('m-speeds-open');
-function updateCalm(now: number): void {
-  if (places.elsewhere) {
-    const calm = places.drifting && now - lastTouchMs > 4000 && !landing.showing && openPanelName === null && !timeBar.classList.contains('is-open') &&
-      !restBlocked() && document.activeElement?.id !== 'search' &&
-      !document.querySelector('.overlay:not(.is-hidden)');
-    if (calm !== resting) setResting(calm);
-    return;
-  }
-  const rest =
-    rig.drifting && now - lastTouchMs > 4000 && fp.mode === 'off' && !landing.showing && !tour.isRunning &&
-    openPanelName === null && !inspector.isOpen && !encPanel.isOpen && // something is being read
-    !restBlocked() && !timeBar.classList.contains('is-open') &&
-    document.activeElement?.id !== 'search' &&
-    !document.querySelector('.overlay:not(.is-hidden), .cmd:not(.is-hidden)'); // a page, a menu (the bell's too) or the command bar is open
+function updateRest(now: number): void {
+  const rest = now - lastTouchMs > REST_AFTER_MS && !restBlocked();
   if (rest !== resting) setResting(rest);
+  if (resting && now - restingSince > GONE_AFTER_MS && !document.body.classList.contains('ui-gone')) document.body.classList.add('ui-gone');
 }
 
 let uiHidden = false; // interface hidden (H key, autopilot): skip work that only updates panels

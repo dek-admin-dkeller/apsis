@@ -100,7 +100,7 @@ export function installCommands(app: App): void {
 
     const panel = (name: PanelName, phrases: string, text: string): void => add('Panel', phrases, false, () => ({ text, run: () => app.openPanel(name) }));
     panel('objects', 'explore,objects,objects panel,filters', 'Open Explore: what is here');
-    panel('live', 'live,live and coming up,what is happening', 'Open Live: what is happening now and coming up');
+    panel('live', 'live,live and coming up,what is happening', 'Open Live: every live list');
     panel('tools', 'tools,tools menu', 'Open Tools');
     panel('layers', 'layers,layers panel,map layers', 'Open Layers');
     panel('conj', 'close approaches,close approach panel,conjunctions', 'Open the close-approach monitor');
