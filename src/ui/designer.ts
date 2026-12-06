@@ -1,5 +1,5 @@
 /**
- * The designer (Objects → Tools → Designer): an orbit lab for one spacecraft of your own, and a
+ * The designer (Tools → Designer): an orbit lab for one spacecraft of your own, and a
  * collision course for it.
  *
  * The orbit is described the way the real catalogue describes every object — one OMM record of

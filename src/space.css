@@ -134,7 +134,10 @@ body:not(.away) #space-tags, body.ui-hidden #space-tags { display: none; }
   animation: ph-in 420ms ease-out;
 }
 @keyframes ph-in { from { opacity: 0; transform: translate(-50%, 8px); } }
-#place-hud > * { pointer-events: auto; }
+/* Only its buttons take the pointer. The words are part of the picture: the name and the line of
+   moons were 560 px wide, in the middle of the screen, and a drag or a wheel that began on them
+   never reached the camera. */
+#place-hud button { pointer-events: auto; }
 #ph-name { margin: 0; font: 500 34px/1.1 var(--font-display); color: #fff; letter-spacing: -0.01em; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7); }
 #ph-meta { margin: 8px 0 0; font-size: 13px; color: rgba(245, 246, 247, 0.78); text-shadow: 0 1px 6px #000; }
 #ph-meta b { font: 500 13px var(--font-mono); color: var(--text); }

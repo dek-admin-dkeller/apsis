@@ -1,7 +1,7 @@
 /**
  * Planetarium dome: a second window that shows the app as a domemaster (the circular fisheye
- * every fulldome system takes), driven by this window. Reserved element: #dome-body, in
- * Objects → Tools (computers only).
+ * every fulldome system takes), driven by this window. Reserved element: #dome-body, in the
+ * panel of the menu column's Dome button, #panel-dome (computers only).
  *
  * How it is meant to be used (docs/PLANETARIUM.md has the whole plan):
  *   - On the dome's computer, or on a laptop whose second output feeds the dome system, the
@@ -300,7 +300,7 @@ export function installDome(app: App): void {
   };
   remoteAll.addEventListener('click', () => {
     remoteAll.blur();
-    // The controls are the Tools menu's dome page; under "View here" there is no menu, so a window of their own.
+    // The controls are the Dome menu's page; under "View here" there is no menu, so a window of their own.
     if (document.body.classList.contains('dome-here-on')) setDesk(!!desk.hidden);
     else app.openSection('dome');
   });
@@ -1420,7 +1420,7 @@ export function installDome(app: App): void {
     const plate = document.createElement('div');
     plate.className = 'dome-plate';
     plate.innerHTML = `<div class="dome-plate-in"><div class="dome-plate-name">Apsis · dome display</div><div class="dome-plate-code">${code}</div>
-      <p class="dome-plate-how">On your own computer open Apsis, then Objects → Tools → Dome, and type this code.</p>
+      <p class="dome-plate-how">On your own computer open Apsis, press Dome in the menu on the left, and type this code.</p>
       <p class="dome-plate-note">Double-click to fill the screen.</p></div>`;
     document.body.appendChild(plate);
     const note = plate.querySelector<HTMLElement>('.dome-plate-note')!;

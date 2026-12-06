@@ -46,11 +46,11 @@ new look, and the same design on a phone and a tablet.
 - **Live**, a menu for what is happening now and what is coming up, followed by every live
   list as a row: visible tonight, meteor showers, fireballs, launches, newest in orbit,
   satellite trains, orbit changes, lowest orbits, the Deep Space Network and asteroid fly-bys.
-- **Tools**, a menu for the dome, the autopilot tour, save a picture, record a video,
-  constellations, growth by year, the contact timeline, the spacecraft catalogue and the
-  designer, with a field to filter them.
+- **Tools**, a menu for the autopilot tour, save a picture, record a video, constellations,
+  growth by year, the contact timeline, the spacecraft catalogue and the designer, with a
+  field to filter them.
 - **Pins.** Each tool has a pin. A pinned tool sits in the time bar at the bottom, one click
-  away. The dome and Save a picture are pinned to begin with.
+  away. Save a picture is pinned to begin with.
 - **Help**, a menu for How it works, the tour, keyboard shortcuts, About and credits, and the
   home page. The `?` key opens it.
 - Explore on the solar system lists the spacecraft in flight round the Sun, and shows the
@@ -74,8 +74,6 @@ new look, and the same design on a phone and a tablet.
   glows.
 - **Every item has one home.** The Objects panel's three tabs of tiles are gone: Browse became
   Explore, Activity became the rows of Live, and Tools became the Tools menu.
-- The bell at the top became the top of Live. Its count is a badge on the Live button, and the
-  notifications switch is at the foot of that menu.
 - Save a picture, Record a video and the autopilot tour moved from the top bar to Tools. The
   keys `P`, `M` and `A` work as before.
 - About, keyboard shortcuts, the tour and the home page moved to Help. My location moved to
@@ -123,13 +121,13 @@ new look, and the same design on a phone and a tablet.
 - **The search is small until you want it:** an icon and one word that open into the field
   when the pointer rests on them, on a click or on "/". Escape closes it and clears it.
 - **The solar system opens on the inner planets,** the Sun and the worlds out to Mars at a
-  readable size. The whole system is the second view (key 2), from above the third.
+  readable size. The whole system is the second view (key 2), from above the third. Stepping
+  out from a world beyond Mars shows the whole system instead, with that world still in it.
 - **Things move when they open and close:** the sidebar slides out of the column and back, a
   card comes in from the right, a menu's list steps aside for its section, popups grow from
   their button and the day's scrubber rises from the time bar. All of it is short, and all of
   it is off when the computer asks for reduced motion.
 - The figure on a row of the Live menu says what it counts ("9 in contact", "11 this month").
-
 - **The dome cuts to a view that is a long way off.** When the dome's camera would need more
   than four seconds to reach your view (a big turn, another world's side, a jump of scale on
   the solar system), the dome fades through black and comes back there about a second later:
@@ -167,6 +165,7 @@ new look, and the same design on a phone and a tablet.
 - **The dome's camera no longer passes through planets, moons, the Sun or a spacecraft's
   model.** It goes round them, and never comes nearer to a surface than your own view is.
 - A frozen dome picture is no longer stretched out of shape when the dome window is resized.
+- A link that opens the solar system beside a world shows that world in the path at the top.
 
 ## 1.0.2 - not yet released
 

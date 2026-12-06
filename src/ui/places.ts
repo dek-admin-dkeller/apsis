@@ -418,7 +418,6 @@ export class Places {
   domeNames(eye: THREE.Vector3, out: DomeLabel[]): void {
     if (this.spot !== 'tracker') this.view(this.spot).domeNames(eye, out);
   }
-  /** The radius a camera must stay outside of in one of these scenes: the world in the middle of a place, or the one the camera is beside on the solar system. */
   /** What is solid in one of the two views' scenes, for the dome's camera to go round (none: not one of them). */
   solidsOf(scene: THREE.Scene, eye: THREE.Vector3, out: DomeSolid[]): void {
     if (scene === this.place.view.scene) this.place.solids(eye, out);
@@ -428,7 +427,7 @@ export class Places {
   flyingIn(scene: THREE.Scene): boolean {
     return scene === this.place.view.scene ? this.place.flying : scene === this.map.view.scene ? this.map.flying : false;
   }
-
+  /** The radius a camera must stay outside of in one of these scenes: the world in the middle of a place, or the one the camera is beside on the solar system. */
   floorOf(scene: THREE.Scene): number {
     return scene === this.place.view.scene ? this.place.floor : scene === this.map.view.scene ? this.map.floor : 0;
   }
