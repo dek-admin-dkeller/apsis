@@ -76,6 +76,8 @@ import { IMAGE_CREDITS } from './space/imagery.ts';
 import type { App, FrameInfo, SearchProvider } from './ui/app.ts';
 import type { DomeLabel, DomeSolid } from './render/dome.ts';
 import { freshLaunches, type FreshLaunch } from './data/fresh.ts';
+import { KeepClear } from './ui/keepClear.ts';
+import { measure, nameSize } from './render/nameSize.ts';
 import { Labels } from './ui/labels.ts';
 import { DOCKED_KM, Monitor } from './ui/monitor.ts';
 import { Search } from './ui/search.ts';
@@ -259,6 +261,8 @@ const encViz = new EncounterViz(kit);
 const grid = new GridViz(kit, sim);
 const eclipseShadow = new EclipseShadow(globe, globe.earth); // the Moon's shadow on the day side during a solar eclipse
 const rig = new CameraRig(kit);
+// Where the interface is, for the names over the picture to keep clear of (read once per change of layout).
+const keepClear = new KeepClear();
 // Everything beyond Earth orbit (the Moon, the planets, Webb, the Voyagers) is drawn by scenes
 // of its own (ui/places.ts). `places.elsewhere` says the visitor is in one of them;
 // `places.away` that the tracker is not being drawn at all, so none of its work needs doing.
@@ -272,6 +276,7 @@ const places = new Places({
   isPhone: () => isPhone(),
   drift: () => store.settings.earthDrift || spaceTour.isPlaying, // the autoplay always turns slowly round each world
   earthNight: () => globe.nightLights, // the Earth elsewhere wears the globe's own night lights (not a second copy)
+  underInterface: (left, top, right, bottom) => keepClear.covers(left, top, right, bottom), // names keep clear of the interface
   hoverCard: () => store.settings.hoverCard,
   cardOpened: () => sheets.reset(),
   cardChosen: () => {
@@ -342,6 +347,7 @@ worldStrip.update();
 const model = new SatelliteModel(kit);
 const encModels = [new SatelliteModel(kit, false), new SatelliteModel(kit, false)]; // the two objects of a close approach
 const labels = new Labels(kit, sim, cloud);
+labels.underInterface = (left, top, right, bottom) => keepClear.covers(left, top, right, bottom);
 const trace = new HashTrace(sim);
 const site = new SiteMarker(globe.earth, kit); // the ground station / "you are here" marker
 const tiles = new EarthTiles(globe.earth); // detailed imagery streamed in when zoomed close
@@ -2766,6 +2772,7 @@ const MOON_DISTANCE = 384.4; // scene units
 const skyPoint = new THREE.Vector3(), skyRay = new THREE.Vector3();
 function updateSkyLabels(): void {
   const cam = kit.camera.position;
+  measure(skyLabels.values()); // each name's size, once, before any is moved this frame (keepClear.ts)
   const place = (name: string, direction: THREE.Vector3, distance: number, figure = false) => {
     let el = skyLabels.get(name);
     if (!el) {
@@ -2788,9 +2795,15 @@ function updateSkyLabels(): void {
     const blocked = b < 0 && b * b - (cam.lengthSq() - EARTH_RADIUS * EARTH_RADIUS) > 0; // the Earth is in the way
     const screen = !blocked ? toScreen(point) : null;
     el.style.display = screen ? '' : 'none';
-    if (screen) el.style.transform = figure
+    if (!screen) return;
+    el.style.transform = figure
       ? `translate(${screen.x.toFixed(1)}px, ${screen.y.toFixed(1)}px) translate(-50%, -50%)`
       : `translate(${(screen.x + 9).toFixed(1)}px, ${(screen.y - 7).toFixed(1)}px)`;
+    // A name that would lie over the interface (the status line, a capsule, the column) fades out
+    // until the sky has turned it clear (CANIS MAJOR once sat on the status line's words).
+    const size = nameSize(el);
+    const left = figure && size ? screen.x - size.w / 2 : screen.x + 9, top = figure && size ? screen.y - size.h / 2 : screen.y - 7;
+    el.classList.toggle('is-under', !!size && keepClear.covers(left, top, left + size.w, top + size.h));
   };
   place('Sun', globe.sunDirection, 0);
   for (const body of sky.bodies) place(body.name, body.direction, body.name === 'Moon' ? MOON_DISTANCE : 0);
@@ -2991,6 +3004,7 @@ function step(now: number): void {
   }
 
   uiHidden = document.body.classList.contains('ui-hidden');
+  keepClear.refresh(); // (only if the layout changed: before any name is placed this frame)
   if (places.away) {
     // Somewhere else in the solar system. Nothing of the Earth's is on screen, so none of its
     // machinery runs: no propagation, no screening, no globe. Only the clock, which is shared.

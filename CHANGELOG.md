@@ -35,6 +35,10 @@ and a new Cupola aboard the Space Station).
 - Times no longer end in a zero: "1 h" rather than "1 h 0 min", "2 h" rather than "2 h 0 m" in
   the launch countdowns and the age of the tracking data, and a monitor away from the Earth
   says a pass is "in the next 24 hours" rather than "in 24 h 0 min".
+- **Names step out of the way of the controls.** Constellation names (CANIS MAJOR on the
+  status line), satellite name tags and the names of worlds and craft away from the Earth no
+  longer lie over the status line, the time bar, the top capsules, the menu or a card: they
+  fade out there, and a world's name moves above its dot when it can.
 
 ## 1.0.3 - not yet released
 

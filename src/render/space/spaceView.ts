@@ -75,6 +75,7 @@ import { loadRovers, onRoversRefresh, roverPath } from '../../space/rovers.ts';
 import type { Body, BodyId, Craft, Vec } from '../../space/types.ts';
 import { easeIn, easeOut } from '../cameraRig.ts';
 import { buildModel, MODEL_REACH, modelBase } from '../satModels.ts';
+import { measure, nameSize } from '../nameSize.ts';
 import { GroundTiles } from '../tiles.ts';
 import { GUIDE_LAYER, type OtherView, type SceneKit } from '../scene.ts';
 import type { DomeLabel, DomeSolid } from '../dome.ts';
@@ -144,6 +145,8 @@ export interface SpaceHost {
   drift(): boolean;
   /** The tracker's globe's night-lights texture, once it is in (render/globe.ts; null: it failed): borrowed, never freed here. */
   earthNight(): Promise<THREE.Texture | null>;
+  /** Would a name in this box (screen pixels) lie over the interface? (ui/keepClear.ts) */
+  underInterface(left: number, top: number, right: number, bottom: number): boolean;
 }
 
 export const R = 6.371; // radius of a place's body, scene units (the Earth's in the tracker)
@@ -2391,6 +2394,7 @@ export class SpaceView {
     // A star is a direction: project a point along it between the near and far planes, which at
     // true scale move with the camera (from the whole system the near plane is far beyond 1,000 units).
     const sight = Math.sqrt(this.camera.near * this.camera.far);
+    measure(this.skyRoot.children as HTMLCollectionOf<HTMLElement>); // each name's size, once (render/nameSize.ts)
     for (const { tag, direction } of this.skyTags) {
       ray.copy(direction).applyQuaternion(this.frame);
       let visible = this.project(screen.copy(eye).addScaledVector(ray, sight), screen);
@@ -2402,7 +2406,11 @@ export class SpaceView {
         if (along > 0 && toBody.addScaledVector(ray, -along).length() < item.radius) visible = false;
       }
       tag.style.display = visible ? '' : 'none';
-      if (visible) tag.style.transform = `translate(${screen.x.toFixed(1)}px, ${screen.y.toFixed(1)}px) translate(-50%, -50%)`;
+      if (!visible) continue;
+      tag.style.transform = `translate(${screen.x.toFixed(1)}px, ${screen.y.toFixed(1)}px) translate(-50%, -50%)`;
+      // Over the interface (the status line, a capsule, the column)? It fades out, as in the tracker.
+      const size = nameSize(tag);
+      tag.classList.toggle('is-under', !!size && this.host.underInterface(screen.x - size.w / 2, screen.y - size.h / 2, screen.x + size.w / 2, screen.y + size.h / 2));
     }
   }
 
@@ -3245,15 +3253,19 @@ export class SpaceView {
       // the whole solar system); if that is taken too, this one goes without.
       let drop = Math.max(item.disc, item.marked ? this.markReach(item) : 0) + 5;
       const width = item.label.length * 6.5 + 16;
-      // (A name's box is `width` wide and 18 px tall, from `top` below the centre.)
-      const free = (top: number) => !taken.some((box) => Math.abs(box.x - x) < (box.w + width) / 2 && Math.abs(box.y - (y + top)) < 18)
+      // (A name's box is `width` wide and 18 px tall, from `top` below the centre.) Nor over the
+      // interface: a name that would lie on the status line or a capsule goes above its marker,
+      // or without (ui/keepClear.ts). The one being looked at only has to keep clear of that.
+      const under = (top: number) => this.host.underInterface(x - width / 2, y + top, x + width / 2, y + top + 18);
+      const free = (top: number) => !under(top) && !taken.some((box) => Math.abs(box.x - x) < (box.w + width) / 2 && Math.abs(box.y - (y + top)) < 18)
         && !globes.some(({ item: other, r }) => {
           if (other === item || other.rank > item.rank) return false;
           const dx = Math.max(0, Math.abs(other.sx - x) - width / 2), dy = Math.max(0, y + top - other.sy, other.sy - (y + top + 18));
           return dx * dx + dy * dy < r * r;
         });
-      if (visible && item !== focusItem && !free(drop)) {
-        if (free(-drop - 19)) drop = -drop - 19;
+      const fits = item === focusItem ? (top: number) => !under(top) : free;
+      if (visible && !fits(drop)) {
+        if (fits(-drop - 19)) drop = -drop - 19;
         else visible = false;
       }
       tag.classList.toggle('is-hidden', !visible);

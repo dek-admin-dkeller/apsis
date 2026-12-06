@@ -765,6 +765,14 @@ How the pieces fit:
   camera comes down to it, a card. Listed under "Landing sites" in a place's Explore panel.
 - **Constellation names** away from the tracker are the tracker's own (`host.figures()`,
   the same `.sky-label` style), behind the same "Sky names" switch.
+- **Names keep clear of the interface** (`ui/keepClear.ts`, 1.0.4): a constellation's name, a
+  satellite's name tag and a name in a space view fade out (`is-under`) where they would lie on
+  the status line, the time capsule, the top capsules, the column, an open sidebar or card, the
+  place caption or the browse bar ("CANIS MAJOR" sat on the status line). The boxes of those
+  parts are read only when the layout changes (a resize, a class on `<body>`, the end of a
+  transition in `#hud`, a part changing size); each frame is a few comparisons per name. A
+  name's size is measured once (`render/nameSize.ts`); a satellite's tag width is estimated
+  from its length. A space view's name tries above its marker before it goes.
 - **Zooming past the edge of a view** carries on into the next: the wheel, and on a phone a
   pinch that begins at the limit (`pastEdge` in `SpaceView`, `pastTheEdge` in `main.ts`).
 

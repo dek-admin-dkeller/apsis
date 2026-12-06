@@ -929,8 +929,10 @@ canvas.chart.square { height: auto; aspect-ratio: 1; max-width: 240px; margin: 0
 .sat-label { font: 500 12px var(--font-display); color: var(--text); }
 .sat-label.is-notable { color: #fff; font-size: 12px; }
 .sat-label.is-fresh { color: #9af2c2; font-weight: 600; } /* launched in the last three days (data/fresh.ts) */
-.sky-label { font: 400 12px var(--font-ui); font-style: normal; color: rgba(240, 228, 208, 0.72); }
+.sky-label { font: 400 12px var(--font-ui); font-style: normal; color: rgba(240, 228, 208, 0.72); transition: opacity 0.25s ease; }
 .sky-label::before { width: 6px; opacity: 0.45; }
+/* A name of the sky that would lie over the interface fades out until it is clear (ui/keepClear.ts). */
+#labels .is-under, #space-tags .is-under { opacity: 0; }
 
 #reticle { position: fixed; z-index: 10; left: 0; top: 0; width: 64px; height: 64px; margin: -32px 0 0 -32px; pointer-events: none; }
 #reticle::before, #reticle::after { content: ''; position: absolute; inset: 0; border-radius: 50%; }

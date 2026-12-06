@@ -58,6 +58,8 @@ export interface PlacesHost {
   drift(): boolean;
   /** The tracker's globe's night-lights texture, which the Earth wears in the other views too (Globe.nightLights). */
   earthNight(): Promise<THREE.Texture | null>;
+  /** Would a name in this box (screen pixels) lie over the interface? (ui/keepClear.ts) */
+  underInterface(left: number, top: number, right: number, bottom: number): boolean;
   /** The constellation figures: name and direction among the stars (Sky.constellations). */
   figures(): { name: string; direction: THREE.Vector3 }[];
   /** How well `query` matches any of `texts`, 0…1 (the search field's own scorer). */
@@ -319,6 +321,7 @@ export class Places {
       isPhone: host.isPhone,
       drift: host.drift,
       earthNight: host.earthNight,
+      underInterface: host.underInterface,
     });
     this.place = new SpaceView(host.kit, host.backdrop(), side(() => this.place));
     this.map = new SpaceView(host.kit, host.backdrop(), side(() => this.map));
