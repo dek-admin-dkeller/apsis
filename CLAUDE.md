@@ -1137,7 +1137,8 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
   name: every feature needs one). What's new is gone from the home page and, since 1.0.2, from About too (see "About and credits").
 - **The spacecraft row glides** by itself while on screen (26 px/s), pausing whenever a picture
   just ahead still has to be drawn (`plateDrawing`), and while pointed at, dragged, swiped or
-  wheeled (4 s); drag with the mouse; a slim track of its own replaces the scrollbar.
+  wheeled (4 s); drag with the mouse; a slim track of its own replaces the scrollbar. Its frame
+  loop runs only while it moves (`wakeGlide`; see "Performance notes").
 - **Scrolling** uses CSS scroll-driven animations (`animation-timeline: view()` / `scroll()`):
   the headline sinks back into the globe, headings rise, the screenshots tilt up, the big pieces
   lift in. Compositor only; nothing at all where unsupported or with reduce motion.
@@ -1603,6 +1604,14 @@ addresses, never a third party) whether a file has been published again, and tak
   renderer has sent them, and the other would keep stale points. The markers' buffers are still
   sent whole each frame: their positions and axes change every frame anyway.
 - Drag and zoom rates in Earth-centred views scale with altitude (`cameraRig.ts`).
+- **A frame loop runs only while something moves.** Every `requestAnimationFrame` loop outside
+  `main.ts`'s own starts when there is something to move and stops by itself when there is not
+  (the gallery's large model, the hash demo, the slides, the autopilot's recording). The home
+  page's glide ran every frame for as long as the page was open, paused or not, until 1.0.4: it
+  now wakes on a pointer leaving the row, the row coming into view, a picture drawn, and sleeps
+  on a timer through its rests (`wakeGlide` in `landing.ts`). Left as they are, each with an
+  end: the loading screen's readout (until loading is done), the dome's pump (only while an
+  operator is linked to a display).
 
 ## Verifying a change
 

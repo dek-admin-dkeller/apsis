@@ -39,6 +39,8 @@ and a new Cupola aboard the Space Station).
   status line), satellite name tags and the names of worlds and craft away from the Earth no
   longer lie over the status line, the time bar, the top capsules, the menu or a card: they
   fade out there, and a world's name moves above its dot when it can.
+- The home page no longer works on every frame while its row of spacecraft stands still: the
+  row's glide runs only while it moves, which saves power on a laptop left on that page.
 
 ## 1.0.3 - not yet released
 
