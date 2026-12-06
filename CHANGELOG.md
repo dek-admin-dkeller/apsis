@@ -14,6 +14,18 @@ Work towards **1.1.0**, planned for the next review at the Culp Planetarium. The
 numbered on the way (1.0.1 is the first); the live site stays at 1.0.0 until 1.1.0 goes out in one
 update.
 
+## 1.0.4 - not yet released
+
+The fourth step towards 1.1.0: what the 1.0.3 speed pass found and left, and three new things
+(satellite paths in the sky view, launch windows that keep clear of what is already in orbit,
+and a new Cupola aboard the Space Station).
+
+### Added
+
+### Changed
+
+### Fixed
+
 ## 1.0.3 - not yet released
 
 A new menu on a computer, the third step towards 1.1.0: the layout and where everything
