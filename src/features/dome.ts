@@ -1014,8 +1014,9 @@ export function installDome(app: App): void {
   const wait = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms));
 
   type Mode = 'off' | 'satellite' | 'ground';
-  interface StateMessage { k: 's'; dome: Partial<DomeSaved>; hold: boolean; cut: number; where: string; sat: number; fp: Mode; settings: Record<string, unknown> }
-  interface CamMessage { k: 'c'; w: string; t: number; sp: number; live: boolean; o: number[]; q: number[]; l: number[]; u: number[]; ride: boolean; free: boolean; x: boolean; f?: number; at: number }
+  /** `id` says which operator's page a message is from: a display follows one page only. */
+  interface StateMessage { id?: string; k: 's'; dome: Partial<DomeSaved>; hold: boolean; cut: number; where: string; sat: number; fp: Mode; settings: Record<string, unknown> }
+  interface CamMessage { id?: string; k: 'c'; w: string; t: number; sp: number; live: boolean; o: number[]; q: number[]; l: number[]; u: number[]; ride: boolean; free: boolean; x: boolean; f?: number; at: number }
 
   const fpMode = (): Mode => (app.ground() ? 'ground' : app.picture().free ? 'satellite' : 'off');
   /** The scene a "where" line names: '' the tracker (the far view of the Earth with no craft chosen is the same world). */
@@ -1033,6 +1034,13 @@ export function installDome(app: App): void {
 
   // ---- the operator's end
 
+  // A display follows ONE operator's page. Two pages linked with the same code (a second window
+  // or tab, a page left open on the dome computer, somebody else's laptop) each sent their own
+  // camera and their own Freeze, and the display obeyed both in turn: frozen by one and released
+  // by the other several times a second, its camera thrown between two views. On the dome that
+  // was a picture that kept starting to follow the operator and snapping back. Every message now
+  // says whose it is; the display follows the page that linked last and tells the other.
+  let myId = '';
   const lastTarget = new THREE.Vector3();
   const lastPlace = new THREE.Vector3();
   const moved = new THREE.Vector3();
@@ -1057,6 +1065,7 @@ export function installDome(app: App): void {
       const t = app.time(), sp = app.speed();
       offset.copy(picture.camera.position).sub(picture.target);
       link?.send({
+        id: myId,
         k: 'c', w: app.where(), t, sp, live: sp === 1 && Math.abs(t - Date.now()) < 1500,
         o: offset.toArray(), q: picture.camera.quaternion.toArray(), l: picture.target.toArray(), u: picture.camera.up.toArray(),
         ride: now - rodeAt < 300, free: !!picture.free, x: !!picture.other, f: picture.camera.fov,
@@ -1064,7 +1073,7 @@ export function installDome(app: App): void {
     }
     if (now - stateAt >= 250) {
       stateAt = now;
-      const state: StateMessage = { k: 's', dome: saved, hold, cut: cutCount, where: app.where(), sat: app.selected()?.noradId ?? 0, fp: fpMode(), settings: app.settings() as unknown as Record<string, unknown> };
+      const state: StateMessage = { id: myId, k: 's', dome: saved, hold, cut: cutCount, where: app.where(), sat: app.selected()?.noradId ?? 0, fp: fpMode(), settings: app.settings() as unknown as Record<string, unknown> };
       const text = JSON.stringify(state);
       if (text !== stateText || now - keyAt > 2000) {
         stateText = text;
@@ -1137,6 +1146,7 @@ export function installDome(app: App): void {
     role = 'operator';
     linkOpen = false;
     stateText = '';
+    myId = newCode() + newCode();
     linkGo.textContent = 'Unlink';
     linkInput.disabled = true;
     linkState.textContent = `Looking for dome display ${code}…`;
@@ -1161,6 +1171,12 @@ export function installDome(app: App): void {
         pace();
       },
       message: (data) => {
+        if (data.k === 'taken' && data.id !== myId) {
+          // Another page has linked to this display since this one did: the dome is that page's now.
+          unlink();
+          linkState.textContent = `Another Apsis window has linked to dome display ${code} and drives it now. Press Link to take the dome back.`;
+          return;
+        }
         if (data.k !== 'r') return;
         if (performance.now() - reloadAt < 4000) return; // the display is about to go: keep saying so
         const lag = Number(data.lag) > 2 ? `${data.lag}° behind` : '';
@@ -1208,6 +1224,38 @@ export function installDome(app: App): void {
 
   // ---- the display's end
 
+  let master: string | null = null; // the operator's page this display follows (its id); null: none yet
+  const ousted = new Set<string>(); // pages another page has taken the dome from
+  let toldAt = -1e9;
+  /**
+   * Is this message from the page the display follows? The page that linked last has the dome:
+   * a page not heard from before takes over (and comes in from black, like a first link); the
+   * one it took over from is ignored from then on, and told so. (Which is "last" is judged by
+   * when it is first heard here, not by its clock: two computers' clocks differ.)
+   */
+  function mine(data: Record<string, unknown>): boolean {
+    const id = typeof data.id === 'string' ? data.id : '';
+    if (id === master) return true;
+    if (ousted.has(id)) {
+      const now = performance.now();
+      if (now - toldAt > 1000) {
+        toldAt = now;
+        link?.send({ k: 'taken', id: master ?? '' });
+      }
+      return false;
+    }
+    if (master !== null) {
+      // Another page takes over: what the last one asked for (its view, its Freeze) is dropped.
+      ousted.add(master);
+      want = null;
+      camA = camB = null;
+      cutCount = -1;
+      arriving = true;
+      link?.send({ k: 'taken', id });
+    }
+    master = id;
+    return true;
+  }
   let want: StateMessage | null = null; // what the operator's page last said
   let camA: CamMessage | null = null; // the two newest camera messages: the picture is drawn between them
   let camB: CamMessage | null = null;
@@ -1341,9 +1389,12 @@ export function installDome(app: App): void {
         linkOpen = true;
         arriving = true;
         cutCount = -1;
+        master = null;
+        ousted.clear();
         plate.classList.add('is-linked');
       },
       message: (data) => {
+        if ((data.k === 'c' || data.k === 's') && !mine(data)) return;
         if (data.k === 'c') {
           camA = camB;
           camB = { ...(data as unknown as CamMessage), at: performance.now() };
