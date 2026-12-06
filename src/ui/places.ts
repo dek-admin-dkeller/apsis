@@ -698,6 +698,8 @@ export class Places {
 
   /** Told whenever where the visitor is (or is heading) changes: a phone's world strip follows it. */
   onWhere: (() => void) | null = null;
+  /** Called when one of this place's views is gone to (the column's "View" item shows which). */
+  onView: ((name: string) => void) | null = null;
 
   /** Where the visitor is, for the world strip: the kind of scene, its world, and on the solar system the world the camera is beside. */
   whereNow(): { spot: Spot; body: BodyId; beside: BodyId | null } {
@@ -973,7 +975,9 @@ export class Places {
     this.host.jumpToNow();
     this.here.classList.add('is-hidden');
     this.show(this.spot === 'place' && !this.host.isPhone() ? { kind: 'body', body: BODIES[this.hereBody] } : null);
-    this.view(this.spot).goView(this.spot === 'map' ? 'inner' : 'whole', this.host.time()); // the usual view: the first of the place's views
+    const usual = this.spot === 'map' ? 'inner' : 'whole'; // the first of the place's views
+    this.view(this.spot).goView(usual, this.host.time());
+    this.onView?.(usual);
     this.drawPath();
   }
 
@@ -982,6 +986,7 @@ export class Places {
     if (this.busy || this.spot === 'tracker') return;
     if (this.current?.focus) this.show(null);
     this.view(this.spot).goView(name, this.host.time());
+    this.onView?.(name);
     this.drawPath();
   }
 

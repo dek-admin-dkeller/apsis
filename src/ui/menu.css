@@ -363,6 +363,15 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   .rail .rail-btn.is-on .rail-pill { background: var(--text); color: var(--ink); }
   .rail .rail-btn.is-on .rail-name { font-weight: 700; }
   .rail .rail-view:active .rail-pill { background: var(--text); color: var(--ink); }
+  /* The views of the place: one item, and the list it opens under itself (ui/viewMenu.ts). The
+     list's height is animated through its grid row (0fr to 1fr): the one layout property that
+     moves in the menu, on a strip 80 px wide. */
+  .rail-views { flex: none; display: flex; flex-direction: column; width: 100%; }
+  .rail-view-list { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 200ms ease; }
+  .rail-views.is-open .rail-view-list { grid-template-rows: 1fr; }
+  .rail-view-inner { min-height: 0; overflow: hidden; margin: 0 8px; border-radius: 16px; background: rgba(255, 255, 255, 0.045); }
+  .rail-view-inner .rail-key { right: 4px; }
+  .rail-views.is-open .rail-view-top .rail-pill, .rail .rail-view.is-current .rail-pill { background: var(--lift); }
   .rail-name { white-space: nowrap; }
   .rail-sub { font: 500 12px/1.2 var(--font-ui); color: var(--muted); }
   .rail-key { position: absolute; top: 3px; right: 8px; min-width: 0; height: auto; padding: 0; background: none; color: #9a9da4; font: 500 12px/1 var(--font-ui); }
@@ -380,8 +389,8 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
     #hud > .rail { padding: 4px 0; }
   }
   @media (max-height: 800px) {
-    .rail .rail-view .rail-name { display: none; }
-    .rail .rail-view { padding: 4px 0; }
+    .rail-view-list .rail-view .rail-name { display: none; }
+    .rail-view-list .rail-view { padding: 4px 0; }
   }
 
   /* ---- the sidebar: joined to the column, as tall as it ---- */

@@ -326,44 +326,54 @@
           <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 9 4.5-9 4.5-9-4.5z"/><path d="m3 13.5 9 4.5 9-4.5"/></svg></span><span class="rail-name">Layers</span><kbd class="rail-key" aria-hidden="true">L</kbd>
         </button>
         <span class="rail-rule" aria-hidden="true"></span>
-        <button class="rail-view" data-view="1" title="Whole Earth (1)">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"/></svg></span><span class="rail-name">Earth</span><kbd class="rail-key" aria-hidden="true">1</kbd>
-        </button>
-        <button class="rail-view" data-view="2" title="Low-orbit swarm (2)">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><ellipse cx="12" cy="12" rx="9.5" ry="4.5" transform="rotate(-28 12 12)"/></svg></span><span class="rail-name">Low orbit</span><kbd class="rail-key" aria-hidden="true">2</kbd>
-        </button>
-        <button class="rail-view" data-view="3" title="Geostationary ring (3)">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9" stroke-dasharray="2 3.2"/></svg></span><span class="rail-name">GEO ring</span><kbd class="rail-key" aria-hidden="true">3</kbd>
-        </button>
-        <button class="rail-view" id="view-sky" title="Stand at the ground station and look up (4)">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg></span><span class="rail-name">Sky</span><kbd class="rail-key" aria-hidden="true">4</kbd>
-        </button>
-        <button class="rail-view" data-view="5" title="Earth with the Moon beyond it (5)">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></span><span class="rail-name">Moon</span><kbd class="rail-key" aria-hidden="true">5</kbd>
-        </button>
-        <!-- The same idea as the Earth's views, at any other world (ui/places.ts)… -->
-        <button class="rail-view" data-place-view="whole" title="The whole of it, from the sunlit side (1)">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/></svg></span><span class="rail-name">Whole</span><kbd class="rail-key" aria-hidden="true">1</kbd>
-        </button>
-        <button class="rail-view" data-place-view="close" title="Low over the ground (2)">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4M11 8.5v5M8.5 11h5"/></svg></span><span class="rail-name">Close</span><kbd class="rail-key" aria-hidden="true">2</kbd>
-        </button>
-        <button class="rail-view" data-place-view="night" title="The night side (3)">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></span><span class="rail-name">Night</span><kbd class="rail-key" aria-hidden="true">3</kbd>
-        </button>
-        <button class="rail-view" data-place-view="moons" title="Far enough back to see its moons (4)">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="14" r="5.5"/><circle cx="18" cy="7" r="2.5"/></svg></span><span class="rail-name">Moons</span><kbd class="rail-key" aria-hidden="true">4</kbd>
-        </button>
-        <!-- …and on the solar system itself. -->
-        <button class="rail-view" data-map-view="inner" title="The Sun and the four inner planets: the usual view (1)">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.4"/><circle cx="12" cy="12" r="8"/><circle cx="17.7" cy="6.3" r="1.5" fill="currentColor"/></svg></span><span class="rail-name">Inner</span><kbd class="rail-key" aria-hidden="true">1</kbd>
-        </button>
-        <button class="rail-view" data-map-view="whole" title="The whole solar system, out to Neptune (2)">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="9.5"/></svg></span><span class="rail-name">Whole</span><kbd class="rail-key" aria-hidden="true">2</kbd>
-        </button>
-        <button class="rail-view" data-map-view="above" title="Straight down on the planets' plane (3)">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16" rx="9" ry="4"/><path d="M12 3v9m-3-3 3 3 3-3"/></svg></span><span class="rail-name">Above</span><kbd class="rail-key" aria-hidden="true">3</kbd>
-        </button>
+        <!-- The views of this place: ONE item, showing the view the camera is in; pressing it opens the
+             place's views under it (ui/viewMenu.ts). The view buttons are the same ones as ever (their
+             ids, data attributes and listeners), and keys 1 to 5 work whether the list is open or not. -->
+        <div class="rail-views" id="rail-views">
+          <button class="rail-view rail-view-top" id="view-toggle" type="button" aria-expanded="false" aria-controls="view-list" title="The views of this place">
+            <span class="rail-pill" id="view-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5h4M16 5h4v4M20 15v4h-4M8 19H4v-4"/><circle cx="12" cy="12" r="2.6"/></svg></span><span class="rail-name" id="view-name">View</span>
+          </button>
+          <div class="rail-view-list" id="view-list" role="group" aria-label="Views of this place"><div class="rail-view-inner">
+            <button class="rail-view" data-view="1" title="Whole Earth (1)">
+              <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"/></svg></span><span class="rail-name">Earth</span><kbd class="rail-key" aria-hidden="true">1</kbd>
+            </button>
+            <button class="rail-view" data-view="2" title="Low-orbit swarm (2)">
+              <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><ellipse cx="12" cy="12" rx="9.5" ry="4.5" transform="rotate(-28 12 12)"/></svg></span><span class="rail-name">Low orbit</span><kbd class="rail-key" aria-hidden="true">2</kbd>
+            </button>
+            <button class="rail-view" data-view="3" title="Geostationary ring (3)">
+              <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9" stroke-dasharray="2 3.2"/></svg></span><span class="rail-name">GEO ring</span><kbd class="rail-key" aria-hidden="true">3</kbd>
+            </button>
+            <button class="rail-view" id="view-sky" title="Stand at the ground station and look up (4)">
+              <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg></span><span class="rail-name">Sky</span><kbd class="rail-key" aria-hidden="true">4</kbd>
+            </button>
+            <button class="rail-view" data-view="5" title="Earth with the Moon beyond it (5)">
+              <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></span><span class="rail-name">Moon</span><kbd class="rail-key" aria-hidden="true">5</kbd>
+            </button>
+            <!-- The same idea as the Earth's views, at any other world (ui/places.ts)… -->
+            <button class="rail-view" data-place-view="whole" title="The whole of it, from the sunlit side (1)">
+              <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/></svg></span><span class="rail-name">Whole</span><kbd class="rail-key" aria-hidden="true">1</kbd>
+            </button>
+            <button class="rail-view" data-place-view="close" title="Low over the ground (2)">
+              <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4M11 8.5v5M8.5 11h5"/></svg></span><span class="rail-name">Close</span><kbd class="rail-key" aria-hidden="true">2</kbd>
+            </button>
+            <button class="rail-view" data-place-view="night" title="The night side (3)">
+              <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></span><span class="rail-name">Night</span><kbd class="rail-key" aria-hidden="true">3</kbd>
+            </button>
+            <button class="rail-view" data-place-view="moons" title="Far enough back to see its moons (4)">
+              <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="14" r="5.5"/><circle cx="18" cy="7" r="2.5"/></svg></span><span class="rail-name">Moons</span><kbd class="rail-key" aria-hidden="true">4</kbd>
+            </button>
+            <!-- …and on the solar system itself. -->
+            <button class="rail-view" data-map-view="inner" title="The Sun and the four inner planets: the usual view (1)">
+              <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.4"/><circle cx="12" cy="12" r="8"/><circle cx="17.7" cy="6.3" r="1.5" fill="currentColor"/></svg></span><span class="rail-name">Inner</span><kbd class="rail-key" aria-hidden="true">1</kbd>
+            </button>
+            <button class="rail-view" data-map-view="whole" title="The whole solar system, out to Neptune (2)">
+              <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="9.5"/></svg></span><span class="rail-name">Whole</span><kbd class="rail-key" aria-hidden="true">2</kbd>
+            </button>
+            <button class="rail-view" data-map-view="above" title="Straight down on the planets' plane (3)">
+              <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16" rx="9" ry="4"/><path d="M12 3v9m-3-3 3 3 3-3"/></svg></span><span class="rail-name">Above</span><kbd class="rail-key" aria-hidden="true">3</kbd>
+            </button>
+          </div></div>
+        </div>
         <span class="rail-gap"></span>
         <!-- A phone's tab bar is Explore, Live, Tools, Layers and More: Monitor, Settings and Help open from More's sheet. -->
         <button class="rail-btn m-only" data-panel="more" id="m-more" aria-label="More: Monitor, Settings, Help">

@@ -86,6 +86,7 @@ import { CountryLabels } from './render/countryLabels.ts';
 import { thumbnail } from './ui/thumb.ts';
 import { clockBehind, TimeControls, type SimClock } from './ui/timeControls.ts';
 import { Sidebar } from './ui/sidebar.ts';
+import { ViewMenu } from './ui/viewMenu.ts';
 import type { PanelName } from './ui/app.ts';
 import { kindGroups } from './data/spacecraft.ts';
 import { Tour } from './ui/tour.ts';
@@ -158,6 +159,13 @@ let lastTraceAt = -Infinity;
 // ---------------------------------------------------------------- modules
 
 const canvas = $<HTMLCanvasElement>('scene');
+// The column's "View" item (ui/viewMenu.ts): it shows the view the camera is in until the camera is moved by hand.
+const viewMenu = new ViewMenu();
+if (!location.hash.includes('=')) viewMenu.mark('[data-view="1"]'); // the tracker opens in its usual view (a share link may open anywhere)
+// (Heard on the way down from the window: a scene's own listener may keep the event to itself.)
+for (const kind of ['pointerdown', 'wheel']) {
+  window.addEventListener(kind, (event) => { if (event.target === canvas) viewMenu.clear(); }, { capture: true, passive: true });
+}
 if (!document.createElement('canvas').getContext('webgl2')) {
   // No 3D graphics here at all: say so instead of sitting on the loading screen for ever.
   $('loading-status').textContent = 'This browser or device cannot show 3D graphics (WebGL 2 is switched off or unsupported).';
@@ -246,6 +254,7 @@ const places = new Places({
   hoverCard: () => store.settings.hoverCard,
   cardOpened: () => sheets.reset(),
   cardChosen: () => {
+    viewMenu.clear(); // the camera goes to what was chosen
     if (isPhone() && openPanelName !== null) openPanel(null); // one sheet at a time on a phone: the card, not the menu it was chosen from
   },
   figures: () => sky.constellations,
@@ -281,12 +290,26 @@ const worldStrip = new WorldStrip({
   up: () => (places.elsewhere ? places.back() : places.openSystem()),
   chosen: () => openPanel(null),
 });
+// A view of a world or of the solar system was chosen (its button, its key, the logo's reset, the path's last name).
+places.onView = (name) => viewMenu.mark(`[data-${places.atPlace ? 'place' : 'map'}-view='${name}']`);
 places.onWhere = () => {
   worldStrip.update();
   const where = places.whereNow();
   $('mp-about-name').textContent = `About ${where.spot === 'place' ? BODIES[where.body].name : 'this world'}`;
   showPanels(); // Explore and Monitor follow the place
+  // The views are this place's. When the place changes (this is called for every redraw of the
+  // path, so compare), the list closes, and the item shows a view only where arriving IS one: the
+  // solar system's usual view.
+  const key = `${where.spot} ${where.spot === 'place' ? where.body : ''} ${where.beside ?? ''}`;
+  if (key === viewPlace) return;
+  const first = viewPlace === '';
+  viewPlace = key;
+  if (first && where.spot === 'tracker') return; // the page opening at the Earth: its usual view is already on the item
+  viewMenu.setOpen(false);
+  if (where.spot === 'map' && !where.beside) viewMenu.mark("[data-map-view='inner']");
+  else viewMenu.clear();
 };
+let viewPlace = '';
 worldStrip.fillGrid($('system-worlds'));
 $('system-worlds-open').addEventListener('click', () => {
   const grid = $('system-worlds');
@@ -307,6 +330,7 @@ const constView = new ConstellationView(kit.eciGroup, globe.earth); // all orbit
 let constMembers: number[] = []; // object indices of the constellation on show
 const fp = new FirstPersonView(kit, canvas, () => {
   // back from a ride-along or sky view: the ordinary camera and the 3D model take over again
+  viewMenu.clear();
   model.enabled = store.settings.model && !encPanel.isOpen;
   if (document.body.classList.contains('sky-immersive')) {
     document.body.classList.remove('sky-immersive'); // the phone's full-screen sky view puts the interface back
@@ -911,6 +935,7 @@ function skyView(): void {
   if (fp.mode === 'ground') return fp.exit();
   if (encPanel.isOpen) closeEncounter(true);
   fp.enterGround(observer);
+  viewMenu.mark('#view-sky');
 }
 $('view-sky').addEventListener('click', skyView);
 
@@ -1177,6 +1202,7 @@ function homeView(): THREE.Vector3 {
 
 function preset(which: number): void {
   if (fp.mode !== 'off') fp.exit();
+  viewMenu.mark(`[data-view="${which}"]`);
   rig.follow = false;
   inspector.setLock(false);
   const { sun, side, up } = sunFrame();
@@ -2301,7 +2327,7 @@ const cinema = new Cinema({
 let overviewFacts: OverviewFacts | null = null; // worked out once per catalogue
 const spaceTour = new SpaceTour({
   earth: () => places.visit('earth'),
-  system: () => places.visitSystem().then(() => places.goView('whole')), // the tour's words there are about every planet: the whole of it, not the usual inner view
+  system: () => places.visitSystem().then(() => void places.goView('whole')), // the tour's words there are about every planet: the whole of it, not the usual inner view
   moving: () => places.moving || (!places.elsewhere && rig.flying), // (the tracker's camera is not updated while away: its flight would never end)
   earthView: (name) => {
     if (!places.elsewhere) preset(name === 'geo' ? 3 : 1);
