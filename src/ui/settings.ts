@@ -53,6 +53,7 @@ export interface Settings {
   boundaries: boolean; // the IAU's constellation boundaries (render/sky.ts)
   planets: boolean;
   skyLabels: boolean;
+  skyPaths: boolean; // in the sky view: a streak behind every satellite above the horizon, and the selected one's whole pass (features/skyPaths.ts)
   // units and interface
   units: Units; // kilometres or miles, for every distance and speed shown
   clockZone: ClockZone; // times shown in the browser's local time or in UTC
@@ -111,6 +112,7 @@ const DEFAULTS: Settings = {
   boundaries: false,
   planets: true,
   skyLabels: true,
+  skyPaths: false,
   units: 'metric',
   clockZone: 'local',
   defaults: 2,

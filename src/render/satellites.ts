@@ -233,6 +233,13 @@ export class SatelliteCloud {
     this.attrSize.needsUpdate = true;
   }
 
+  /** The colour object `index` is drawn in right now (linear, highlighting included), into `out`. */
+  colorOf(index: number, out: THREE.Color): THREE.Color {
+    const colors = this.attrColor?.array as Float32Array | undefined;
+    if (!colors || index * 3 + 2 >= colors.length) return out.setRGB(0.8, 0.8, 0.8);
+    return out.setRGB(colors[index * 3], colors[index * 3 + 1], colors[index * 3 + 2]);
+  }
+
   setPointSize(scale: number): void {
     this.material.uniforms.uSize.value = scale;
   }

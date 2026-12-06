@@ -1,0 +1,35 @@
+/* Satellite paths in the sky view (features/skyPaths.ts): the quick switch in the sky view's
+   banner, the faint button over a phone's full-screen sky, and the times along a pass. */
+
+.fp-paths { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.fp-paths svg,
+.sky-paths-open svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.fp-paths svg circle,
+.sky-paths-open svg circle { fill: currentColor; stroke: none; }
+/* On: the selected look (white, dark text), as "Use phone motion" when it is on. */
+body .fp-paths[aria-pressed='true'] { color: var(--ink); border-color: transparent; background: var(--text); }
+
+/* A phone's full-screen sky: beside the eye of "Visible tonight" (right 62 px) and the cross
+   (right 12 px), with their look (render/firstPerson.css, features/tonight.css). */
+.sky-paths-open {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: 112px;
+  z-index: 21;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(8, 12, 20, 0.45);
+  color: var(--text);
+  opacity: 0.42;
+}
+.sky-paths-open svg { width: 19px; height: 19px; }
+.sky-paths-open[aria-pressed='true'] { border-color: transparent; background: var(--text); color: var(--ink); }
+.sky-paths-open:active { opacity: 0.9; }
+
+/* Rise, highest point and set: names in the sky, a little brighter than the stars' names. */
+.sky-label.sky-pass-label { color: rgba(240, 242, 246, 0.86); font-variant-numeric: tabular-nums; }
