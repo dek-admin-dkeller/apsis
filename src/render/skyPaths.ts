@@ -23,8 +23,8 @@
 import * as THREE from 'three';
 import type { Eye, PassArc, TrailReply } from '../data/skyPaths.ts';
 
-/** The horizon cut and the light, shared by both shaders. */
-const SKY = /* glsl */ `
+/** The horizon cut and the light, shared by both shaders (and the launch window's arc in the sky view, render/windowView.ts). */
+export const SKY = /* glsl */ `
   uniform vec3 uEye;  // the sky view's eye, in the Earth mesh's axes
   uniform vec3 uUp;   // its vertical
   // How much of a point's light is drawn for its height above the horizon (0: below it, cut).
