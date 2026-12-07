@@ -74,12 +74,22 @@ const RIDE_FOV = 55;
  * windscreen, the Earth below it, the sky above.
  */
 const DECK_TIP_DEG = 25;
+/**
+ * In the Cupola, how far above the dome's front rim the view straight down is placed: about where
+ * a seated audience looks. With the dome's top straight down (until Dec 2026) the Cupola, nearly
+ * all window, filled the whole dome with the Earth "in every direction", which the owner found did
+ * not look good. Now the Earth is in front of the audience, the dome's top and back look up into
+ * the Cupola's skirt and Node 3, and its sides fall on the frames and the closeout panels.
+ */
+const CUPOLA_NADIR_DEG = 35;
 
 /**
  * How the dome is turned inside a cabin (DomePicture.cabin: which, and its axes in the scene).
  * The cabin is fixed to the audience's seats, so it is the cabin, not the sky, that decides:
- *  - Cupola: the dome's top is straight down at the Earth, as the real Cupola faces; its front
- *    is where the dome's camera faces (dragging on the operator's screen turns the Cupola round).
+ *  - Cupola: straight down at the Earth is CUPOLA_NADIR_DEG above the dome's front rim, where the
+ *    audience looks; the dome's top leans from there towards where the camera faces, so the
+ *    station's inside is over and behind the audience (dragging on the operator's screen turns
+ *    the Cupola round).
  *  - Flight deck: the dome's top is the cabin's roof tipped DECK_TIP_DEG towards where the
  *    camera faces: the windscreen in front of the audience, the overhead windows above them.
  * Looking straight down (the Cupola's natural look) the line of sight has no heading, so the top
@@ -94,9 +104,18 @@ function cabinAim(cabin: NonNullable<DomePicture['cabin']>, look: THREE.Vector3,
   const ahead = flat(look).addScaledVector(flat(screenUp), -Math.sign(look.dot(roof)));
   if (ahead.lengthSq() < 1e-8) ahead.copy(flat(cabin.forward));
   ahead.normalize();
-  const tip = THREE.MathUtils.degToRad(DECK_TIP_DEG);
-  const top = cabin.kind === 'cupola' ? roof.clone().negate() : roof.clone().multiplyScalar(Math.cos(tip)).addScaledVector(ahead, Math.sin(tip));
-  const front = ahead.clone().addScaledVector(top, -ahead.dot(top)).normalize();
+  let top: THREE.Vector3, front: THREE.Vector3;
+  if (cabin.kind === 'cupola') {
+    // Along the dome's front meridian, cos(e)·front + sin(e)·top is straight down at e = CUPOLA_NADIR_DEG.
+    const e = THREE.MathUtils.degToRad(CUPOLA_NADIR_DEG);
+    const down = roof.clone().negate();
+    top = down.clone().multiplyScalar(Math.sin(e)).addScaledVector(ahead, Math.cos(e));
+    front = down.clone().multiplyScalar(Math.cos(e)).addScaledVector(ahead, -Math.sin(e));
+  } else {
+    const tip = THREE.MathUtils.degToRad(DECK_TIP_DEG);
+    top = roof.clone().multiplyScalar(Math.cos(tip)).addScaledVector(ahead, Math.sin(tip));
+    front = ahead.clone().addScaledVector(top, -ahead.dot(top)).normalize();
+  }
   const tilt = THREE.MathUtils.degToRad(tiltDeg);
   return {
     kind: 'horizon',

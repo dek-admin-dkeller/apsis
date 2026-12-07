@@ -2170,7 +2170,11 @@ dome, and a view from the Sun (built, then taken out in 1.0.2: the owner did not
   not the least realistic at the working session, and it was removed. `load()` drops an old
   `inside`; `Settings` moves it to `cabin` once ('none' → open).
   - `cabinAim()` turns the dome to the cabin (`picture.cabin`: kind and the cabin's axes):
-    in the Cupola the dome's top is straight DOWN (minus the roof); on the flight deck its top
+    in the Cupola straight down is `CUPOLA_NADIR_DEG` (35°) above the dome's front rim, where
+    the audience looks, and the dome's top leans from there towards the heading, so the skirt,
+    the hatch and Node 3 are over and behind the audience (Dec 2026: with the top straight
+    DOWN the Cupola, nearly all window, filled the whole dome with the Earth, which the owner
+    found did not look good on the dome); on the flight deck its top
     is the deck's roof tipped `DECK_TIP_DEG` (25°) towards the heading, so the horizon, which
     stands `DECK_HORIZON_ABOVE` (10°) over the deck's line of sight, is about 35° above the
     front rim at ANY height. The heading is the operator's look made level in the cabin (or,

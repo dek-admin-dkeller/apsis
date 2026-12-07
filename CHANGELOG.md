@@ -34,6 +34,10 @@ The app's About links here.
   dim and then fade away like everywhere else, so the view out of the window clears; any
   movement brings them back. The hover card over an object now fades with them, and once
   everything has faded the mouse pointer is hidden too.
+- **The Cupola on the dome.** Riding along in the Cupola, the dome no longer fills with the Earth
+  in every direction: the Earth through the windows is in front of the audience, and the
+  Cupola's frames, its panelled skirt and the station beyond the hatch are above and behind
+  them. The flat screen is unchanged.
 - **The time capsule rests a little smaller.** On a computer, while it is not pointed at, the
   time capsule at the bottom is drawn slightly smaller, and grows back slowly and smoothly when
   the pointer reaches it. (For a short while the top capsules and the menu column did the same;
