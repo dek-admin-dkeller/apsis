@@ -11,6 +11,15 @@ The app's About links here.
 
 ### Added
 
+- **Launch windows in the picture:** a window being screened is drawn as it is worked out, the
+  planner's (Tools, Launch windows) or the open launch card's. At the Earth each lift-off
+  minute's climb strokes out from the pad as it is done, in blue when open, grey when closed and
+  red for a crewed station; a faint line runs through the rockets at the moment being checked,
+  and each closest approach shows once when it is reached. The chosen minute is brighter, with
+  its closest approaches as white points. In the sky view the climb's arc draws itself from
+  where it rises, with a tick for each minute and when it appears, is highest and leaves the
+  sky. One line under the strip counts the lift-off times and the objects in reach. Any minute
+  of the planner's strip can now be chosen to see it; Watch this launch is for an open one.
 - **Settings → Display → Interface:** the size of the menus, the cards and the time bar on a
   computer, at 90, 100, 115 or 130 %, for a large or a small screen. The picture and the names
   in it keep their size.
