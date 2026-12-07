@@ -59,7 +59,7 @@ export function paint(size: number, draw: Painter): THREE.CanvasTexture {
  * between neighbouring pixels becomes the direction the surface appears to face, so the
  * lighting shows wrinkles and seams that are not there in the geometry.
  */
-function relief(size: number, strength: number, draw: Painter): THREE.CanvasTexture {
+export function relief(size: number, strength: number, draw: Painter): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;

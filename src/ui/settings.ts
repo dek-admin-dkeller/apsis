@@ -6,6 +6,7 @@
  * remembered in localStorage.
  */
 
+import type { CabinKind } from '../render/cabins/cabinPass.ts';
 import type { ColorMode } from '../render/satellites.ts';
 import type { Quality } from '../render/scene.ts';
 import { $, type ClockZone, type Units } from './dom.ts';
@@ -62,6 +63,7 @@ export interface Settings {
    */
   defaults: number;
   hoverCard: boolean; // the small card that appears when pointing at an object
+  cabin: CabinKind; // what a ride-along looks out of: nothing in the way, the Cupola, a flight deck (render/firstPerson.ts)
   landing: boolean; // the welcome page shown when the site opens
   // rendering
   glass: boolean;
@@ -115,6 +117,7 @@ const DEFAULTS: Settings = {
   clockZone: 'local',
   defaults: 2,
   hoverCard: true,
+  cabin: 'cupola',
   landing: true,
   glass: true,
   quietUi: true,
@@ -145,6 +148,16 @@ export class SettingsStore {
     // ever chose it (every setting is saved, chosen or not). Move those to local time once;
     // choosing UTC afterwards sticks, because the save then carries `defaults: 2`.
     if (saved.defaults === undefined) delete saved.clockZone;
+    // The cabin was the dome page's choice until 1.0.4 ("Looking out of", kept with the dome's
+    // calibration): the first time, take it from there so a planetarium keeps what it had.
+    if (saved.cabin === undefined) {
+      try {
+        const inside = (JSON.parse(localStorage.getItem('apsis.dome') ?? '{}') as { inside?: string }).inside;
+        if (inside === 'none') saved.cabin = 'open';
+        else if (inside === 'deck') saved.cabin = 'deck';
+      } catch { /* nothing to take over */ }
+    }
+    if (saved.cabin !== 'open' && saved.cabin !== 'cupola' && saved.cabin !== 'deck') delete saved.cabin;
     this.settings = { ...DEFAULTS, ...saved, defaults: DEFAULTS.defaults };
 
     for (const group of this.groups) {

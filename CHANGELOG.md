@@ -22,9 +22,31 @@ and a new Cupola aboard the Space Station).
 
 ### Added
 
+- **The view out of a spacecraft, on every screen.** Riding along, a flipper in the banner (or
+  the B key) chooses what you look out of: Open (nothing in the way, as before), the Space
+  Station's Cupola (straight down at the Earth through its seven windows) or a flight deck like
+  the Space Shuttle's (the horizon ahead in the windscreen). The choice is remembered, and a
+  dome shows the same.
+- **Cabins modelled in 3D at their real size**, lit by the Earth below, the Sun through a window
+  when it is in one, and the cabin's own lamps and screens. The Cupola follows ESA's figures:
+  an 80 cm round window and six trapezoid windows in machined frames with bolts, the shutters
+  outside, handrails, and the robotic workstation with its two laptops and hand controllers.
+
 ### Changed
 
+- **The Earth from low orbit looks like the real thing.** Riding along below 1,500 km the
+  ground has its clouds again (the sharp close-up ground had hidden them), with their shadows,
+  the blue of the air thickening into a bright limb at the horizon, the Sun's glint on the sea
+  and city lights in points at night, and the picture is exposed for the bright Earth as
+  footage from orbit is. It was dark, flat and cloudless.
+- **The dome's cabins are the same 3D models**, drawn by each of the dome's cameras, in place of
+  the painted ones. The dome page's "Looking out of" is gone: the dome looks out of whatever
+  the ride-along does. The "Aboard a spacecraft" buttons stay.
+
 ### Fixed
+
+- **Riding along, the craft's own parts no longer float in the view.** The Space Station's other
+  catalogued pieces and the ships docked to it showed as glowing dots and names round the eye.
 
 ## 1.0.3 - not yet released
 

@@ -32,6 +32,11 @@
 }
 .fp-readout:empty { display: none; }
 .fp-exit, .fp-motion, .fp-north { flex: none; }
+/* Riding along: what the view is out of (open, Cupola, flight deck). The app's own segmented
+   control (style.css, menu.css): the chosen one raised, the others grow a little under the pointer. */
+.fp-cabins { flex: none; }
+/* Inside a cabin, name tags would float over its walls (main.ts sets the class while one is drawn). */
+body.in-cabin #labels { visibility: hidden; }
 .fp-note { font-size: 12px; color: var(--accent); white-space: normal; max-width: 34ch; }
 .fp-note:empty { display: none; }
 .fp-motion[aria-pressed='true'] { color: var(--cyan); border-color: rgba(90, 162, 255, 0.5); background: rgba(90, 162, 255, 0.1); }
@@ -91,6 +96,12 @@ body.first-person #scene:active { cursor: grabbing; }
   .fp-hint, .fp-readout { display: none; }
   .fp-banner .btn { min-height: 32px; height: 32px; padding: 0 10px; border-radius: 16px; font-size: 12px; }
   .fp-note { max-width: none; font-size: 12px; }
+  /* Riding along the flipper is a second line of the banner, the full width of it: the name and
+     Exit on the first. Each choice is a full finger's height. */
+  .fp-banner.is-ride { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; width: min(100vw - 20px, 360px); padding: 4px; border-radius: 22px; }
+  .fp-banner.is-ride .fp-text { flex: 1 1 0; padding-left: 10px; }
+  .fp-banner.is-ride .fp-cabins { order: 2; flex: 1 0 100%; padding: 2px; }
+  .fp-banner.is-ride .fp-cabins button { min-height: 40px; padding: 0 8px; font-size: 13px; }
 }
 
 /* ---- phone: the sky view fills the screen -----------------------------------------------

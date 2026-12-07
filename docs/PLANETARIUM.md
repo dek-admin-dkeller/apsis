@@ -221,6 +221,26 @@ Verified so far: in a browser on a laptop, not on any dome.
 - Next for this view: other craft's real windows (a Dragon's, Tiangong's), a flight between
   worlds seen from a ship, and steering it.
 
+### Changed after the first working session (1.0.4)
+
+- **The cabins are real models now, and the choice is the ride-along's.** At the dome the
+  painted Cupola "didn't look the slightest bit realistic", the Earth below looked wrong and
+  everything was too dark. The cabins are now modelled in 3D at their real size (the Cupola from
+  ESA's figures: an 80 cm top window and six trapezoid windows in machined frames with bolts,
+  shutters outside, handrails, the robotic workstation with its two laptops and hand
+  controllers; a flight deck like the Space Shuttle's) and drawn by each of the dome's six
+  cameras with the rest of the picture, lit by the Earth below, the Sun through a window when it
+  is in one, and the cabin's own lamps and screens. The dome page's "Looking out of" is gone:
+  the operator chooses on the ride-along's own banner (or with B) on any screen, and the dome
+  shows the same. The "Aboard a spacecraft" buttons stay.
+- **The Earth from low orbit** has its clouds again (the close-up ground had hidden them), with
+  their shadows, the blue of the air and the bright limb, the Sun's glint on the sea and city
+  lights in points at night; the picture is exposed for the bright Earth, as footage from orbit is.
+- To try at the dome: the Cupola straight overhead from tilted seats; the brightness of the
+  cabin under the real projectors (the exposure is in `main.ts`, `RIDE_EXPOSURE_DAY` and
+  `RIDE_EXPOSURE_NIGHT`); the frame rate of the dome's computer with a cabin (each of the
+  dome's cameras draws it).
+
 ### Added in 1.0.2, for the review in the week of 7 Dec
 
 - **Reload the dome.** While the dome computer is linked, **Reload the dome** sits beside Unlink

@@ -33,6 +33,7 @@ import { CameraRig, easeIn, easeOut } from './render/cameraRig.ts';
 import { ConjunctionMarkers } from './render/conjunctionMarkers.ts';
 import { ConstellationView } from './render/constellation.ts';
 import { EncounterViz, type EncounterFrame } from './render/encounterViz.ts';
+import { CabinView } from './render/cabins/cabinPass.ts';
 import { FirstPersonView } from './render/firstPerson.ts';
 import { GeoOverlay } from './render/geoOverlay.ts';
 import { createGlobe } from './render/globe.ts';
@@ -49,6 +50,7 @@ import { auText, farText, Places } from './ui/places.ts';
 import { matchScore } from './ui/searchMatch.ts';
 import type { Pose } from './render/space/spaceView.ts';
 import { EarthTiles } from './render/tiles.ts';
+import { OrbitAir } from './render/orbitAir.ts';
 import { TOGETHER_KM_S } from './hashing/conjunction.ts';
 import { AheadPanel } from './ui/ahead.ts';
 import { Cinema } from './ui/cinema.ts';
@@ -359,6 +361,11 @@ const fp = new FirstPersonView(kit, canvas, () => {
     for (const run of skyHooks) run(false);
   }
 });
+// Riding along: the cabin round the eye (its own pass, in metres) and the air and clouds of low orbit over the ground tiles.
+const cabinView = new CabinView();
+const orbitAir = new OrbitAir(globe.earth);
+const drawCabin = (renderer: THREE.WebGLRenderer, view: THREE.Camera) => cabinView.draw(renderer, view);
+fp.onCabin = (kind) => store.set('cabin', kind);
 const watch = new Watchlist(sim, (sat) => select(sat), () => {
   labels.setPinned(watch.indices());
   if (selected) inspector.setStarred(watch.has(selected));
@@ -451,7 +458,8 @@ function applySettings(s: Settings, changed: keyof Settings | null): void {
   orbit.enabled = s.orbitPath;
   track.trackOn = s.groundTrack;
   track.footprintOn = s.footprint;
-  model.enabled = s.model && !encPanel.isOpen;
+  model.enabled = s.model && !encPanel.isOpen && fp.mode !== 'satellite'; // riding along, the camera is inside it
+  fp.setCabin(s.cabin);
   rig.autoOrbit = s.autoOrbit;
   rig.earthDrift = s.earthDrift;
   document.body.classList.toggle('quiet-ui', s.quietUi);
@@ -982,6 +990,40 @@ function rideAlong(): void {
   if (!selected) return;
   model.enabled = false; // the camera is inside it
   fp.enterSatellite(selected.name);
+}
+
+/**
+ * How a ride-along is exposed: as footage from orbit is, for the bright Earth below, more on
+ * the night side (city lights, the cabin's own lamps). Against the app's usual picture
+ * (no exposure at all) the Earth from the Space Station looked dull and dark.
+ */
+const RIDE_EXPOSURE_DAY = 1.5;
+const RIDE_EXPOSURE_NIGHT = 2.3;
+/** Riding along, what is this close is part of the craft (the eye is 1 km above it: firstPerson.ts, SATELLITE_NUDGE). */
+const RIDE_HIDE_KM = 3;
+let rideLight = 0; // 0 … 1: how far the ride-along's exposure has come in (eased both ways)
+let rideExposure = RIDE_EXPOSURE_DAY;
+
+/** Every frame: the cabin round the eye, the air and clouds of low orbit, and the exposure, while riding along. */
+function updateRide(dt: number): void {
+  const ride = places.away ? null : fp.rideFrame;
+  const kind = fp.cabinKind;
+  if (ride && kind !== cabinView.cabin) cabinView.setKind(kind); // built the first time it is asked for
+  cabinView.update(!!ride && kind !== 'open', ride, ride?.position ?? null, globe.sunDirection);
+  kit.setOverlay(cabinView.active ? drawCabin : null);
+  if (document.body.classList.contains('in-cabin') !== cabinView.active) document.body.classList.toggle('in-cabin', cabinView.active); // no name tags over the cabin
+  // The craft ridden and what is docked to it are all round the eye: no dots or names for them.
+  cloud.hideNear(ride ? RIDE_HIDE_KM : 0);
+  labels.hideWithinKm = ride ? RIDE_HIDE_KM : 0;
+  orbitAir.update(!!ride && tiles.enabled, kit.camera.position, globe.sunDirection, dt);
+  tiles.setOrbit(orbitAir.amount);
+  // The ground below in daylight (the Sun's height there) or not: between the two through dusk.
+  const below = ride ? ride.position.clone().normalize().dot(globe.sunDirection) : 1;
+  const want = THREE.MathUtils.lerp(RIDE_EXPOSURE_NIGHT, RIDE_EXPOSURE_DAY, THREE.MathUtils.smoothstep(below, -0.25, 0.05));
+  rideExposure += (want - rideExposure) * Math.min(1, dt / 2.5);
+  rideLight += ((ride ? 1 : 0) - rideLight) * Math.min(1, dt * 2.5);
+  if (!ride && rideLight < 0.01) rideLight = 0;
+  kit.setExposure(rideLight > 0 ? 1 + (rideExposure - 1) * rideLight : null);
 }
 
 /** Sky view: stand at the ground station and watch the objects cross overhead. */
@@ -2557,6 +2599,7 @@ window.addEventListener('keydown', (event) => {
     case '4': skyView(); break;
     case '5': preset(5); break;
     case 'v': rideAlong(); break;
+    case 'b': if (fp.mode === 'satellite') fp.cycleCabin(); break;
     case 's': if (selected) watch.toggle(selected); break;
     case 'o': togglePanel('objects'); break;
     case 'l': togglePanel('layers'); break;
@@ -3000,6 +3043,7 @@ function step(now: number): void {
     if (!uiHidden) updatePlaceStatus(realSeconds);
     updateRest(now);
     timeControls.render();
+    if (rideLight > 0) updateRide(dt); // a ride-along's exposure, let go of
     frameCount++;
     kit.render();
     if (wantShot) {
@@ -3037,6 +3081,7 @@ function step(now: number): void {
   site.update(realSeconds);
   aurora.update(realSeconds, globe.sunDirection);
   tiles.update(kit.camera, globe.sunDirection, realSeconds, dt, () => rig.destination, clock.paused ? 0 : Math.abs(clock.speed));
+  updateRide(dt);
   constView.update(clock.time, realSeconds, constMembers.length, (i, out) => sim.getPosition(constMembers[i], out));
   if (!uiHidden) constPanel.frame(realSeconds);
   if (!uiHidden) watch.frame(realSeconds);
@@ -3210,6 +3255,10 @@ const app: App = {
     // to turn about, and a world at the origin must not be entered.
     const floorOf = (scene: THREE.Scene) => (scene === kit.scene ? EARTH_RADIUS * 1.015 : places.floorOf(scene));
     picture.free = picture.scene === kit.scene && fp.mode !== 'off';
+    // Inside a cabin the dome is turned the way the cabin faces (features/dome.ts).
+    const ride = fp.rideFrame;
+    const cabin = fp.cabinKind;
+    picture.cabin = cabinView.active && ride && cabin !== 'open' ? { kind: cabin, forward: ride.forward, up: ride.up } : null;
     picture.floor = floorOf(picture.scene);
     if (picture.other) picture.other.floor = floorOf(picture.other.scene);
     // …and what else is solid, which its camera goes round: in the tracker the Earth, the Moon

@@ -187,7 +187,9 @@ src/render/                 space/spaceView + space/bodyMesh (the scenes away fr
                             (the point cloud, colour modes, highlighting, picking), satModels + modelParts + observatoryModels +
                             deepModels + planetaryModels + constellationModels + vehicleModels + rocketModels + missionModels + planetMissionModels + historicModels + fleetModels (127 procedural models: see "3D models"; satModels also holds the
                             previews, thumbnails), prewarm (models built in idle slices from the home page), cameraRig (fly-to, object focus, Earth drift), firstPerson (ride-along,
-                            sky view, phone motion), orbitLine, groundTrack, encounterViz (close-approach drawing),
+                            sky view, phone motion), cabins/ (the ride-along's cabins in a pass of their own, in metres:
+                            cabinPass, cabinKit, cupola, flightDeck), orbitAir (the air and clouds seen from low orbit;
+                            see "Ride-along cabins"), orbitLine, groundTrack, encounterViz (close-approach drawing),
                             conjunctionMarkers, gridViz, constellation (orbits + coverage map), siteMarker, padMarkers
 src/space/                  the sky's maths (see "The real sky"): stars (the star file, precession, colour, figures,
                             boundaries), skyBodies (the Sun, Moon and planets in the Earth's sky); and
@@ -1966,32 +1968,26 @@ dome, and a view from the Sun (built, then taken out in 1.0.2: the owner did not
 - **A first-person view is always a cut** (`picture.free` changing): the calm camera otherwise
   swooped from orbit down to the ground station.
 - **Aboard a spacecraft** (`aboard()` in `features/dome.ts`): go to the Earth, select the craft by
-  catalogue number (25544, 48274, 20580, or the selection) and switch the ride-along on. While
-  a ride-along runs (`picture.free`, no ground station) "Looking out of" (`DomeSaved.inside`)
-  chooses a cabin, which is two things: how the dome is turned (`cabinAim()`), and a painting
-  of the inside laid over the picture by the fisheye pass (`cabin()` in the shader, `uCabin`).
-  - **Cupola** (1): the dome's top is straight DOWN at the Earth. One round window out to 23°
-    from the top, six trapezoid windows from 29° to 74° with a strut every 60° (the real
-    Cupola: an 80 cm top window, six side windows, about 2.95 m across), a bolt ring, the
-    flange, the module's wall, and the robotic workstation's two screens behind the audience.
-  - **Flight deck** (2), laid out like the Space Shuttle's: six forward windows with a centre
-    post, two overhead, two aft, the glare shield and eight displays under the windscreen,
-    rows of lights on the overhead panel. Heads up, nose along the flight path, and the top
-    tipped forward so the Earth's horizon ahead is `DECK_HORIZON_DEG` (27°) above the front rim
-    at ANY height (the lean is 90 + 27 − the Earth's angular radius).
-  - Everything is laid out in degrees on the dome (angle off the top, azimuth from the front,
-    turned with `spinDeg`); each pane is a rounded box whose signed distance gives the seal,
-    the retaining ring and the body. The cabin is lit by twelve capped samples of the view, so
-    it brightens over the day side and one bright dot cannot make it flicker. It is painted,
-    not modelled; names are left off these views; lights are kept under 0.12 for the bloom.
-  - `cabinAim` undoes the tilt the renderer adds to a level-horizon aim: a cabin is painted on
-    the dome itself. Checked at tilt 0 and 23: the horizon stays in the windscreen.
+  catalogue number (25544, 48274, 20580, or the selection) and switch the ride-along on. What
+  the audience looks out of is chosen in the ride-along itself and the dome MIRRORS it (since
+  1.0.4: see "Ride-along cabins and the Earth from low orbit"); the dome's page has no cabin
+  choice of its own. Until 1.0.4 the dome's cabin was a painting laid over its picture by the
+  fisheye pass (`uCabin`, `DomeSaved.inside`, `DECK_HORIZON_DEG`); the owner found it flat and
+  not the least realistic at the working session, and it was removed. `load()` drops an old
+  `inside`; `Settings` moves it to `cabin` once ('none' → open).
+  - `cabinAim()` turns the dome to the cabin (`picture.cabin`: kind and the cabin's axes):
+    in the Cupola the dome's top is straight DOWN (minus the roof); on the flight deck its top
+    is the deck's roof tipped `DECK_TIP_DEG` (25°) towards the heading, so the horizon, which
+    stands `DECK_HORIZON_ABOVE` (10°) over the deck's line of sight, is about 35° above the
+    front rim at ANY height. The heading is the operator's look made level in the cabin (or,
+    looking straight down, their screen's up). It still undoes the tilt the renderer adds to a
+    level-horizon aim. Names are left off cabin views.
 - **Zoom on the dome** (`DomeOptions.zoom`, `zoomOffDeg`): a first-person view's wheel only
   narrows the flat screen's field of view, which a dome does not have, so the fisheye pass
   magnifies the scene instead (angle from an axis divided by the zoom) by tan(55°/2) / tan(fov/2),
-  1–4×, about straight down in the Cupola, the horizon ahead on the flight deck, the line of
-  sight otherwise. The cabin's painting is not magnified; names are left off while zoomed. The
-  operator's field of view crosses the link in the camera message (`f`).
+  1–4×, about the line of sight. Not inside a cabin (zoom 1): the cabin is drawn into every
+  cube face with the rest, and magnifying it would make the room larger than it is. Names are
+  left off while zoomed. The operator's field of view crosses the link in the camera message (`f`).
 - **A display's `failed` place is `null` when there is none**: it was `''`, which is also how
   the tracker is written, so a linked display never came back to the Earth from another world.
 - **The selected object's orbit line and ground track are on `GUIDE_LAYER`** (`orbitLine.ts`,
@@ -2149,6 +2145,89 @@ dome's canvas back every frame); `scripts/check-dome.mjs` keeps the camera's par
   out white. It is not an Apsis bug and nothing in the page can guard another buffer's memory;
   the same 4K picture on the Intel adapter is right (7 frames a second). Judge dome pictures
   from this PC on the Intel adapter, or on another machine.
+
+## Ride-along cabins and the Earth from low orbit (1.0.4; `render/cabins/`, `render/orbitAir.ts`)
+
+After the working session at the dome the owner found the painted Cupola "not the slightest bit
+realistic", the cabin flat "as if painted", the Earth from 400 km blurry and dull, and the whole
+picture too dark. He asked for no cabin buttons on the dome's page: riding along, you flip
+between the views. What replaced it:
+
+- **Where it is chosen**: a flipper in the ride-along's banner (`.fp-cabins`, the app's
+  `segmented` control, built in `firstPerson.ts`): Open (nothing in the way, the view as it
+  always was), Cupola, Flight deck. **B** steps through them (one line in the keys list,
+  `index.html`). The choice is `Settings.cabin` (default `cupola`; an old `apsis.dome` `inside`
+  is moved over once). Each has a natural look (`CABINS`): the Cupola straight down (pitch −90,
+  field of view 86), the flight deck ahead with the horizon in the windscreen (pitch 4, 70),
+  Open as before (−35, 55); a change of cabin eases the view there. On a phone (≤ 760 px) the
+  flipper is the banner's second line, its full width, each choice 40 px tall
+  (`.fp-banner.is-ride` in `firstPerson.css`). The dome has no choice of its own: it mirrors the
+  ride-along (`picture.cabin`, `cabinAim` above), and the dome's picture never carries a button.
+- **The cabin pass** (`cabins/cabinPass.ts`, `CabinView`). The tracker's scene is in thousands
+  of km and its near plane while riding is ~20 km, so a cabin is a scene and camera of its OWN,
+  in metres (near 2 cm, far 60 m). `SceneKit.setOverlay(draw)` enables an `OverlayPass` right
+  after the scene's RenderPass (before the dissolve, the NaN guard and the bloom): it clears the
+  depth and draws the cabin with the orientation and lens of the camera that has just drawn the
+  outside (its projection matrix with the cabin's own depth range). The dome's `Fisheye.draw`
+  calls the same overlay after each cube face with THAT face's camera, so the fisheye folds the
+  cabin with the rest and there is no seam. The cabin is turned to `fp.rideFrame` (forward along
+  the track, up its roof); on the flight deck that frame is pitched nose down by the horizon's
+  dip plus `DECK_HORIZON_ABOVE` (10°), so the horizon stands in the windscreen at any
+  height. A cabin is built the first time it is asked for (`setKind`) and kept;
+  `updateRide()` in `main.ts` runs it each frame. Riding along, the points and name tags within
+  3 km of the eye are left out (`cloud.hideNear`, `labels.hideWithinKm`): they are the craft
+  itself and what is docked to it, and showed as glowing blobs and names in the window. While a
+  cabin is drawn `body.in-cabin` hides every name tag (`#labels`), which would float over its
+  walls.
+- **Scale rule**: a cabin is at its real size in metres and nothing in it is enlarged (the
+  Cupola 2.95 m across, its top window 80 cm); it never enters the tracker's scene, and nothing
+  outside is changed to suit it. The eye is placed where a person's head would be: in the
+  Cupola 11 cm above the base ring, low enough that the horizon (70° from straight down)
+  crosses the side windows, whose glass ends at 76° (from 27 cm up it ended at 68° and the
+  horizon never showed).
+- **The two cabins**: `cupola.ts`, the Space Station's Cupola from ESA's and eoPortal's figures
+  (sources in its header): seven windows (80 cm top, six trapezoids) in machined frames with
+  bolt rings and seals, shutters open outside, the knobs that work them, ribs, the flange and
+  skirt with closeout panels, handrails, the Robotic Workstation (two laptops on arms, the hand
+  controllers, a switch panel) and Node 3's aisle and lights beyond the hatch. `flightDeck.ts`,
+  laid out like the Shuttle orbiter's forward flight deck (NASA's crew compartment description
+  and the Crew Operations Manual): six forward windows, two overhead, two aft, the glare shield,
+  the glass displays, centre console, overhead panels. Geometry and painted canvas textures
+  (`cabinKit.ts`), no photographs.
+- **The light** (`cabinKit.ts`'s header): Earthshine (a view factor per vertex, baked once by
+  casting rays out through the window openings, times how bright the Earth below is just then:
+  forty looks across its disc in `CabinView.update`), sunlight only where the line to the Sun
+  leaves through a window (the openings are a few planes in uniforms; reddened and cut as the
+  craft enters the Earth's shadow), up to four lamps, glowing screens, a little bounce light, and
+  reflections in metal and glass. By day the Earth must stay the brightest thing in view, as in
+  the crew's photographs: the Cupola's Node 3 lights are dim (0.7) beside it.
+- **Cost** (counted with a hook on WebGL's draw calls): each cabin is about ten merged meshes,
+  one per material, so one pass is 10 draw calls; the Cupola is 24,029 triangles, the flight deck
+  2,344. On an ordinary screen that is one pass a frame; on the dome five (one per cube face that
+  sees it), so the Cupola adds 50 calls and 120,145 triangles a frame and the deck 50 and 11,720.
+  `OrbitAir` adds one call and 36,864 triangles a camera. Whole frames riding along over the
+  day side (1440 × 900): Open 81 calls / 210k triangles, Cupola 121 / 269k, flight deck
+  90 / 212k; the dome at 1600²: Open 338 / 943k, Cupola 396 / 1.16M, deck 287 / 802k.
+  `CabinView.cost` reports a cabin's own count.
+- **The Earth from low orbit** (`orbitAir.ts`, and `uOrbit` in `tiles.ts`). Close to the
+  ground the map tiles cover the globe completely, and the globe is where the clouds, the haze
+  and the air's blue live, so from the Station the ground was a cloudless, airless photograph.
+  `OrbitAir` is one spherical cap 9 km up, centred under the camera (one draw, 37,000
+  triangles), drawn only while riding along below 1,500 km: clouds from the globe's own cloud
+  map given edges by three scales of 3D noise, their shadows, lumps lit towards the Sun, and the
+  air as single scattering in a slab (Rayleigh optical depth 0.05 / 0.10 / 0.23, haze 0.028 with
+  a Henyey–Greenstein phase of g = 0.72, a third more for multiple scattering), which blues and
+  fades the ground towards a bright limb. `tiles.setOrbit(amount)` adds a Sun glint on water
+  (Cox–Munk slopes at about 6 m/s of wind, peak reflectance about 0.15; water told by its colour)
+  and breaks the city lights into points. With `uOrbit = 0`, every other view, the tile shader
+  takes exactly its old path: EarthTiles is unchanged everywhere else.
+- **Exposure**: footage from orbit is exposed for the sunlit Earth. While riding along
+  `SceneKit.setExposure` switches to Neutral tone mapping at an exposure of 1.5 by day and 2.3
+  at night (`RIDE_EXPOSURE_DAY` / `_NIGHT` in `main.ts`, eased by the Sun's height under the
+  craft) and lifts the bloom threshold to 2.2 (`BLOOM_THRESHOLD_EXPOSED`), so only the Sun and
+  the glint bloom; the dome takes the same from `picture.exposure`. Everywhere else: no tone
+  mapping and a threshold of 0.9, as before. The brightness scale: a white ground under the Sun
+  straight overhead is 1.1 in this scene's light.
 
 ## The real sky (`src/space/stars.ts`, `src/space/skyBodies.ts`, `render/sky.ts`, Dec 2026)
 
