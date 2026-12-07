@@ -101,6 +101,9 @@ import { Watchlist } from './ui/watchlist.ts';
 import type { ScreenStats } from './worker/protocol.ts';
 import { SimClient } from './worker/SimClient.ts';
 
+/** A Mac (any browser; an iPad that asks for desktop pages says Macintosh too): no backdrop blur, see applySettings. */
+const ON_A_MAC = /Macintosh|Mac OS X/.test(navigator.userAgent);
+
 // The loading screen's launch scene goes up first, before anything heavy starts.
 mountLaunch(document.querySelector<HTMLElement>('.launch')!);
 
@@ -517,7 +520,9 @@ function applySettings(s: Settings, changed: keyof Settings | null): void {
     kit.setQuality(s.quality === 'auto' ? 'balanced' : s.quality); // Auto starts balanced and steps down if needed
   }
   // Blurring the globe behind every panel costs GPU time each frame; skip it in Fast quality.
-  document.body.classList.toggle('no-glass', !s.glass || kit.quality === 'fast');
+  // On a Mac, Chrome drew the blur of the capsules over the whole strip that holds them (a band
+  // across the top and beside the time capsule, blurred or black), so a Mac has no blur at all.
+  document.body.classList.toggle('no-glass', !s.glass || kit.quality === 'fast' || ON_A_MAC);
   for (const run of settingsHooks) run(s, changed);
 }
 /** What each way of colouring the dots shows, in a line. */

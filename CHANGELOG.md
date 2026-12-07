@@ -11,10 +11,11 @@ The app's About links here.
 
 ### Fixed
 
-- **No more blurred or black band beside the capsules at the top and bottom** (seen in Chrome on a
-  Mac). While the interface rested, the whole width of the top bar and of the time bar was faded,
-  and the browser drew the empty stretch between the capsules as a blurred or black band. Now
-  only the capsules fade.
+- **No more blurred or black band across the top and beside the time capsule on a Mac.** Chrome
+  on a Mac drew the frosted blur of the capsules over the whole strip that holds them, between
+  the capsules too. On a Mac the panels and capsules are now a little more solid and not
+  blurred (as with Settings' glass switched off). While the interface rests, only the capsules
+  fade, no longer the wide strips that hold them.
 
 ## [1.1.0] - 2026-12-06
 
