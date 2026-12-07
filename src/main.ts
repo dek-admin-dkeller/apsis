@@ -2702,8 +2702,13 @@ function updateSelection(realSeconds: number): void {
   // In the sky view with satellite paths on, the pass is drawn as the ground sees it
   // (features/skyPaths.ts): the orbit in space beside it, a few degrees off, would only confuse,
   // and so would the hairline from the object down to the ground (a streak to the horizon).
-  const passDrawn = store.settings.skyPaths && fp.mode === 'ground';
-  orbit.enabled = store.settings.orbitPath && !passDrawn;
+  // Inside a cabin the orbit, the track and the footprint would cross the window as lines.
+  const s = store.settings;
+  const passDrawn = s.skyPaths && fp.mode === 'ground';
+  const inCabin = cabinView.active;
+  orbit.enabled = s.orbitPath && !passDrawn && !inCabin;
+  track.trackOn = s.groundTrack && !inCabin;
+  track.footprintOn = s.footprint && !inCabin;
   track.nadirOn = !passDrawn;
   orbit.update(clock.time, realSeconds);
   track.update(clock.time, realSeconds, selEci);
