@@ -34,8 +34,10 @@ the bell opens a short list of what is live and coming up, and **All live lists*
 the Live menu (wherever this guide says "Live → …", that is the way). A line of plain words
 under everything says where the camera is, how many objects are shown and how old the tracking
 data is. Leave everything alone for a few seconds and the controls dim, then fade away slowly,
-at every place; any movement of the pointer or any key brings them straight back. They stay
-while a menu, a card or the search is open. A phone has the same menus in its own layout: a tab bar, two pills above it and sheets (see [On a phone](#on-a-phone)).
+at every place, and then the mouse pointer hides too; any movement of the pointer or any key
+brings them straight back. They stay while a menu, a card or the search is open, except when
+riding along, where the craft's card and the ride's banner fade with them so the view out of the
+window clears. A hover card left over an object fades with them. A phone has the same menus in its own layout: a tab bar, two pills above it and sheets (see [On a phone](#on-a-phone)).
 
 ## Getting around
 

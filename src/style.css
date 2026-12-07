@@ -139,13 +139,26 @@ body.touring #filter-banner { opacity: 0; pointer-events: none; transition: opac
      2. fade to nothing over --rest-gone, slowly at first;
      3. only then `visibility: hidden`, so a button that cannot be seen cannot be pressed.
    Any input takes both classes off: visibility is back at once and the opacity eases in over
-   --rest-back. Cards and panels are not in the list: resting cannot begin while one is open. */
+   --rest-back. Cards and panels are not in the list: resting cannot begin while one is open.
+   Two exceptions rest with the bars: riding along (`riding` on <body>, main.ts `updateRide`), the
+   ride's banner and the craft's card, which is open the whole ride; and the hover card, when the
+   pointer has stopped over an object and nothing moves it (the owner's wishes, Dec 2026). */
 :root { --rest-to: 0.62; --rest-dim: 2.6s; --rest-gone: 10s; --rest-back: 180ms; }
 #hud > :is(.topbar, .rail, .timebar, .statusbar, .dock-left, .filter-banner), #m-place, #place-hud { transition: opacity var(--rest-back) ease-out; }
 /* A hidden card's handle (ui/cardTuck.ts) rests with them; its own slide in and its hover are here too. */
 #card-handle { transition: opacity var(--rest-back) ease-out, translate var(--mid) var(--enter), scale var(--fast); }
 body.ui-rest #hud > :is(.topbar, .rail, .timebar, .statusbar, .filter-banner), body.ui-rest #m-place, body.ui-rest #card-handle { opacity: var(--rest-to); transition: opacity var(--rest-dim) ease; }
 body.ui-rest.ui-gone #hud > :is(.topbar, .rail, .timebar, .statusbar, .filter-banner), body.ui-rest.ui-gone #m-place, body.ui-rest.ui-gone #card-handle {
+  opacity: 0; visibility: hidden; transition: opacity var(--rest-gone) ease-in, visibility 0s linear var(--rest-gone);
+}
+/* Once everything has faded out the pointer goes too (main.ts, `cursor-gone`); moving it brings
+   both back. `!important`: the canvas sets its own cursor inline over an object. */
+body.cursor-gone, body.cursor-gone * { cursor: none !important; }
+/* The card itself rests, not .dock-right: opacity on a parent cuts off the card's own blur. It comes
+   back with its own opening transition (menu.css), which this must not replace while riding. */
+body.riding .fp-banner { transition: opacity var(--rest-back) ease-out; }
+body.riding.ui-rest :is(.fp-banner, #hud > .dock-right > .panel:not(.is-hidden)), body.ui-rest #tooltip:not(.is-hidden) { opacity: var(--rest-to); transition: opacity var(--rest-dim) ease; }
+body.riding.ui-rest.ui-gone :is(.fp-banner, #hud > .dock-right > .panel:not(.is-hidden)), body.ui-rest.ui-gone #tooltip:not(.is-hidden) {
   opacity: 0; visibility: hidden; transition: opacity var(--rest-gone) ease-in, visibility 0s linear var(--rest-gone);
 }
 /* On a computer the top bar and the time bar are wide, empty strips holding capsules (ui/menu.css):

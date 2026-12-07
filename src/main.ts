@@ -1042,6 +1042,7 @@ function updateRide(dt: number): void {
   cabinView.update(!!ride && kind !== 'open', ride, ride?.position ?? null, globe.sunDirection);
   kit.setOverlay(cabinView.active ? drawCabin : null);
   if (document.body.classList.contains('in-cabin') !== cabinView.active) document.body.classList.toggle('in-cabin', cabinView.active); // no name tags over the cabin
+  if (document.body.classList.contains('riding') !== !!ride) document.body.classList.toggle('riding', !!ride); // the ride's banner and card rest with the bars (style.css, the idle fade)
   // The craft ridden and what is docked to it are all round the eye: no dots or names for them.
   cloud.hideNear(ride ? RIDE_HIDE_KM : 0);
   labels.hideWithinKm = ride ? RIDE_HIDE_KM : 0;
@@ -3019,12 +3020,14 @@ for (const kind of ['pointerdown', 'pointermove', 'wheel', 'keydown']) window.ad
 const REST_AFTER_MS = 4000; // without input, before resting begins
 const DIM_MS = 2600; // the dimming itself (--rest-dim in style.css)
 const GONE_AFTER_MS = DIM_MS + 5000;
+/** Once the fade out (--rest-gone, 10 s) has ended, the pointer goes too (`cursor-gone`; the owner's wish). */
+const CURSOR_GONE_AFTER_MS = GONE_AFTER_MS + 10000;
 let restingSince = 0;
 function setResting(on: boolean): void {
   resting = on;
   restingSince = performance.now();
   document.body.classList.toggle('ui-rest', on);
-  if (!on) document.body.classList.remove('ui-gone');
+  if (!on) document.body.classList.remove('ui-gone', 'cursor-gone');
 }
 const canHover = window.matchMedia('(hover: hover)');
 /**
@@ -3035,8 +3038,10 @@ function restBlocked(): boolean {
   const body = document.body.classList;
   if (landing.showing || openPanelName !== null) return true; // the home page; a menu's panel (a phone's sheet)
   // A card: the inspector, a close approach, a launch, or a world's or craft's away from the Earth.
-  // (Not one hidden with its chevron: the visitor put it away to have the picture.)
-  if (!cardTuck.tucked && document.querySelector('.dock-right > .panel:not(.is-hidden), #place-card:not(.is-hidden)')) return true;
+  // (Not one hidden with its chevron: the visitor put it away to have the picture. Not while
+  // riding along either: the craft's card is open the whole ride, and the owner wants the view
+  // out of the window to clear when nobody is using the controls; the card rests with the bars.)
+  if (!cardTuck.tucked && fp.mode !== 'satellite' && document.querySelector('.dock-right > .panel:not(.is-hidden), #place-card:not(.is-hidden)')) return true;
   // A page over everything, the command bar, or a popup.
   if (document.querySelector('.overlay:not(.is-hidden), .cmd:not(.is-hidden)')) return true;
   // The search's list, the bell's popup, the speeds, the time controls. (Not the open field by
@@ -3044,7 +3049,7 @@ function restBlocked(): boolean {
   // the menu never rested. A field being typed in is caught just below.)
   if ($('suggestions').classList.contains('is-open') || body.contains('bell-open') || timeBar.classList.contains('m-speeds-open') || timeBar.classList.contains('is-open')) return true;
   if (document.activeElement?.matches('input:not([type=checkbox], [type=radio], [type=range]), textarea, select')) return true; // something is being typed
-  if (tour.isRunning || spaceTour.isPlaying || cinema.isPlaying || fp.mode !== 'off') return true; // a tour, the autopilot, a first-person view
+  if (tour.isRunning || spaceTour.isPlaying || cinema.isPlaying || fp.mode === 'ground') return true; // a tour, the autopilot, the sky view (riding along rests like the rest)
   if (rig.flying || places.flying) return true; // the camera is on its way somewhere
   // The pointer is resting ON a menu: it is being read. (Not on a touch screen, where "hover" stays behind after a tap.)
   if (canHover.matches && document.querySelector('#hud > :is(.topbar, .rail):hover')) return true;
@@ -3054,6 +3059,7 @@ function updateRest(now: number): void {
   const rest = now - lastTouchMs > REST_AFTER_MS && !restBlocked();
   if (rest !== resting) setResting(rest);
   if (resting && now - restingSince > GONE_AFTER_MS && !document.body.classList.contains('ui-gone')) document.body.classList.add('ui-gone');
+  if (resting && now - restingSince > CURSOR_GONE_AFTER_MS && !document.body.classList.contains('cursor-gone')) document.body.classList.add('cursor-gone');
 }
 
 let uiHidden = false; // interface hidden (H key, autopilot): skip work that only updates panels

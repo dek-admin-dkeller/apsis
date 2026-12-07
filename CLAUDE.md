@@ -587,9 +587,17 @@ second `transition` rule on the same elements won. **What holds it off is one li
 with its chevron, whose handle rests with the column), an overlay,
 the command bar, the search's list (not the open field alone: it stays open while a chosen
 type's chip shows, and the menu then never rested), the bell's popup, the speeds, the time controls, a focused field,
-a tour, a film, first person, a flight in progress, and (with a mouse) the pointer resting on
+a tour, a film, the sky view, a flight in progress, and (with a mouse) the pointer resting on
 the top capsules or the column. A world's card opens on arrival on a computer, so the fade at
-a world begins once the card is closed.
+a world begins once the card is closed. **Riding along rests like everywhere else** (Dec 2026,
+the owner's wish, every cabin): the craft's card is open the whole ride, so `restBlocked()`
+does not count a card then, and `riding` on `<body>` (`updateRide`) makes the ride's banner and
+the card rest with the bars. The card ITSELF rests (`.dock-right > .panel`), never
+`.dock-right`: opacity on a parent cuts off the card's own blur. **The hover card** rests with
+them too (`body.ui-rest #tooltip:not(.is-hidden)`), when the pointer has stopped over an object.
+**Third step**: `CURSOR_GONE_AFTER_MS` (once the ten-second fade has ended) puts `cursor-gone`
+on `<body>` and the pointer is hidden (`cursor: none !important`, over the canvas's inline
+cursor); moving it brings everything back.
 
 Resting smaller (6 Dec 2026, the owner's wish; a computer with a mouse, with Quiet time bar on):
 the TIME CAPSULE only is drawn at `--time-rest` (0.95, `menu.css`) while it is not in use, and

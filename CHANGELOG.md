@@ -29,6 +29,11 @@ The app's About links here.
   them taller or shorter as well as wider. For a short while the interface was drawn smaller
   by default (88 %); it is back to its usual size, and Settings → Interface at 90 % is about
   that smaller look. A touch screen keeps its finger-sized menus.
+- **The interface steps back while riding along too.** In every view out of a craft (Open,
+  the Cupola, the flight deck), left alone, the menus, the ride's banner and the craft's card
+  dim and then fade away like everywhere else, so the view out of the window clears; any
+  movement brings them back. The hover card over an object now fades with them, and once
+  everything has faded the mouse pointer is hidden too.
 - **The time capsule rests a little smaller.** On a computer, while it is not pointed at, the
   time capsule at the bottom is drawn slightly smaller, and grows back slowly and smoothly when
   the pointer reaches it. (For a short while the top capsules and the menu column did the same;
