@@ -139,7 +139,6 @@
     border-radius: 999px;
     background: var(--m-glass);
     backdrop-filter: var(--m-blur);
-    -webkit-backdrop-filter: var(--m-blur);
   }
   .top-main { display: contents; }
   .brand { flex: none; width: 44px; height: 44px; justify-content: center; }
@@ -210,7 +209,6 @@
     border-radius: 24px;
     background: var(--m-glass);
     backdrop-filter: var(--m-blur);
-    -webkit-backdrop-filter: var(--m-blur);
     z-index: 4;
   }
   /* Five of the column's buttons; Settings and Help open from More, the views from the place pill. */
@@ -252,7 +250,6 @@
     border-radius: 999px;
     background: var(--m-glass);
     backdrop-filter: var(--m-blur);
-    -webkit-backdrop-filter: var(--m-blur);
     box-shadow: none;
     opacity: 1;
   }
@@ -310,7 +307,6 @@
     border-radius: 999px;
     background: var(--m-glass);
     backdrop-filter: var(--m-blur);
-    -webkit-backdrop-filter: var(--m-blur);
     color: var(--text);
     font: 600 15px var(--font-ui);
   }
@@ -351,7 +347,6 @@
     border-radius: 24px;
     background: var(--m-glass);
     backdrop-filter: var(--m-blur);
-    -webkit-backdrop-filter: var(--m-blur);
     box-shadow: none;
     animation: sheet-up 320ms var(--m-ease);
   }
@@ -397,7 +392,7 @@
   .card .act { min-height: 44px; }
   /* On the picture: Photo / 3D and Ride along are 44 px targets; the 36 px pill (and the chosen
      picture's 30 px chip) is drawn inside, so they look as they do on a computer. */
-  .hero-switch, .hero-ride { bottom: 4px; height: 44px; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .hero-switch, .hero-ride { bottom: 4px; height: 44px; background: none; backdrop-filter: none; }
   .hero-switch::before, .hero-ride::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border-radius: 999px; background: rgba(26, 27, 30, 0.88); }
   .hero-switch { padding: 0 3px; }
   .hero-switch button { position: relative; z-index: 0; min-width: 44px; height: 44px; }

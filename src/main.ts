@@ -101,9 +101,6 @@ import { Watchlist } from './ui/watchlist.ts';
 import type { ScreenStats } from './worker/protocol.ts';
 import { SimClient } from './worker/SimClient.ts';
 
-/** A Mac (any browser; an iPad that asks for desktop pages says Macintosh too): no backdrop blur, see applySettings. */
-const ON_A_MAC = /Macintosh|Mac OS X/.test(navigator.userAgent);
-
 // The loading screen's launch scene goes up first, before anything heavy starts.
 mountLaunch(document.querySelector<HTMLElement>('.launch')!);
 
@@ -520,9 +517,7 @@ function applySettings(s: Settings, changed: keyof Settings | null): void {
     kit.setQuality(s.quality === 'auto' ? 'balanced' : s.quality); // Auto starts balanced and steps down if needed
   }
   // Blurring the globe behind every panel costs GPU time each frame; skip it in Fast quality.
-  // On a Mac, Chrome drew the blur of the capsules over the whole strip that holds them (a band
-  // across the top and beside the time capsule, blurred or black), so a Mac has no blur at all.
-  document.body.classList.toggle('no-glass', !s.glass || kit.quality === 'fast' || ON_A_MAC);
+  document.body.classList.toggle('no-glass', !s.glass || kit.quality === 'fast');
   for (const run of settingsHooks) run(s, changed);
 }
 /** What each way of colouring the dots shows, in a line. */
@@ -1043,7 +1038,12 @@ function updateRide(dt: number): void {
   tiles.setOrbit(orbitAir.amount);
   // The ground below in daylight (the Sun's height there) or not: between the two through dusk.
   const below = ride ? ride.position.clone().normalize().dot(globe.sunDirection) : 1;
-  const want = THREE.MathUtils.lerp(RIDE_EXPOSURE_NIGHT, RIDE_EXPOSURE_DAY, THREE.MathUtils.smoothstep(below, -0.25, 0.05));
+  // Under a low Sun (a winter noon, an evening) the ground gets a fraction of the light it gets
+  // at noon in the tropics (tiles.ts: 0.05 + 1.1 × the Sun's height), and at one exposure it went
+  // nearly black, the air's blue over it reading as a flat teal. A camera or an eye opens up for
+  // it: the same picture as under a high Sun, up to 2.6 times brighter, none of it above ~40°.
+  const lowSun = THREE.MathUtils.clamp(0.75 / (0.05 + 1.1 * Math.max(below, 0)), 1, 2.6);
+  const want = THREE.MathUtils.lerp(RIDE_EXPOSURE_NIGHT, RIDE_EXPOSURE_DAY * lowSun, THREE.MathUtils.smoothstep(below, -0.25, 0.05));
   rideExposure += (want - rideExposure) * Math.min(1, dt / 2.5);
   rideLight += ((ride ? 1 : 0) - rideLight) * Math.min(1, dt * 2.5);
   if (!ride && rideLight < 0.01) rideLight = 0;
@@ -3039,7 +3039,43 @@ function restBlocked(): boolean {
   if (canHover.matches && document.querySelector('#hud > :is(.topbar, .rail):hover')) return true;
   return false;
 }
+/**
+ * The menus rest a little smaller (menu.css, "Resting smaller"): `menus-small` (the top capsules and
+ * the column) while no window is open and none of the menus is in use; `time-small` (the time
+ * capsule) whenever it is not in use, a window open or not, unless the menus are in use with no
+ * window open. "In use": the pointer on one of them, the keyboard's focus in one, the search's
+ * list or the bell's popup open; it lasts MENU_LINGER_MS after the pointer leaves, so going from
+ * one menu to another does not make them shrink and grow on the way.
+ */
+const MENU_LINGER_MS = 600;
+let menusUsedAt = -Infinity;
+function updateMenuSize(now: number): void {
+  const body = document.body.classList;
+  if (!canHover.matches) {
+    body.remove('menus-small', 'time-small');
+    return;
+  }
+  const timeInUse = timeBar.classList.contains('is-open') || body.contains('bell-open') || timeBar.matches(':focus-within:has(:focus-visible)');
+  if (
+    timeInUse ||
+    $('suggestions').classList.contains('is-open') ||
+    document.querySelector('#hud > :is(.topbar, .rail):hover, #hud > :is(.topbar, .rail) :focus-visible') !== null
+  ) {
+    menusUsedAt = now;
+  }
+  const used = now - menusUsedAt < MENU_LINGER_MS;
+  // A window counts only if it is drawn: the tracker's card stays "open" while the visitor is away
+  // from the Earth, hidden there with the tracker (no boxes: getClientRects is empty).
+  const drawn = (selector: string) => Array.from(document.querySelectorAll(selector)).some((el) => el.getClientRects().length > 0);
+  const windowOpen =
+    openPanelName !== null ||
+    (!cardTuck.tucked && drawn('.dock-right > .panel:not(.is-hidden), #place-card:not(.is-hidden)')) ||
+    drawn('.overlay:not(.is-hidden)');
+  body.toggle('menus-small', !used && !windowOpen);
+  body.toggle('time-small', !timeInUse && !(used && !windowOpen));
+}
 function updateRest(now: number): void {
+  updateMenuSize(now);
   const rest = now - lastTouchMs > REST_AFTER_MS && !restBlocked();
   if (rest !== resting) setResting(rest);
   if (resting && now - restingSince > GONE_AFTER_MS && !document.body.classList.contains('ui-gone')) document.body.classList.add('ui-gone');

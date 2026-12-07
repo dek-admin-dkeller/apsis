@@ -363,7 +363,11 @@ const fragmentShader = /* glsl */ `
     float day = smoothstep(-0.10, 0.20, sun);          // same day / night edge as the globe
     vec3 ground = texture2D(uMap, vUv).rgb;
     vec3 lit = ground * (0.05 + 1.1 * max(sun, 0.0));  // same daylight as the globe
-    if (uOrbit > 0.0 && sun > 0.0) lit += orbitGlint(ground, N) * uOrbit;
+    if (uOrbit > 0.0 && sun > 0.0) {
+      // max() keeps the other operand when one is NaN (D3D and Metal alike): the glint's maths
+      // once left a NaN on every pixel of land, and the ground from the Station went black.
+      lit += min(max(orbitGlint(ground, N), vec3(0.0)), vec3(16.0)) * uOrbit;
+    }
 
     // Night: far away, exactly the globe's faint tone; near the ground, bright moonlight.
     vec3 moonlight = mix(vec3(0.030, 0.038, 0.060), vec3(0.105, 0.135, 0.205), uClose);

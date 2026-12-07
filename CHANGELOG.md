@@ -9,13 +9,29 @@ The app's About links here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The menus rest a little smaller.** On a computer, while none of them is in use and no window
+  is open, the top capsules, the menu column and the time capsule are drawn a little smaller;
+  pointing at any one of them brings them all back to full size. With a window open (a menu's
+  sidebar, a card) the time capsule still rests smaller until it is pointed at. Settings → Quiet
+  time bar switches this off with the rest of the quiet bar.
+
 ### Fixed
 
-- **No more blurred or black band across the top and beside the time capsule on a Mac.** Chrome
-  on a Mac drew the frosted blur of the capsules over the whole strip that holds them, between
-  the capsules too. On a Mac the panels and capsules are now a little more solid and not
-  blurred (as with Settings' glass switched off). While the interface rests, only the capsules
-  fade, no longer the wide strips that hold them.
+- **No more blurred band across the top and beside the time capsule** (Chrome, on Windows and on
+  a Mac). The site blurred the wide, invisible strips that hold the capsules instead of the
+  capsules themselves: the rules that switch the blur off were written twice, with and without
+  the `-webkit-` prefix, and the build kept only the prefixed one, which Chrome does not read.
+  Each is written once now, so the capsules are frosted as designed everywhere, a Mac included
+  (the stopgap that took the blur away on a Mac is gone). While the interface rests, only the
+  capsules fade, no longer the strips that hold them.
+- **Riding along, the ground no longer goes black or a flat teal.** The sunlight's glint off the
+  ground could come out as "not a number" on every pixel of land, which drew it black; under a
+  low Sun the ground was underexposed and the blue of the air over it hid it (through the
+  Cupola's window, a flat teal). The exposure now opens up under a low Sun, as an eye or a camera
+  would, and the light of the air looking straight down is halved; the bright limb towards the
+  horizon is unchanged.
 
 ## [1.1.0] - 2026-12-06
 

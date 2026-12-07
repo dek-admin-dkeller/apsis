@@ -72,7 +72,7 @@
 #lc-photo.is-model { object-fit: contain; padding: 14px; box-sizing: border-box; }
 .hero-switch, .hero-ride {
   position: absolute; bottom: 8px; z-index: 2; display: flex; align-items: center; height: 36px; border: 0; border-radius: 999px;
-  background: rgba(26, 27, 30, 0.88); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  background: rgba(26, 27, 30, 0.88); backdrop-filter: var(--blur);
 }
 .hero-switch { left: 8px; padding: 3px; }
 .hero-switch button { height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: 600 13px var(--font-ui); transition: transform var(--fast), color var(--fast); }

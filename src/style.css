@@ -149,14 +149,16 @@ body.ui-rest.ui-gone #hud > :is(.topbar, .rail, .timebar, .statusbar, .filter-ba
   opacity: 0; visibility: hidden; transition: opacity var(--rest-gone) ease-in, visibility 0s linear var(--rest-gone);
 }
 /* On a computer the top bar and the time bar are wide, empty strips holding capsules (ui/menu.css):
-   there the capsules rest, never the strips. A strip being faded is drawn by the browser as one
-   layer, and Chrome on a Mac drew its empty stretch between the capsules blurred or black (1.1.0).
-   (On a phone each bar is the capsule itself, so the rules above stand.) The scrubber (.tl) keeps
-   its own show/hide transition: only its resting opacity is set here. */
+   there the capsules rest, never the strips (on a phone each bar is the capsule itself, so the
+   rules above stand). The scrubber (.tl) keeps its own show/hide transition: only its resting
+   opacity is set here. The capsules' and the column's resting size (menu.css, "Resting smaller")
+   share these transitions. */
 @media (min-width: 761px) {
   body.ui-rest #hud > :is(.topbar, .timebar), body.ui-rest.ui-gone #hud > :is(.topbar, .timebar),
   body.touring #hud > :is(.topbar, .timebar) { opacity: 1; visibility: visible; transition: none; }
-  #hud > .topbar > :is(.top-main, .top-actions), #hud > .timebar > .tb-row { transition: opacity var(--rest-back) ease-out; }
+  #hud > .topbar > :is(.top-main, .top-actions), #hud > .timebar > .tb-row, #hud > .rail {
+    transition: opacity var(--rest-back) ease-out, scale var(--mid) var(--enter);
+  }
   body.ui-rest #hud > .topbar > :is(.top-main, .top-actions), body.ui-rest #hud > .timebar > :is(.tb-row, .tl) {
     opacity: var(--rest-to); transition: opacity var(--rest-dim) ease;
   }

@@ -272,8 +272,8 @@ another: the grid figure and the benchmark table):
   with its words in full ink and a small text shadow. Once the page has moved it is SOLID with
   a hairline. The change takes 180 ms. Do not bring back a tinted or frosted slab: the owner
   disliked "its opacity" (it drew a hard line across the planet and washed the grey links out),
-  and the blur it leaned on never reached the built site (see "Performance notes": the build
-  drops unprefixed `backdrop-filter`). Until there is a globe, `.ld-top::after` stands in as
+  and the blur it leaned on never reached the built site until 1.1.0 (see "Performance notes").
+  Until there is a globe, `.ld-top::after` stands in as
   the same dark backdrop the opening screen has and fades with it. Its links (Screening, Earth
   orbit, Solar system, On a dome) are `data-ld-jump` buttons.
 - **The look:** black, and the pictures carry the colour. Inter only, with its optical sizes
@@ -572,6 +572,18 @@ type's chip shows, and the menu then never rested), the bell's popup, the speeds
 a tour, a film, first person, a flight in progress, and (with a mouse) the pointer resting on
 the top capsules or the column. A world's card opens on arrival on a computer, so the fade at
 a world begins once the card is closed.
+
+Resting smaller (6 Dec 2026, the owner's wish; a computer with a mouse, with Quiet time bar on):
+`updateMenuSize()` in `main.ts` (called by `updateRest`) puts `menus-small` on `<body>` while no
+window is DRAWN (a menu's sidebar, a card, an overlay; the tracker's card is still "open" while
+the visitor is away from the Earth, so it tests for boxes) and no menu is in use (the pointer on
+one, the keyboard's focus in one, the search's list, the bell's popup), and `time-small` whenever
+the time capsule is not in use, unless the menus are in use with no window open. The two classes
+scale the top capsules and the column, and the time capsule, to `--menu-rest` (0.88, `menu.css`);
+pointing at any menu brings all of them back, and they shrink `MENU_LINGER_MS` (0.6 s) after the
+pointer leaves, so going from one menu to another does not pulse. Only `scale` changes, so nothing
+round them moves. Its transition is in the same `style.css` rules as the fade's opacity (a second
+`transition` rule on the same element would replace the first).
 
 Motion (`menu.css` section 5; the polish round): one set of movements, each an answer to what
 the visitor did. Tokens in `style.css`: `--fast` 140 ms, `--mid` 200 ms, `--slow` 280 ms,
@@ -1721,13 +1733,17 @@ addresses, never a third party) whether a file has been published again, and tak
 
 ## Performance notes
 
-- **The production build has no `backdrop-filter` in Chrome or Firefox.** The CSS minifier
-  keeps only `-webkit-backdrop-filter` where both are written (the built stylesheet has 25 of
-  those and not one unprefixed), so every "frosted" surface is frosted in Safari and in
-  `npm run dev`, and plain in the built site elsewhere. Nothing depends on the blur for
-  legibility any more (the home page's bar was the one place that did). If the frost is wanted
-  on the live site, fix it in the build (`css.lightningcss` targets / `build.cssTarget`), and
-  then look at every panel again, because none has been seen with it there.
+- **Frosted surfaces and the build: write `backdrop-filter` only, never the `-webkit-` one.**
+  The minifier adds the prefix for Safari (`build.cssTarget`, see `vite.config.ts`). Where both
+  were written it kept ONLY the prefixed one, which Chrome and Firefox do not read, and the dev
+  server does not minify, so it never shows there. Until 1.0.5 that took the blur off every
+  frosted surface of the live site; in 1.1.0, with the blur back, it took the `none` off the
+  wide, invisible strips that hold the top capsules and the time capsule (`#hud > .topbar` and
+  `.timebar`, which get a blur from `.topbar` and `.panel`), and Chrome drew a blurred band
+  across each (the owner saw it on a Mac and on Windows; fixed after 1.1.0). Check a build: the
+  counts of `grep -o "[^-]backdrop-filter" dist/assets/*.css` and of `-webkit-backdrop-filter`
+  must be equal (25 each in Dec 2026). The glass setting, Fast quality and `body.no-glass` still
+  turn the blur off (`--blur: none`).
 - 3D models are built once per kind and cloned (`buildModel` cache); `prewarmModels()` builds
   the common ones and compiles their shaders behind the loading screen so selecting an
   object or changing autopilot scene does not stutter.

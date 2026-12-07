@@ -312,6 +312,7 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
     --side-w: 340px; /* the sidebar a menu opens */
     --card-w: 352px; /* the card on the right */
     --timebar: 44px; /* the time capsule */
+    --menu-rest: 0.88; /* the menus' size while not in use ("Resting smaller", below the time capsule) */
     --dock-left: var(--side-w);
     --dock-right: var(--card-w);
   }
@@ -321,11 +322,11 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   /* ---- the top: two capsules, 16 px from the edges ---- */
   #hud > .topbar {
     top: var(--edge); left: var(--edge); right: var(--edge); height: var(--top-h); padding: 0; gap: 16px; justify-content: space-between;
-    background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none;
+    background: none; border: 0; backdrop-filter: none; pointer-events: none;
   }
   .top-main, .top-actions {
     display: flex; align-items: center; height: var(--top-h); border: 1px solid var(--line); border-radius: 999px;
-    background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); pointer-events: auto;
+    background: var(--glass); backdrop-filter: var(--blur); pointer-events: auto;
   }
   .top-main { flex: 0 1 auto; min-width: 0; gap: 4px; padding: 0 5px 0 14px; }
   .top-actions { flex: none; gap: 2px; padding: 0 5px; }
@@ -453,7 +454,7 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   #card-handle {
     position: absolute; top: var(--top); right: var(--edge); z-index: 2;
     display: flex; align-items: center; gap: 4px; max-width: 220px; height: 36px; padding: 0 14px 0 8px;
-    border: 1px solid var(--line); border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+    border: 1px solid var(--line); border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur);
     color: var(--text); font: 600 13px var(--font-ui); cursor: pointer;
   }
   #card-handle svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -466,7 +467,7 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
     --tb-left: calc(var(--edge) + var(--rail) + 16px); --tb-right: var(--edge);
     left: var(--tb-left); right: var(--tb-right); bottom: 40px; z-index: 3; width: auto; height: auto; padding: 0; transform: none;
     display: flex; flex-direction: column; align-items: center; gap: 8px;
-    border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+    border: 0; background: none; box-shadow: none; backdrop-filter: none;
     pointer-events: none; container-type: inline-size;
   }
   body.panel-open #hud > .timebar { --tb-left: calc(var(--edge) + var(--rail) + var(--side-w) + 16px); }
@@ -481,14 +482,29 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   .timebar > * { pointer-events: auto; }
   .timebar .tb-row {
     display: flex; align-items: center; gap: 6px; height: var(--timebar); padding: 0 6px; min-width: 0;
-    border: 1px solid var(--line); border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+    border: 1px solid var(--line); border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur);
   }
   /* The day-long scrubber: a capsule of its own above, while the bar is pointed at (or always, with "quiet interface" off). */
   .timebar .tl {
     display: none; width: min(520px, 100cqw); height: 32px; padding: 0 14px; gap: 12px;
-    border: 1px solid var(--line); border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+    border: 1px solid var(--line); border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur);
   }
   .timebar.is-open .tl, body:not(.quiet-ui) .timebar .tl { display: grid; }
+  /* Resting smaller (the owner's wish, 6 Dec 2026). The menus are drawn at --menu-rest while they
+     are not in use and come back to full size together as the pointer reaches any one of them.
+     `updateMenuSize` in main.ts sets the two classes on <body>:
+     - `menus-small`: the top capsules and the column, only while no window is open (a menu's
+       sidebar, a card, an overlay: an open sidebar is joined to the column);
+     - `time-small`: the time capsule, a window open or not; with a window open only pointing at the
+       capsule itself (or its bell's popup, its scrubber) brings it back.
+     Only the drawing shrinks (`scale`, towards its own edge), so nothing round it moves. With the
+     quiet time bar switched off nothing shrinks; a touch screen never gets the classes. The
+     transitions are with the idle fade's, in style.css. */
+  #hud > .topbar > .top-main, #hud > .rail { transform-origin: 0 50%; }
+  #hud > .topbar > .top-actions { transform-origin: 100% 50%; }
+  #hud > .timebar > .tb-row { transform-origin: 50% 100%; }
+  body.quiet-ui.menus-small #hud > .topbar > :is(.top-main, .top-actions), body.quiet-ui.menus-small #hud > .rail,
+  body.quiet-ui.time-small #hud > .timebar > .tb-row { scale: var(--menu-rest); }
   .tl-end { font: 500 12px var(--font-ui); }
   .tl-track input::-webkit-slider-thumb { width: 6px; border-radius: 3px; background: var(--text); }
   .tl-track input::-moz-range-thumb { width: 6px; border-radius: 3px; background: var(--text); }
@@ -584,7 +600,7 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
      (a sidebar or a card open on a laptop), it rides above the capsule as one of its own. */
   @container (max-width: 1040px) {
     #dome-chip { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); }
-    #dome-chip .dome-remote { height: 40px; padding: 0 7px 0 14px; border: 1px solid var(--line); background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+    #dome-chip .dome-remote { height: 40px; padding: 0 7px 0 14px; border: 1px solid var(--line); background: var(--glass); backdrop-filter: var(--blur); }
     #dome-chip .dome-remote-state { display: inline; }
   }
   body.away .here-only:is(#speeds button) { display: none; }
@@ -592,7 +608,7 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   /* ---- the status line: words on the picture, no bar ---- */
   #hud > .statusbar {
     left: 20px; right: 20px; bottom: 10px; height: 20px; padding: 0; gap: 18px; overflow: visible;
-    background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none;
+    background: none; border: 0; backdrop-filter: none;
     font: 500 12px/20px var(--font-ui); color: var(--muted); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.8);
     pointer-events: none;
   }

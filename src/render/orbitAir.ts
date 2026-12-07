@@ -150,6 +150,9 @@ const fragmentShader = /* glsl */ `
     // 1.1 is a white ground under a Sun straight overhead in this scene's light (globe.ts); 1.35 the multiple scattering.
     vec3 scatterColour = 1.1 * 1.35 * phase / 4.0 * (m / (m + ms));
     vec3 air = sunInAir * scatterColour * (1.0 - exp(-TAU_AIR * (m + ms)));
+    // Looking down, half of it: under a low Sun the air's blue was as bright as the dim ground and
+    // hid it (a flat teal through the Cupola). The bright limb towards the horizon stays whole.
+    air *= mix(0.5, 1.0, 1.0 - smoothstep(0.25, 0.7, muV));
     // the air above the clouds is thinner: they keep more of their brightness
     vec3 Tc = exp(-TAU_AIR * m * 0.5);
     vec3 airAbove = sunInAir * scatterColour * (1.0 - exp(-TAU_AIR * 0.5 * (m + ms)));
