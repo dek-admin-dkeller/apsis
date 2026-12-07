@@ -312,7 +312,8 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
     --side-w: 340px; /* the sidebar a menu opens */
     --card-w: 352px; /* the card on the right */
     --timebar: 44px; /* the time capsule */
-    --menu-rest: 0.88; /* the menus' size while not in use ("Resting smaller", below the time capsule) */
+    --time-rest: 0.95; /* the time capsule's size while it is not pointed at ("Resting smaller", below it) */
+    --time-rest-move: 700ms; /* how long it takes to shrink or grow: slow, at the owner's request */
     --dock-left: var(--side-w);
     --dock-right: var(--card-w);
   }
@@ -490,21 +491,18 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
     border: 1px solid var(--line); border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur);
   }
   .timebar.is-open .tl, body:not(.quiet-ui) .timebar .tl { display: grid; }
-  /* Resting smaller (the owner's wish, 6 Dec 2026). The menus are drawn at --menu-rest while they
-     are not in use and come back to full size together as the pointer reaches any one of them.
-     `updateMenuSize` in main.ts sets the two classes on <body>:
-     - `menus-small`: the top capsules and the column, only while no window is open (a menu's
-       sidebar, a card, an overlay: an open sidebar is joined to the column);
-     - `time-small`: the time capsule, a window open or not; with a window open only pointing at the
-       capsule itself (or its bell's popup, its scrubber) brings it back.
-     Only the drawing shrinks (`scale`, towards its own edge), so nothing round it moves. With the
-     quiet time bar switched off nothing shrinks; a touch screen never gets the classes. The
-     transitions are with the idle fade's, in style.css. */
-  #hud > .topbar > .top-main, #hud > .rail { transform-origin: 0 50%; }
-  #hud > .topbar > .top-actions { transform-origin: 100% 50%; }
-  #hud > .timebar > .tb-row { transform-origin: 50% 100%; }
-  body.quiet-ui.menus-small #hud > .topbar > :is(.top-main, .top-actions), body.quiet-ui.menus-small #hud > .rail,
-  body.quiet-ui.time-small #hud > .timebar > .tb-row { scale: var(--menu-rest); }
+  /* Resting smaller (the owner's wish, 6 Dec 2026): the time capsule is drawn at --time-rest while
+     it is not in use and grows back, slowly, as the pointer reaches it. "In use": pointed at
+     (`is-open`, which timeControls.ts sets as the pointer arrives and keeps 0.9 s after it leaves,
+     like the scrubber), the keyboard's focus in it, or its bell's popup open. Only the drawing
+     shrinks (`scale`, from its bottom edge), so nothing round it moves. The top capsules and the
+     column do NOT do this: they did for an hour, all together, and the owner disliked the look.
+     Off with the quiet time bar, and on a touch screen (no pointing first). The transition is with
+     the idle fade's, in style.css. */
+  @media (hover: hover) and (pointer: fine) {
+    #hud > .timebar > .tb-row { transform-origin: 50% 100%; }
+    body.quiet-ui:not(.bell-open) #hud > .timebar:not(.is-open):not(:has(:focus-visible)) > .tb-row { scale: var(--time-rest); }
+  }
   .tl-end { font: 500 12px var(--font-ui); }
   .tl-track input::-webkit-slider-thumb { width: 6px; border-radius: 3px; background: var(--text); }
   .tl-track input::-moz-range-thumb { width: 6px; border-radius: 3px; background: var(--text); }

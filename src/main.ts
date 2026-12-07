@@ -3039,43 +3039,7 @@ function restBlocked(): boolean {
   if (canHover.matches && document.querySelector('#hud > :is(.topbar, .rail):hover')) return true;
   return false;
 }
-/**
- * The menus rest a little smaller (menu.css, "Resting smaller"): `menus-small` (the top capsules and
- * the column) while no window is open and none of the menus is in use; `time-small` (the time
- * capsule) whenever it is not in use, a window open or not, unless the menus are in use with no
- * window open. "In use": the pointer on one of them, the keyboard's focus in one, the search's
- * list or the bell's popup open; it lasts MENU_LINGER_MS after the pointer leaves, so going from
- * one menu to another does not make them shrink and grow on the way.
- */
-const MENU_LINGER_MS = 600;
-let menusUsedAt = -Infinity;
-function updateMenuSize(now: number): void {
-  const body = document.body.classList;
-  if (!canHover.matches) {
-    body.remove('menus-small', 'time-small');
-    return;
-  }
-  const timeInUse = timeBar.classList.contains('is-open') || body.contains('bell-open') || timeBar.matches(':focus-within:has(:focus-visible)');
-  if (
-    timeInUse ||
-    $('suggestions').classList.contains('is-open') ||
-    document.querySelector('#hud > :is(.topbar, .rail):hover, #hud > :is(.topbar, .rail) :focus-visible') !== null
-  ) {
-    menusUsedAt = now;
-  }
-  const used = now - menusUsedAt < MENU_LINGER_MS;
-  // A window counts only if it is drawn: the tracker's card stays "open" while the visitor is away
-  // from the Earth, hidden there with the tracker (no boxes: getClientRects is empty).
-  const drawn = (selector: string) => Array.from(document.querySelectorAll(selector)).some((el) => el.getClientRects().length > 0);
-  const windowOpen =
-    openPanelName !== null ||
-    (!cardTuck.tucked && drawn('.dock-right > .panel:not(.is-hidden), #place-card:not(.is-hidden)')) ||
-    drawn('.overlay:not(.is-hidden)');
-  body.toggle('menus-small', !used && !windowOpen);
-  body.toggle('time-small', !timeInUse && !(used && !windowOpen));
-}
 function updateRest(now: number): void {
-  updateMenuSize(now);
   const rest = now - lastTouchMs > REST_AFTER_MS && !restBlocked();
   if (rest !== resting) setResting(rest);
   if (resting && now - restingSince > GONE_AFTER_MS && !document.body.classList.contains('ui-gone')) document.body.classList.add('ui-gone');

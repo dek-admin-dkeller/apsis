@@ -574,16 +574,13 @@ the top capsules or the column. A world's card opens on arrival on a computer, s
 a world begins once the card is closed.
 
 Resting smaller (6 Dec 2026, the owner's wish; a computer with a mouse, with Quiet time bar on):
-`updateMenuSize()` in `main.ts` (called by `updateRest`) puts `menus-small` on `<body>` while no
-window is DRAWN (a menu's sidebar, a card, an overlay; the tracker's card is still "open" while
-the visitor is away from the Earth, so it tests for boxes) and no menu is in use (the pointer on
-one, the keyboard's focus in one, the search's list, the bell's popup), and `time-small` whenever
-the time capsule is not in use, unless the menus are in use with no window open. The two classes
-scale the top capsules and the column, and the time capsule, to `--menu-rest` (0.88, `menu.css`);
-pointing at any menu brings all of them back, and they shrink `MENU_LINGER_MS` (0.6 s) after the
-pointer leaves, so going from one menu to another does not pulse. Only `scale` changes, so nothing
-round them moves. Its transition is in the same `style.css` rules as the fade's opacity (a second
-`transition` rule on the same element would replace the first).
+the TIME CAPSULE only is drawn at `--time-rest` (0.95, `menu.css`) while it is not in use, and
+grows back over `--time-rest-move` (700 ms, slow on purpose) when pointed at. "In use" is CSS
+only: `.timebar.is-open` (set as the pointer arrives, kept 0.9 s after it leaves), keyboard focus
+in it (`:has(:focus-visible)`), or `body.bell-open`. Only `scale` changes, from its bottom edge,
+so nothing round it moves; its transition is in the same `style.css` rule as the fade's opacity
+(a second `transition` rule on the element would replace the first). The top capsules and the
+column did the same, all together, for an hour; the owner disliked the look: keep them still.
 
 Motion (`menu.css` section 5; the polish round): one set of movements, each an answer to what
 the visitor did. Tokens in `style.css`: `--fast` 140 ms, `--mid` 200 ms, `--slow` 280 ms,

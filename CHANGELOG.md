@@ -11,11 +11,10 @@ The app's About links here.
 
 ### Changed
 
-- **The menus rest a little smaller.** On a computer, while none of them is in use and no window
-  is open, the top capsules, the menu column and the time capsule are drawn a little smaller;
-  pointing at any one of them brings them all back to full size. With a window open (a menu's
-  sidebar, a card) the time capsule still rests smaller until it is pointed at. Settings → Quiet
-  time bar switches this off with the rest of the quiet bar.
+- **The time capsule rests a little smaller.** On a computer, while it is not pointed at, the
+  time capsule at the bottom is drawn slightly smaller, and grows back slowly and smoothly when
+  the pointer reaches it. (For a short while the top capsules and the menu column did the same;
+  they keep their size now.) Settings → Quiet time bar switches it off.
 
 ### Fixed
 
