@@ -1,11 +1,15 @@
 /**
- * Product pictures for the home page: `npm run shots`.
+ * Product pictures of the tracker: `npm run shots`.
  *
- * The home page shows the tracker itself — real screens, not drawings. This script takes
- * those pictures, so they can be retaken whenever the interface changes: it starts a headless
+ * README.md shows the tracker itself — real screens, not drawings. This script takes those
+ * pictures, so they can be retaken whenever the interface changes: it starts a headless
  * Chrome, opens the running app at a few share links, presses a few buttons, and saves each
  * screen as a WebP file in public/shots/. Open every picture afterwards: each must show the menu
  * and a drawn globe (`--only <name>` retakes one).
+ *
+ * The home page's pictures (public/landing/) are not taken here. Two of them are cut from
+ * ground.webp and sky.webp by scripts/build-landing-pictures.py, run by hand: the distance written
+ * beside each is read off the screen it came from, and a picture retaken shows another moment.
  *
  * Needs: Google Chrome installed (or Edge on Windows; `CHROME=/path` names another), and the app being served (`npm run dev`, or pass another
  * address: `npm run shots -- --url http://localhost:4173`). No npm packages: Chrome is driven

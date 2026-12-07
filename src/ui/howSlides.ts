@@ -1,5 +1,6 @@
 /**
- * "How it works", told in eight scenes on the home page, above the live demo (ui/hashDemo.ts).
+ * "How it works", told in eight scenes in the home page's "How the screening works" window
+ * (`#ld-deck`, opened by ui/landing.ts), above the live demo (ui/hashDemo.ts).
  *
  * Built for presenting the project and for any visitor: one idea per scene, a large headline,
  * a sentence or two, and one main visual that animates in when the scene is reached. The pace
@@ -254,7 +255,7 @@ const SCENES: Scene[] = [
       return v;
     },
     extra: () => {
-      const go = el('button', 'hs-try', 'Try it live ↓');
+      const go = el('button', 'hs-try', 'Try it live');
       go.type = 'button';
       go.addEventListener('click', () => document.querySelector('.ld-demo')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
       return go;

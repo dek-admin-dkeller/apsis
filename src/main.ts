@@ -8,7 +8,7 @@
  *   ui/        tool panels, inspector, monitor, encounter panel, walkthrough, transport bar
  */
 
-import '@fontsource-variable/inter/index.css';
+import '@fontsource-variable/inter/opsz.css'; // with its optical sizes: the home page sets its distances at 168 px
 import '@fontsource-variable/space-grotesk/index.css';
 import '@fontsource-variable/jetbrains-mono/index.css';
 import '@fontsource-variable/manrope/index.css';
@@ -70,6 +70,7 @@ import { HowTo } from './ui/howto.ts';
 import { alertDistance, clockStamp, Inspector } from './ui/inspector.ts';
 import { LoadingScreen } from './ui/intro.ts';
 import { Landing } from './ui/landing.ts';
+import { AboutWindow } from './ui/about.ts';
 import { EclipseShadow } from './render/eclipseShadow.ts';
 import { BODIES } from './space/bodies.ts';
 import { WorldStrip } from './ui/worldStrip.ts';
@@ -2264,6 +2265,7 @@ function applyLink(): boolean {
 // ---- about, tour ---------------------------------------------------------------------------
 
 const aboutOverlay = $('about');
+new AboutWindow(); // the window's row of sections, focus and version; opened and filled in here
 // The release (package.json, put in by vite.config.ts): what to quote in a bug report.
 $('about-version').textContent = __APP_VERSION__;
 const setAbout = (open: boolean) => {
@@ -2290,8 +2292,8 @@ $('about-how').addEventListener('click', () => {
 // domain ones are credited all the same). The rest of the credits are written in index.html.
 $('about-maps').replaceChildren(...IMAGE_CREDITS.map((credit) => {
   const row = document.createElement('li');
-  const link = Object.assign(document.createElement('a'), { href: credit.url, target: '_blank', rel: 'noopener noreferrer', textContent: credit.licence });
-  row.append(Object.assign(document.createElement('b'), { textContent: credit.body }), ` · ${credit.source} · `, link);
+  const link = Object.assign(document.createElement('a'), { className: 'ab-lic', href: credit.url, target: '_blank', rel: 'noopener noreferrer', textContent: credit.licence });
+  row.append(Object.assign(document.createElement('b'), { textContent: credit.body }), Object.assign(document.createElement('span'), { textContent: credit.source }), link);
   return row;
 }));
 // The way to the list of every feature on the home page.

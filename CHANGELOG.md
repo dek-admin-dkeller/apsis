@@ -14,6 +14,46 @@ Work towards **1.1.0**, planned for the next review at the Culp Planetarium. The
 numbered on the way (1.0.1 is the first); the live site stays at 1.0.0 until 1.1.0 goes out in one
 update.
 
+## 1.0.5 - not yet released
+
+A new home page and a new About and credits window, the fifth step towards 1.1.0. Below the live
+globe, the home page is now a journey outwards in six pictures of the tracker, from two
+satellites 5 km apart to Neptune 4.5 billion km from the Sun, each with its distance set large and
+a logarithmic ruler down the side; then the dome, where Apsis runs, everything it does, and where
+its data comes from. About and credits has the same look, with a row of sections and every
+credit's licence beside it.
+
+### Changed
+
+- **The home page's opening screen** has a new headline, "Everything up there, exactly where it
+  is.", and three short lines under it: every tracked object screened as it moves, the planets and
+  moons at their true size and distance, and where it runs. The live globe still shows through it
+  as soon as the Earth's maps have arrived.
+- **A journey outwards in six pictures.** 5.14 km (a close approach), 417 km (the Space Station),
+  763 km (the ground from a satellite's height), 14,493 km (the whole catalogue), 169 million km
+  (Mars) and 4.5 billion km (the solar system), each the tracker itself at that distance, with
+  what Apsis does there. A ruler down the left marks where each sits on a logarithmic scale. On a
+  phone each picture has a crop of its own, and every picture loads only as it comes near the
+  screen, so none of them delays the globe.
+- **The screening, explained on the page.** A drawing of the grid (an object's cell and the eight
+  around it, what is measured and what never is) and the benchmark for 1,000, 10,000 and 19,572
+  objects: distance checks and time, every pair against the grid.
+- **"How the screening works" opens in a window** above the page, from the screening section and
+  the footer: the eight scenes with the real code and the live demo, with the same arrows, swipes
+  and full-screen button as before. Escape closes it.
+- **Shorter and plainer below the journey:** the dome, where Apsis runs (a classroom or a talk, a
+  desk, a phone), an index of every feature by name, the sources, and the motto, "The closest
+  approach to everything." The screens with tabs, the row of spacecraft, the feature cards, "Who it
+  is for" and the section about the name are gone (the name's meaning is a line in the footer, and
+  every model is still in Tools, Spacecraft catalogue, which the page links to).
+- **One typeface and one colour on the home page:** Inter, with its optical sizes, on black; the
+  tracker's blue marks only what is live or chosen (the live dot, the ruler's marks, the focus).
+- **About and credits** is a larger window: the name, the version and the motto at the top, a row
+  of sections (About, Live data, The sky, The Earth, Other worlds, Worked out in the app, Built
+  with, This copy, Your privacy) with the one being read marked, and every credit a row with its
+  licence at the right. On a phone it is a sheet nearly as tall as the screen, its sections
+  scrolling sideways. Every credit, link and line it had is still there.
+
 ## 1.0.4 - not yet released
 
 The fourth step towards 1.1.0: what the 1.0.3 speed pass found and left, and three new things
