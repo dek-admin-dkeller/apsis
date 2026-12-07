@@ -63,6 +63,7 @@ export class Landing {
   private live = false; // the globe is showing through the opening screen
   private loaded = false; // the tracker has everything: its renderer may be borrowed for the plate
   private syncSlides: () => void = () => undefined; // start or pause the slideshow to suit what is on screen
+  private wakeGlide: () => void = () => undefined; // start the plate's glide again if it may move (layPlate)
 
   constructor() {
     this.visible = !document.documentElement.classList.contains('no-landing');
@@ -339,40 +340,66 @@ export class Landing {
     });
 
     // The glide: slowly along by itself while the row is on screen and nobody is using it.
+    // Its frame loop runs only while the row actually moves. Whatever stops it (a pointer on the
+    // row, a drag, the row or the page out of sight, a hidden tab, reduce motion, a picture just
+    // ahead still to be drawn) ends the loop, and the event that lifts it starts the loop again
+    // (`wakeGlide`); a wait of known length (4 s after a hand on the row, the pause at the end)
+    // is a timer. It used to ask for every frame for as long as the page existed, the tracker's
+    // included.
     const wrap = plate.parentElement!;
     let pointing = false, seen = false;
+    let frame = 0, timer = 0, last = 0, at = 0, restUntil = 0;
+    const wake = () => {
+      if (frame) return;
+      last = 0; // no jump for the time it was stopped
+      frame = requestAnimationFrame(glide);
+    };
+    this.wakeGlide = wake;
     wrap.addEventListener('pointerenter', (event) => (pointing = event.pointerType === 'mouse'));
-    wrap.addEventListener('pointerleave', () => (pointing = false));
+    wrap.addEventListener('pointerleave', () => {
+      pointing = false;
+      wake();
+    });
+    window.addEventListener('pointerup', wake);
     plate.addEventListener('touchstart', () => (this.plateHeld = performance.now()), { passive: true });
     plate.addEventListener('wheel', () => (this.plateHeld = performance.now()), { passive: true });
-    new IntersectionObserver((entries) => (seen = entries.some((entry) => entry.isIntersecting)), { root: this.scroller, threshold: 0.3 }).observe(plate);
+    new IntersectionObserver((entries) => {
+      seen = entries.some((entry) => entry.isIntersecting);
+      wake();
+    }, { root: this.scroller, threshold: 0.3 }).observe(plate);
     const still = matchMedia('(prefers-reduced-motion: reduce)');
-    let last = 0, at = 0, restUntil = 0;
+    still.addEventListener('change', wake);
+    document.addEventListener('visibilitychange', wake);
     const glide = (now: number) => {
+      frame = 0;
+      if (!this.loaded || !seen || pointing || drag || still.matches || document.hidden || !this.visible || this.plateDrawing()) return; // woken again when that changes
+      const wait = Math.max(this.plateHeld + 4000, restUntil) - now;
+      if (wait > 0) {
+        clearTimeout(timer);
+        timer = window.setTimeout(wake, wait + 20);
+        return;
+      }
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
-      const free = this.loaded && seen && !pointing && !drag && !still.matches && !document.hidden && this.visible && now - this.plateHeld > 4000 && now > restUntil && !this.plateDrawing();
-      if (free) {
-        if (Math.abs(at - plate.scrollLeft) > 2) at = plate.scrollLeft; // the visitor moved it meanwhile: carry on from there
-        at += 26 * dt; // pixels a second: slow enough to read the names
-        const end = plate.scrollWidth - plate.clientWidth;
-        if (at >= end) {
-          restUntil = now + 2500; // a pause at the end, then back to the start
-          setTimeout(() => {
-            this.gliding = true;
-            plate.scrollTo({ left: 0, behavior: 'smooth' });
-            setTimeout(() => (this.gliding = false), 1200);
-            at = 0;
-          }, 2400);
-        } else {
+      if (Math.abs(at - plate.scrollLeft) > 2) at = plate.scrollLeft; // the visitor moved it meanwhile: carry on from there
+      at += 26 * dt; // pixels a second: slow enough to read the names
+      const end = plate.scrollWidth - plate.clientWidth;
+      if (at >= end) {
+        restUntil = now + 2500; // a pause at the end, then back to the start
+        setTimeout(() => {
           this.gliding = true;
-          plate.scrollLeft = at;
-          this.gliding = false;
-        }
+          plate.scrollTo({ left: 0, behavior: 'smooth' });
+          setTimeout(() => (this.gliding = false), 1200);
+          at = 0;
+        }, 2400);
+      } else {
+        this.gliding = true;
+        plate.scrollLeft = at;
+        this.gliding = false;
       }
-      requestAnimationFrame(glide);
+      frame = requestAnimationFrame(glide);
     };
-    requestAnimationFrame(glide);
+    wake();
     // "See all models" presses the button that opens the catalogue of models. That catalogue is
     // another module's; if its button is not on the page there is nothing to open, and no button here.
     $('landing-models').addEventListener('click', () => document.getElementById('gallery-open')?.click());
@@ -408,11 +435,17 @@ export class Landing {
     const plate = $('ld-plate');
     const pending = new Map(this.slots);
     this.platePending = pending;
+    let waiting = false; // every square near the row's visible part is drawn: the next waits for the row to move
     const watcher = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         const kind = (entry.target as HTMLElement).dataset.kind as ModelKind;
         if (entry.isIntersecting) this.nearView.add(kind);
         else this.nearView.delete(kind);
+      }
+      this.wakeGlide(); // (it may have been waiting for a picture that is no longer just ahead)
+      if (waiting) {
+        waiting = false;
+        next();
       }
     }, { root: plate, rootMargin: '0px 400px' });
     for (const figure of plate.children) watcher.observe(figure);
@@ -421,7 +454,10 @@ export class Landing {
     const next = () => {
       if (pending.size === 0) return watcher.disconnect();
       const kind = [...pending.keys()].find((candidate) => this.nearView.has(candidate));
-      if (!kind || !quiet()) return void setTimeout(next, 250); // nothing in view to draw, or the page is moving
+      // Nothing near to draw: the watcher calls again when the row brings more squares near
+      // (asking four times a second instead went on for as long as the page existed).
+      if (!kind) return void (waiting = true);
+      if (!quiet()) return void setTimeout(next, 250); // the page is moving: a moment later
       const image = pending.get(kind)!;
       pending.delete(kind);
       const url = modelThumbnail(kind);
@@ -429,6 +465,7 @@ export class Landing {
         image.onload = () => image.classList.add('is-in');
         image.src = url;
       }
+      this.wakeGlide(); // the glide waits while a picture just ahead is still to be drawn
       later(next, 80);
     };
     later(next, 80);
@@ -537,6 +574,7 @@ export class Landing {
     this.setCount(objects);
     this.offerModels();
     this.drawPlate();
+    this.wakeGlide();
   }
 
   /** Put the page away and show the tracker. */
@@ -563,6 +601,7 @@ export class Landing {
     this.demo.setAllowed(true);
     this.offerModels();
     this.syncSlides();
+    this.wakeGlide();
     document.documentElement.classList.remove('no-landing');
     document.body.classList.add('home-open');
     this.root.classList.remove('is-away', 'is-leaving');

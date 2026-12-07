@@ -32,6 +32,8 @@ export class Labels {
   private pinned: number[] = []; // watchlist: always labelled
   private fresh = new Map<number, string>(); // lead object → how new ("today", "2 days")
   showFresh = true;
+  /** Would a tag in this box (screen pixels) lie over the interface? (ui/keepClear.ts; main.ts sets it.) */
+  underInterface: (left: number, top: number, right: number, bottom: number) => boolean = () => false;
   private chosen: number[] = []; // object indices currently labelled, most important first
   private catalog: Catalog | null = null;
   private lastPick = -Infinity;
@@ -143,9 +145,13 @@ export class Labels {
       if (x < 0 || x > width || y < 60 || y > height) continue;
       if (avoid && Math.hypot(x - avoid.x, y - avoid.y) < avoid.r) continue;
       if (placed.some((q) => Math.abs(q.x - x) < 96 && Math.abs(q.y - y) < 14)) continue; // would overlap another label
+      const sat = this.catalog.sats[index];
+      // Not over the interface (the status line, a capsule, the column): the next object gets the
+      // tag instead. The tag's width is reckoned from its name (the tick, a logo, ~7 px a letter):
+      // measuring pooled tags whose words change would lay the page out every frame.
+      if (this.underInterface(x, y - 7, x + 32 + sat.name.length * 7, y + 9)) continue;
       placed.push({ x, y });
       const el = this.elements[used++];
-      const sat = this.catalog.sats[index];
       // Each tag is [operator logo] name; the logo arrives from Wikipedia the first time that operator is seen.
       const text = el.lastElementChild as HTMLElement, logo = el.firstElementChild as HTMLImageElement;
       const isNew = this.showFresh && this.fresh.has(index);

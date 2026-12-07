@@ -68,7 +68,7 @@ const SHOTS = [
       const rows = [...document.querySelectorAll('#pair-list li')];
       const speed = (row) => parseFloat((row.querySelector('small')?.textContent || '').replace(/[^0-9.]/g, '')) || 99;
       (rows.sort((a, b) => speed(a) - speed(b))[0])?.click(); // the slowest crossing stays in view longest
-      document.querySelector('[data-panel=conj]')?.click();
+      document.querySelector('#panel-tools [data-close-panel]')?.click(); // (switching the screening on opened the monitor, in Tools)
     `,
   },
   {

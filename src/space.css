@@ -23,7 +23,7 @@ body:not(.on-map) [data-map-view] { display: none; }
 body.no-moons [data-place-view='moons'] { display: none; }
 /* On the solar system the picture is the list of what is there: Explore lists only the craft round
    the Sun, and the worlds as a grid of globes opened on request (never a list of planets). */
-body.away #panel-conj { display: none !important; } /* at another world the monitor is #panel-watch */
+body.away #panel-conj { display: none !important; } /* away from the Earth the monitor's section shows #panel-watch */
 #panel-watch .pc-list { margin-top: 2px; }
 #panel-watch .pc-list:empty { display: none; }
 #panel-watch .row-toggle { margin-top: 14px; }
@@ -256,8 +256,7 @@ body:not(.away) #sb-sun-wrap { display: none; }
 
 /* The Earth's screening does not run away from the tracker: its count on the Monitor button and
    its timing in the status line were left showing the last Earth figures at Mars. */
-body.away #rail-badge, body.away #stat-pairs, body.away #sb-screen-wrap, body.away #m-monitor-state { display: none; }
-/* (#m-monitor-state: a phone's More → Monitor row, which copies #stat-pairs.) */
+body.away #sb-screen-wrap, body.away #panel-tools .row[data-open='monitor'] .row-v { display: none; } /* the Earth's screening figures */
 
 /* Constellation names behind the solar system: half as strong as on the Earth's sky, as the
    figures' lines are (sky.ts FAR_GUIDES), so they stay behind the orbits and the planets' names. */

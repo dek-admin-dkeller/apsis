@@ -24,7 +24,7 @@ think is worth doing on a dome, and the plan. Research done 30 Nov 2026; anythin
   2. **A live video input,** if their installation has one. This is not documented for SciDome,
      so it has to be asked.
   3. **Running on their show computer:** unlikely, and their decision.
-- **What is built now** (the Dome button in the menu column):
+- **What is built now** (Tools → Planetarium dome):
   - Apsis draws a real domemaster, live, in a second window that follows everything the
     operator does in the normal window.
   - It can also show that picture over its own window.
@@ -155,7 +155,8 @@ has an 8K video input, and has NDI. Nothing was found for SciDome, which is why 
 
 ## What is built: the dome output
 
-The dome controls open from the **Dome** button in the menu column, on a computer. The code is in
+The dome controls open from **Tools → Planetarium dome**, on a computer (a button of its own in
+the menu column until 1.0.4). The code is in
 `src/render/dome.ts` and `src/features/dome.ts`; CLAUDE.md, "The planetarium dome", explains
 how it works.
 

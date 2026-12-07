@@ -302,27 +302,21 @@
       </header>
 
       <!-- ============ the menu: a labelled column, joined to the sidebar it opens ============
-           Every menu has one button here, the same at every place: Explore, the dome (a computer
-           only), Monitor, Tools, Layers; this place's views; Settings and Help at the foot. A button
-           shows its state (a dot on the dome while one is on, "Off" or the number of close
-           approaches on Monitor). Live is the bell in the time capsule on a computer (#bell); a
-           phone's tab bar keeps it here, with the bell as its icon and the badge (features/bell.ts
-           moves #bell-dot between the two). -->
+           Every menu has one button here, the same at every place: Explore, Tools, Layers; this
+           place's views; Settings and Help at the foot. The planetarium dome and the close-approach
+           monitor are rows of Tools (1.0.4; they had buttons here). A button shows its state: a dot
+           on Tools while a dome is on (ui/sidebar.ts). Live is the bell in the time capsule on a
+           computer (#bell); a phone's tab bar keeps it here, with the bell as its icon and the badge
+           (features/bell.ts moves #bell-dot between the two). -->
       <nav class="rail" aria-label="Menu">
         <button class="rail-btn" data-panel="objects" title="Explore: what is here, and finding it (O)">
           <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></span><span class="rail-name">Explore</span><kbd class="rail-key" aria-hidden="true">O</kbd>
         </button>
-        <button class="rail-btn d-only" data-panel="dome" title="Planetarium dome: show this on a dome, from a second window or another computer">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17a9 9 0 0 1 18 0zM7.5 17a4.5 4.5 0 0 1 9 0"/></svg></span><span class="rail-name">Dome</span>
-        </button>
         <button class="rail-btn m-only" data-panel="live" title="Live: what is happening now and coming up">
           <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></svg><span id="bell-dot" class="bell-dot is-hidden"></span></span><span class="rail-name">Live</span>
         </button>
-        <button class="rail-btn" data-panel="conj" title="Close-approach monitor (C switches the screening on and off)">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg></span><span class="rail-name">Monitor</span><span class="rail-sub" id="stat-pairs">Off</span><i class="rail-badge is-hidden" id="rail-badge"></i><kbd class="rail-key" aria-hidden="true">C</kbd>
-        </button>
-        <button class="rail-btn" data-panel="tools" title="Tools: show it, study it, build in it">
-          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></span><span class="rail-name">Tools</span>
+        <button class="rail-btn" data-panel="tools" title="Tools: show it, study it, build in it (T)">
+          <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></span><span class="rail-name">Tools</span><kbd class="rail-key" aria-hidden="true">T</kbd>
         </button>
         <button class="rail-btn" data-panel="layers" title="Layers: what is drawn at this place (L)">
           <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 9 4.5-9 4.5-9-4.5z"/><path d="m3 13.5 9 4.5 9-4.5"/></svg></span><span class="rail-name">Layers</span><kbd class="rail-key" aria-hidden="true">L</kbd>
@@ -377,8 +371,9 @@
           </div></div>
         </div>
         <span class="rail-gap"></span>
-        <!-- A phone's tab bar is Explore, Live, Tools, Layers and More: Monitor, Settings and Help open from More's sheet. -->
-        <button class="rail-btn m-only" data-panel="more" id="m-more" aria-label="More: Monitor, Settings, Help">
+        <!-- A phone's tab bar is Explore, Live, Tools, Layers and More: Settings and Help open from More's sheet
+             (the monitor is a row of Tools, as on a computer). -->
+        <button class="rail-btn m-only" data-panel="more" id="m-more" aria-label="More: Settings and Help">
           <span class="rail-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg></span><span class="rail-name">More</span>
         </button>
         <button class="rail-btn" data-panel="settings" title="Settings (,)">
@@ -401,6 +396,7 @@
         <header class="insp-head">
           <div class="insp-top">
             <span class="insp-kind" id="pc-kind"></span>
+            <button class="icon-btn card-hide d-only" type="button" aria-label="Hide the card (I)" title="Hide the card (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
             <button id="pc-close" class="icon-btn" aria-label="Close (Esc)" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
           </div>
           <h2 id="pc-name"></h2>
@@ -427,6 +423,10 @@
           <a id="pc-wiki" class="insp-wiki" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H5v14h14v-5M13 4h7v7M20 4l-9 9"/></svg><span>Wikipedia</span></a>
         </div>
       </section>
+
+      <!-- A card hidden with the chevron in its header (or I) leaves this at the right edge, where the
+           card's top was: its name, and the way back to it as it was (src/ui/cardTuck.ts; computers only). -->
+      <button id="card-handle" class="is-hidden" type="button" aria-label="Show the card (I)" title="Show the card (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><span id="card-handle-name"></span></button>
 
       <!-- On the solar system, the world the camera has gone up to: its name, where it is, and the
            way in. Words in the picture, not a panel beside it. -->
@@ -455,30 +455,6 @@
             <h3 class="pc-label">Worlds</h3>
             <button class="row" id="system-worlds-open" type="button" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="9.5"/></svg><span class="row-name">Show the worlds<small>the same as a click on one in the picture</small></span></button>
             <div class="world-grid is-hidden" id="system-worlds"></div>
-          </div>
-        </section>
-        <!-- Monitor away from the Earth: the same screening, on the few craft there (src/ui/placeWatch.ts). -->
-        <section class="panel is-hidden" id="panel-watch">
-          <header class="panel-head"><h2>Monitor</h2><button class="icon-btn side-close" data-close-panel aria-label="Close the menu" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></header>
-          <div class="panel-body">
-            <p class="note" id="watch-where"></p>
-            <p class="field-label">Alert distance</p>
-            <div class="segmented" id="watch-km">
-              <button data-value="100">100 km</button><button data-value="1000" class="is-on">1,000 km</button><button data-value="10000">10,000 km</button>
-            </div>
-            <dl class="tiles">
-              <div><dt>In flight here</dt><dd id="watch-count">–</dd></div>
-              <div><dt>Closest pair</dt><dd id="watch-closest">–</dd></div>
-              <div><dt>Cells in use</dt><dd id="watch-cells">–</dd></div>
-            </dl>
-            <p class="field-label">Inside the alert distance now</p>
-            <ol id="watch-now" class="pc-list"></ol>
-            <p class="note" id="watch-now-note"></p>
-            <p class="field-label">In the next 24 hours</p>
-            <ol id="watch-ahead" class="pc-list"></ol>
-            <p class="note" id="watch-ahead-note"></p>
-            <label class="row-toggle" title="Draw the cells of the hash grid that hold a craft (G)"><span>Screening cells</span><input type="checkbox" id="watch-grid" /></label>
-            <p class="note" id="watch-focus"></p>
           </div>
         </section>
         <!-- A phone only: this place's views, and the worlds (the place pill opens it). The view buttons are the
@@ -514,7 +490,6 @@
           <header class="panel-head"><h2>More</h2><button class="icon-btn side-close" data-close-panel aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></header>
           <div class="panel-body">
             <div class="menu-list">
-              <button class="row" type="button" data-proxy=".rail-btn[data-panel='conj']"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg><span class="row-name">Monitor<small>close approaches</small></span><span class="row-v" id="m-monitor-state"></span></button>
               <button class="row" type="button" data-proxy=".rail-btn[data-panel='settings']"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.5"/><circle cx="8" cy="16" r="2.5"/></svg><span class="row-name">Settings</span></button>
               <button class="row" type="button" data-proxy=".rail-btn[data-panel='help']"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 1.9M12 16.9v.1"/></svg><span class="row-name">Help<small>how it works, the tour, about</small></span></button>
             </div>
@@ -656,21 +631,6 @@
           <footer class="panel-foot" id="live-foot"></footer>
         </section>
 
-        <!-- The planetarium dome (a computer only): its column button opens this panel, which holds the
-             dome's controls directly (features/dome.ts fills #dome-body). The section is still a
-             <details>, always open, so that `app.openSection('dome')` and the figure the module keeps
-             in its title work as for every other section; ui/sidebar.ts copies that figure to the
-             column button as its "on" dot. -->
-        <section class="panel is-hidden" id="panel-dome">
-          <header class="panel-head"><h2>Planetarium dome</h2><button class="icon-btn side-close" data-close-panel aria-label="Close the menu" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></header>
-          <div class="panel-body">
-            <details class="sec" data-section="dome" data-feature open>
-              <summary>Planetarium dome</summary>
-              <div id="dome-body"></div>
-            </details>
-          </div>
-        </section>
-
         <!-- Tools: show it, study it, build in it. A row either opens its section in place (data-open) or
              IS the button that does the thing (#autopilot, #shot, #record, #contacts-open, #gallery-open:
              the ids other code presses). ui/sidebar.ts adds each row's pin; pinned tools also sit in the time bar. -->
@@ -680,10 +640,12 @@
           <div class="panel-body">
             <div class="menu-list">
               <h3 class="group-label">Present</h3>
+              <div class="tool-item d-only" data-tool="dome" data-label="Planetarium dome"><button class="row" type="button" data-open="dome" title="Planetarium dome: show this on a dome, from a second window or another computer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17a9 9 0 0 1 18 0zM7.5 17a4.5 4.5 0 0 1 9 0"/></svg><span class="row-name">Planetarium dome</span><span class="row-v"></span></button></div>
               <div class="tool-item" data-tool="autopilot" data-label="Autopilot tour"><button class="row" type="button" id="autopilot" aria-pressed="false" title="Autopilot: a hands-free tour of the view (A)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/></svg><span class="row-name">Autopilot tour</span><kbd>A</kbd></button></div>
               <div class="tool-item" data-tool="shot" data-label="Save a picture"><button class="row" type="button" id="shot" title="Save the picture as it is now (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.5L9 6h6l1.5 2H20v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg><span class="row-name">Save a picture</span><kbd>P</kbd></button></div>
               <div class="tool-item" data-tool="record" data-label="Record a video"><button class="row" type="button" id="record" aria-pressed="false" title="Record the view as a video (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="m15 11 6-3v8l-6-3"/></svg><span class="row-name"><span class="rec-start">Record a video</span><span class="rec-stop">Stop recording</span></span><kbd>M</kbd></button></div>
               <h3 class="group-label">Study</h3>
+              <div class="tool-item" data-tool="monitor" data-label="Close-approach monitor"><button class="row" type="button" data-open="monitor" title="Close-approach monitor: which objects pass close to each other (C switches the screening on and off)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg><span class="row-name">Close-approach monitor</span><span class="row-v"></span><kbd>C</kbd></button></div>
               <div class="tool-item" data-tool="constellations" data-label="Constellations"><button class="row" type="button" data-open="constellations" data-earth><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 17 4-7 6 3 4-7"/><circle cx="5" cy="17" r="1.2"/><circle cx="9" cy="10" r="1.2"/><circle cx="15" cy="13" r="1.2"/><circle cx="19" cy="6" r="1.2"/></svg><span class="row-name">Constellations</span><span class="row-v"></span></button></div>
               <div class="tool-item" data-tool="growth" data-label="Growth by year"><button class="row" type="button" data-open="growth" data-earth><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M11 20V5M17 20v-7M21 20H3"/></svg><span class="row-name">Growth by year</span><span class="row-v"></span></button></div>
               <div class="tool-item" data-tool="windows" data-label="Launch windows"><button class="row" type="button" data-open="windows" data-earth title="Which minutes of a launch window keep clear of what is in orbit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h4M10 17h3M17 17h4M8 13l3-6 3 6"/><path d="M11 7V4"/></svg><span class="row-name">Launch windows</span><span class="row-v"></span></button></div>
@@ -693,6 +655,84 @@
               <div class="tool-item" data-tool="designer" data-label="Designer"><button class="row" type="button" data-open="designer" data-earth><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></svg><span class="row-name">Designer<small>orbit lab and collision course</small></span><span class="row-v"></span></button></div>
               <p class="note menu-empty is-hidden">No tool of that name.</p>
             </div>
+            <!-- The planetarium dome (a computer only): features/dome.ts fills #dome-body, and keeps "On" or
+                 "Recording" in the title, which the row shows (ui/sidebar.ts also puts a dot on Tools). -->
+            <details class="sec" name="menu-tools" data-section="dome" data-feature>
+              <summary>Planetarium dome</summary>
+              <div id="dome-body"></div>
+            </details>
+            <!-- The close-approach monitor of the place. At the Earth (#panel-conj): the screening of the whole
+                 catalogue, its switch, "Right now" and "Coming hours" (ui/monitor.ts, ui/ahead.ts). Anywhere
+                 else (#panel-watch): the same screening on the craft there (ui/placeWatch.ts). They were the
+                 Monitor button's two panels until 1.0.4 and keep those ids; space.css and showPanels in
+                 main.ts show the one for the place. #stat-pairs is the Earth's figure for the row. -->
+            <details class="sec" name="menu-tools" data-section="monitor">
+              <summary>Close-approach monitor<span class="sum-note" id="stat-pairs">Off</span></summary>
+              <div class="monitor-page" id="panel-conj">
+                <div class="set-row monitor-switch"><span>Screening</span><button id="conj-toggle" class="switch" role="switch" aria-checked="false" aria-label="Screening on or off (C)" title="Screening on / off (C)"><i></i></button></div>
+                <div class="tabs" id="conj-tabs" role="tablist">
+                  <button role="tab" data-tab="now" class="is-on">Right now</button>
+                  <button role="tab" data-tab="ahead">Coming hours</button>
+                </div>
+                <div class="monitor-tab is-hidden" id="ahead">
+                  <p class="note">Predict which objects will pass close to each other. Pairs that fly together are left out.</p>
+                  <p class="field-label">Look ahead</p>
+                  <div class="segmented" id="ahead-hours">
+                    <button data-value="1">1 hour</button><button data-value="6" class="is-on">6 hours</button><button data-value="24">24 hours</button>
+                  </div>
+                  <p class="field-label">Report passes closer than</p>
+                  <div class="segmented" id="ahead-km">
+                    <button data-value="1" class="is-on">1 km</button><button data-value="2">2 km</button><button data-value="5">5 km</button>
+                  </div>
+                  <button class="btn btn-primary wide" id="ahead-run">Scan</button>
+                  <div class="ahead-bar is-hidden" id="ahead-bar"><i></i></div>
+                  <p class="note" id="ahead-status"></p>
+                  <div class="segmented is-hidden" id="ahead-sort">
+                    <button data-value="miss" class="is-on">Closest first</button><button data-value="time">Soonest first</button>
+                  </div>
+                  <ol id="ahead-list"></ol>
+                </div>
+                <div class="monitor-tab" id="conj-now">
+                  <div class="field first">
+                    <div class="field-head"><span>Alert distance</span><output id="d-label">10 km</output></div>
+                    <input type="range" id="d-slider" min="1" max="50" step="1" value="10" aria-label="Alert distance in km" />
+                  </div>
+                  <dl class="tiles">
+                    <div><dt id="conj-count-label">Passing now</dt><dd id="conj-count">–</dd></div>
+                    <div><dt>Closest</dt><dd id="conj-closest">–</dd></div>
+                    <div><dt>Scan time</dt><dd id="conj-time">–</dd></div>
+                  </dl>
+                  <div class="segmented" id="conj-kind" role="group" aria-label="Kind of pair">
+                    <button data-value="passing" class="is-on">Passing <b id="conj-n-passing"></b></button><button data-value="together">Flying together <b id="conj-n-together"></b></button>
+                  </div>
+                  <p class="note" id="conj-kind-note"></p>
+                  <p class="note" id="conj-off-note">Switch the monitor on to check every shown object against all the others about once a second.</p>
+                  <ol id="pair-list" class="is-hidden"></ol>
+                  <p class="note" id="conj-foot"></p>
+                  <button class="link" id="conj-how">How the screening works</button>
+                </div>
+              </div>
+              <div class="monitor-page is-hidden" id="panel-watch">
+                <p class="note" id="watch-where"></p>
+                <p class="field-label">Alert distance</p>
+                <div class="segmented" id="watch-km">
+                  <button data-value="100">100 km</button><button data-value="1000" class="is-on">1,000 km</button><button data-value="10000">10,000 km</button>
+                </div>
+                <dl class="tiles">
+                  <div><dt>In flight here</dt><dd id="watch-count">–</dd></div>
+                  <div><dt>Closest pair</dt><dd id="watch-closest">–</dd></div>
+                  <div><dt>Cells in use</dt><dd id="watch-cells">–</dd></div>
+                </dl>
+                <p class="field-label">Inside the alert distance now</p>
+                <ol id="watch-now" class="pc-list"></ol>
+                <p class="note" id="watch-now-note"></p>
+                <p class="field-label">In the next 24 hours</p>
+                <ol id="watch-ahead" class="pc-list"></ol>
+                <p class="note" id="watch-ahead-note"></p>
+                <label class="row-toggle" title="Draw the cells of the hash grid that hold a craft (G)"><span>Screening cells</span><input type="checkbox" id="watch-grid" /></label>
+                <p class="note" id="watch-focus"></p>
+              </div>
+            </details>
             <details class="sec" name="menu-tools" data-section="constellations">
               <summary>Constellations</summary>
               <div id="constellation-body"></div>
@@ -911,56 +951,6 @@
           </div>
         </section>
 
-        <!-- Close-approach monitor -->
-        <section class="panel is-hidden" id="panel-conj">
-          <header class="panel-head">
-            <h2>Monitor</h2>
-            <button id="conj-toggle" class="switch" role="switch" aria-checked="false" aria-label="Screening on or off (C)" title="Screening on / off (C)"><i></i></button>
-            <button class="icon-btn side-close" data-close-panel aria-label="Close the menu" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
-          </header>
-          <div class="tabs" id="conj-tabs" role="tablist">
-            <button role="tab" data-tab="now" class="is-on">Right now</button>
-            <button role="tab" data-tab="ahead">Coming hours</button>
-          </div>
-          <div class="panel-body is-hidden" id="ahead">
-            <p class="note">Predict which objects will pass close to each other. Pairs that fly together are left out.</p>
-            <p class="field-label">Look ahead</p>
-            <div class="segmented" id="ahead-hours">
-              <button data-value="1">1 hour</button><button data-value="6" class="is-on">6 hours</button><button data-value="24">24 hours</button>
-            </div>
-            <p class="field-label">Report passes closer than</p>
-            <div class="segmented" id="ahead-km">
-              <button data-value="1" class="is-on">1 km</button><button data-value="2">2 km</button><button data-value="5">5 km</button>
-            </div>
-            <button class="btn btn-primary wide" id="ahead-run">Scan</button>
-            <div class="ahead-bar is-hidden" id="ahead-bar"><i></i></div>
-            <p class="note" id="ahead-status"></p>
-            <div class="segmented is-hidden" id="ahead-sort">
-              <button data-value="miss" class="is-on">Closest first</button><button data-value="time">Soonest first</button>
-            </div>
-            <ol id="ahead-list"></ol>
-          </div>
-          <div class="panel-body" id="conj-now">
-            <div class="field first">
-              <div class="field-head"><span>Alert distance</span><output id="d-label">10 km</output></div>
-              <input type="range" id="d-slider" min="1" max="50" step="1" value="10" aria-label="Alert distance in km" />
-            </div>
-            <dl class="tiles">
-              <div><dt id="conj-count-label">Passing now</dt><dd id="conj-count">–</dd></div>
-              <div><dt>Closest</dt><dd id="conj-closest">–</dd></div>
-              <div><dt>Scan time</dt><dd id="conj-time">–</dd></div>
-            </dl>
-            <div class="segmented" id="conj-kind" role="group" aria-label="Kind of pair">
-              <button data-value="passing" class="is-on">Passing <b id="conj-n-passing"></b></button><button data-value="together">Flying together <b id="conj-n-together"></b></button>
-            </div>
-            <p class="note" id="conj-kind-note"></p>
-            <p class="note" id="conj-off-note">Switch the monitor on to check every shown object against all the others about once a second.</p>
-            <ol id="pair-list" class="is-hidden"></ol>
-            <p class="note" id="conj-foot"></p>
-            <button class="link" id="conj-how">How the screening works</button>
-          </div>
-        </section>
-
         <!-- Settings -->
         <section class="panel is-hidden" id="panel-settings">
           <header class="panel-head"><h2>Settings</h2><button class="icon-btn side-close" data-close-panel aria-label="Close the menu" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></header>
@@ -1037,6 +1027,7 @@
               <button id="insp-star" class="icon-btn star" aria-pressed="false" aria-label="Add to the watchlist" title="Add to the watchlist">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg>
               </button>
+              <button class="icon-btn card-hide d-only" type="button" aria-label="Hide the card (I)" title="Hide the card (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
               <button id="insp-close" class="icon-btn" aria-label="Deselect (Esc)" title="Deselect (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
             <h2 id="insp-name"></h2>
@@ -1096,7 +1087,7 @@
               <section class="insp-group">
                 <h3 class="insp-label">Camera</h3>
                 <div class="acts">
-                  <button class="act" id="insp-lock" aria-pressed="true" title="Keep the camera on this object"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Lock on it</button>
+                  <button class="act" id="insp-lock" aria-pressed="true" title="Keep the camera on this object (K)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Lock on it</button>
                   <button class="act" id="insp-ride" title="See what this object sees (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 7 17-7-4-7 4z"/></svg>Ride along</button>
                 </div>
                 <h3 class="insp-label">Drawn</h3>
@@ -1198,6 +1189,7 @@
           <header class="insp-head">
             <div class="insp-top">
               <span class="insp-kind" id="lc-sub"></span>
+              <button class="icon-btn card-hide d-only" type="button" aria-label="Hide the card (I)" title="Hide the card (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
               <button id="lc-close" class="icon-btn" aria-label="Close (Esc)" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
             <h2 id="lc-name"></h2>
@@ -1231,6 +1223,7 @@
             <div class="insp-top">
               <span class="insp-chip enc-kind" id="enc-kind"></span>
               <span class="insp-kind"></span>
+              <button class="icon-btn card-hide d-only" type="button" aria-label="Hide the card (I)" title="Hide the card (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
               <button id="enc-close" class="icon-btn" aria-label="Close (Esc)" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
             <h2>Close approach</h2>
@@ -1642,8 +1635,9 @@
         <dl class="keys">
           <div><dt><kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Search: an object, a type, a place, a time or an action</dd></div>
           <div><dt><kbd>O</kbd></dt><dd>Explore</dd></div>
+          <div><dt><kbd>T</kbd></dt><dd>Tools</dd></div>
           <div><dt><kbd>L</kbd></dt><dd>Layers</dd></div>
-          <div><dt><kbd>C</kbd></dt><dd>Close-approach screening on or off</dd></div>
+          <div><dt><kbd>C</kbd></dt><dd>Close-approach screening on or off, with its monitor in Tools (away from the Earth: the monitor of the place)</dd></div>
           <div><dt><kbd>,</kbd></dt><dd>Settings</dd></div>
           <div><dt><kbd>?</kbd></dt><dd>Help</dd></div>
           <div><dt><kbd>Esc</kbd></dt><dd>Close what is open, or deselect</dd></div>
@@ -1667,9 +1661,10 @@
         </dl>
         <h3 class="keys-group">What is selected</h3>
         <dl class="keys">
-          <div><dt><kbd>T</kbd></dt><dd>Lock the camera on it</dd></div>
+          <div><dt><kbd>K</kbd></dt><dd>Lock the camera on it</dd></div>
           <div><dt><kbd>V</kbd></dt><dd>Ride along with it</dd></div>
           <div><dt><kbd>S</kbd></dt><dd>Add it to or remove it from the watchlist</dd></div>
+          <div><dt><kbd>I</kbd></dt><dd>Hide its card, or bring it back</dd></div>
         </dl>
         <h3 class="keys-group">Tools</h3>
         <dl class="keys">

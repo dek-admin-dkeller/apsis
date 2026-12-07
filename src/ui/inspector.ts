@@ -139,8 +139,13 @@ export function duration(ms: number): string {
   if (s < 10) return `${fmt(s, 1)} s`;
   if (s < 90) return `${Math.round(s)} s`;
   if (s < 5400) return `${Math.round(s / 60)} min`;
-  if (s < 172800) return `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`;
-  return `${fmt(s / 86400, 1)} days`;
+  if (s < 172800) {
+    // Whole minutes first, so 1 h 59.7 min reads "2 h" (not "1 h 60 min"), and never a zero part ("24 h 0 min").
+    const minutes = Math.round(s / 60);
+    return minutes % 60 === 0 ? `${minutes / 60} h` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  }
+  const days = Math.round(s / 8640) / 10;
+  return `${fmt(days, days % 1 === 0 ? 0 : 1)} days`; // "3 days", not "3.0 days"
 }
 
 export class Inspector {

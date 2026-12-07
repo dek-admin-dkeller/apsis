@@ -54,8 +54,8 @@ function shortSpan(ms: number): string {
   const m = Math.max(0, Math.round(Math.abs(ms) / 60000));
   if (m < 60) return `${m} m`;
   const h = Math.floor(m / 60);
-  if (h < 48) return `${h} h ${m % 60} m`;
-  return `${Math.floor(h / 24)} d ${h % 24} h`;
+  if (h < 48) return m % 60 ? `${h} h ${m % 60} m` : `${h} h`; // never a zero part ("2 h 0 m")
+  return h % 24 ? `${Math.floor(h / 24)} d ${h % 24} h` : `${h / 24} d`;
 }
 
 /**

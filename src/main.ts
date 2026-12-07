@@ -76,6 +76,9 @@ import { IMAGE_CREDITS } from './space/imagery.ts';
 import type { App, FrameInfo, SearchProvider } from './ui/app.ts';
 import type { DomeLabel, DomeSolid } from './render/dome.ts';
 import { freshLaunches, type FreshLaunch } from './data/fresh.ts';
+import { KeepClear } from './ui/keepClear.ts';
+import { CardTuck } from './ui/cardTuck.ts';
+import { measure, nameSize } from './render/nameSize.ts';
 import { Labels } from './ui/labels.ts';
 import { DOCKED_KM, Monitor } from './ui/monitor.ts';
 import { Search } from './ui/search.ts';
@@ -259,6 +262,8 @@ const encViz = new EncounterViz(kit);
 const grid = new GridViz(kit, sim);
 const eclipseShadow = new EclipseShadow(globe, globe.earth); // the Moon's shadow on the day side during a solar eclipse
 const rig = new CameraRig(kit);
+// Where the interface is, for the names over the picture to keep clear of (read once per change of layout).
+const keepClear = new KeepClear();
 // Everything beyond Earth orbit (the Moon, the planets, Webb, the Voyagers) is drawn by scenes
 // of its own (ui/places.ts). `places.elsewhere` says the visitor is in one of them;
 // `places.away` that the tracker is not being drawn at all, so none of its work needs doing.
@@ -272,10 +277,13 @@ const places = new Places({
   isPhone: () => isPhone(),
   drift: () => store.settings.earthDrift || spaceTour.isPlaying, // the autoplay always turns slowly round each world
   earthNight: () => globe.nightLights, // the Earth elsewhere wears the globe's own night lights (not a second copy)
+  earthDay: (use) => globe.followDay(use), // …and its own day map, whichever size it holds
+  underInterface: (left, top, right, bottom) => keepClear.covers(left, top, right, bottom), // names keep clear of the interface
   hoverCard: () => store.settings.hoverCard,
   cardOpened: () => sheets.reset(),
   cardChosen: () => {
     viewMenu.clear(); // the camera goes to what was chosen
+    cardTuck.show(); // and a hidden card comes back for it
     if (isPhone() && openPanelName !== null) openPanel(null); // one sheet at a time on a phone: the card, not the menu it was chosen from
   },
   figures: () => sky.constellations,
@@ -342,6 +350,7 @@ worldStrip.update();
 const model = new SatelliteModel(kit);
 const encModels = [new SatelliteModel(kit, false), new SatelliteModel(kit, false)]; // the two objects of a close approach
 const labels = new Labels(kit, sim, cloud);
+labels.underInterface = (left, top, right, bottom) => keepClear.covers(left, top, right, bottom);
 const trace = new HashTrace(sim);
 const site = new SiteMarker(globe.earth, kit); // the ground station / "you are here" marker
 const tiles = new EarthTiles(globe.earth); // detailed imagery streamed in when zoomed close
@@ -379,6 +388,9 @@ const inspector = new Inspector(
   },
   () => observer,
 );
+// The card on the right can be hidden without letting go of what it is about (ui/cardTuck.ts).
+const cardTuck = new CardTuck(() => Sheets.isPhone);
+cardTuck.onChange = (tucked) => places.tuckCard(tucked); // (the tracker's picture follows in updateViewShift)
 const encPanel = new EncounterPanel({
   onClose: () => closeEncounter(),
   onInspect: (sat) => {
@@ -653,8 +665,15 @@ $('locate-top').addEventListener('click', () => locate());
 
 // ---- tool panels (the rail on the left opens one at a time) -------------------------------
 
-// The menu is the same at every place: Explore, Live, Monitor, Tools, Layers, Settings, Help.
-// Only what Explore and Monitor hold follows the place (showPanels).
+// The menu is the same at every place: Explore, Live, Tools, Layers, Settings, Help. Only what
+// Explore holds follows the place (showPanels), and the close-approach monitor in Tools.
+/** The close-approach monitor: a section of Tools since 1.0.4 (it had a button of its own in the column). */
+const monitorSection = document.querySelector<HTMLDetailsElement>("details[data-section='monitor']")!;
+const monitorOpen = (): boolean => openPanelName === 'tools' && monitorSection.open;
+/** Open the monitor (C, the screening switched on, the search, the tour): Tools, on its section. */
+function openMonitor(): void {
+  sidebar.open('monitor');
+}
 function openPanel(name: PanelName | null): void {
   if (name !== null && name !== openPanelName) sidebar.arrive(name);
   openPanelName = name;
@@ -666,7 +685,7 @@ function openPanel(name: PanelName | null): void {
 /**
  * Show the open menu's panel and hide the others. Explore is the Earth's catalogue in the tracker,
  * the list of what is there at another world, and the craft round the Sun on the solar system;
- * Monitor is the tracker's or that place's. Called again whenever the place changes.
+ * the monitor (in Tools) is the tracker's or that place's. Called again whenever the place changes.
  */
 function showPanels(): void {
   const away = places.whereNow().spot !== 'tracker';
@@ -681,9 +700,11 @@ function showPanels(): void {
     button.classList.toggle('is-on', on);
     button.setAttribute('aria-expanded', String(on));
     if (panel === 'objects') places.toggleHere(on && away);
-    else if (panel === 'conj') places.toggleWatch(on && away);
-    $(`panel-${panel}`).classList.toggle('is-hidden', !on || (away && (panel === 'objects' || panel === 'conj')));
+    $(`panel-${panel}`).classList.toggle('is-hidden', !on || (away && panel === 'objects'));
   }
+  // The monitor away from the Earth screens only while it is on screen (the Earth's own is
+  // hidden there by space.css, and this one at the Earth).
+  places.toggleWatch(away && monitorOpen());
   // Away from the tracker the views move their own picture clear of the sidebar (and ease it themselves).
   places.setSide(Sheets.isPhone || openPanelName === null ? 0 : -(chrome.edge + chrome.rail + chrome.side) / 2 / window.innerWidth);
 }
@@ -704,6 +725,7 @@ for (const button of document.querySelectorAll<HTMLElement>('.rail-btn[data-pane
 for (const button of document.querySelectorAll<HTMLElement>('[data-close-panel]')) {
   button.addEventListener('click', () => openPanel(null));
 }
+monitorSection.addEventListener('toggle', () => showPanels()); // (opened or left: the place's monitor starts or stops)
 
 // ---- phones: panels are bottom sheets ------------------------------------------------------
 
@@ -738,7 +760,8 @@ function updateViewShift(dt: number): void {
   // what is left. (The numbers are the stylesheet's: `chrome`, read by readChrome.)
   // (Up to 1000 px wide the two do not fit side by side, and the card steps aside for the sidebar: menu.css.)
   // There a card alone covers half of the picture, so the centre goes to the middle of what the column and the card leave.
-  const anyCard = inspector.isOpen || encPanel.isOpen || sideCardOpen;
+  // A card hidden with its chevron (ui/cardTuck.ts) leaves the picture the whole width.
+  const anyCard = (inspector.isOpen || encPanel.isOpen || sideCardOpen) && !cardTuck.tucked;
   const cardOpen = width > 1000 && anyCard;
   const chromeOff = isPhone() || landing.showing || document.body.classList.contains('ui-hidden');
   const menuWide = chrome.edge + chrome.rail + chrome.side, cardWide = chrome.card + chrome.edge;
@@ -753,16 +776,9 @@ function updateViewShift(dt: number): void {
   else kit.camera.setViewOffset(width, height, dx, dy, width, height);
 }
 
-// A phone's rows that stand in for a control elsewhere simply press it (More's Monitor, Settings, Help).
+// A phone's rows that stand in for a control elsewhere simply press it (More's Settings and Help).
 for (const button of document.querySelectorAll<HTMLElement>('[data-proxy]')) {
   button.addEventListener('click', () => document.querySelector<HTMLElement>(button.dataset.proxy!)?.click());
-}
-// More's Monitor row says what the column's button says under its name on a computer ("Off", or the count).
-{
-  const from = $('stat-pairs'), into = $('m-monitor-state');
-  const copy = () => (into.textContent = from.textContent);
-  new MutationObserver(copy).observe(from, { childList: true, characterData: true, subtree: true });
-  copy();
 }
 // The place pill's sheet: a view chosen puts the sheet away (the picture is what was asked for); "About
 // Mars" opens that world's card, which a phone does not open by itself on arrival; and the way out.
@@ -949,6 +965,8 @@ function select(sat: Satellite | null): void {
   }
   model.setKind(describe(sat).kind);
   rig.follow = true;
+  // A hidden card comes back for what was chosen; stepping through a type with the browse bar keeps it hidden.
+  if (!document.body.classList.contains('browsing')) cardTuck.show();
   if (isPhone()) openPanel(null); // one sheet at a time on a phone
   sheets.reset();
   haptic();
@@ -1073,6 +1091,7 @@ function openEncounter(aIndex: number, bIndex: number): void {
   if (isPhone()) openPanel(null);
   sheets.reset();
   encPairNorads = [catalog.sats[aIndex].noradId, catalog.sats[bIndex].noradId];
+  cardTuck.show(); // (another pair chosen while this card was hidden)
   const encounter = encPanel.open(catalog.sats[aIndex], catalog.sats[bIndex], clock.time, screeningDistance);
   const { approach, windowS } = encounter;
   encViz.show(encounter.recA, encounter.recB, approach, windowS);
@@ -1162,7 +1181,7 @@ function setConjunction(on: boolean, showPanel = true): void {
   $('sb-screen-wrap').classList.toggle('is-hidden', !on);
   if (on) {
     screenDirty = true;
-    if (showPanel) openPanel('conj');
+    if (showPanel) openMonitor();
   } else {
     closeEncounter();
     markers.setPairs(new Uint32Array(0), new Uint32Array(0), screeningDistance);
@@ -1848,7 +1867,7 @@ function showDataAge(): void {
   const at = Date.parse(catalog.fetchedAt);
   const age = Math.max(0, Date.now() - at);
   const minutes = Math.floor(age / 60000), hours = Math.floor(minutes / 60), days = Math.floor(hours / 24);
-  const old = minutes < 2 ? 'new' : minutes < 60 ? `${minutes} min old` : hours < 48 ? `${hours} h ${minutes % 60} min old` : `${days} days old`;
+  const old = minutes < 2 ? 'new' : minutes < 60 ? `${minutes} min old` : hours < 48 ? `${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ''} old` : `${days} days old`;
   $('data-age').textContent = catalog.live ? 'just downloaded' : old;
   $('data-age-set').textContent = $('data-age').textContent;
   $('readout-data-set').title = $('readout-data').title = `Orbital elements downloaded from CelesTrak at ${clockStamp(at)}${catalog.live ? ' (by you)' : '; the site refreshes them about every 2 hours'}`;
@@ -2300,7 +2319,7 @@ const tour = new Tour({
     closeEncounter(true);
     if (selected) select(null);
   },
-  openPanel: (name) => openPanel(name),
+  openPanel: (name) => (name === 'monitor' ? openMonitor() : openPanel(name)),
   setMonitor: (on) => {
     if (on !== conjunctionOn) setConjunction(on);
   },
@@ -2441,12 +2460,13 @@ function leaveTracker(): void {
 }
 /**
  * The place is changing between the Earth and somewhere else. Live, Tools, Layers, Settings and
- * Help are the same everywhere and stay open; Explore and Monitor belong to the place being left,
- * and so does an Earth-only section. A phone's sheet is always put away.
+ * Help are the same everywhere and stay open (the monitor in Tools turns to the new place's);
+ * Explore belongs to the place being left, and so does an Earth-only section. A phone's sheet is
+ * always put away.
  */
 function closePlacePanel(): void {
   sidebar.leaveEarth();
-  if (isPhone() || openPanelName === 'objects' || openPanelName === 'conj') openPanel(null);
+  if (isPhone() || openPanelName === 'objects') openPanel(null);
   else showPanels();
 }
 
@@ -2547,8 +2567,8 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (places.elsewhere && event.key.toLowerCase() === 'g') return setGrid(!gridOn); // the screening cells of any world, and of the solar system
-  if (places.elsewhere && event.key.toLowerCase() === 'c') return togglePanel('conj'); // the monitor of this place
-  if (places.elsewhere && !['0', 'r', '[', ']', 'n', 'p', 'a', 'm', 'f', 'h', '/', ' ', 'escape', '?', 'o', 'l', ','].includes(event.key.toLowerCase())) return;
+  if (places.elsewhere && event.key.toLowerCase() === 'c') return monitorOpen() ? openPanel(null) : openMonitor(); // the monitor of this place
+  if (places.elsewhere && !['0', 'r', '[', ']', 'n', 'p', 'a', 'm', 'f', 'h', '/', ' ', 'escape', '?', 'o', 'l', 't', 'i', ','].includes(event.key.toLowerCase())) return;
   switch (event.key.toLowerCase()) {
     case '0': goHome(); break;
     case '1': preset(1); break;
@@ -2563,7 +2583,9 @@ window.addEventListener('keydown', (event) => {
     case ',': togglePanel('settings'); break;
     case 'c': setConjunction(!conjunctionOn); break;
     case 'g': setGrid(!gridOn); break;
-    case 't': if (selected) setLock(!rig.follow); break;
+    case 't': togglePanel('tools'); break;
+    case 'k': if (selected) setLock(!rig.follow); break; // K for the camera lock (it was T until T became Tools)
+    case 'i': cardTuck.toggle(); break; // hide the card on the right, or bring it back (at every place)
     case 'r': timeControls.flip(); replay = null; screenDirty = true; break;
     case '[': timeControls.step(-1); break;
     case ']': timeControls.step(1); break;
@@ -2772,6 +2794,7 @@ const MOON_DISTANCE = 384.4; // scene units
 const skyPoint = new THREE.Vector3(), skyRay = new THREE.Vector3();
 function updateSkyLabels(): void {
   const cam = kit.camera.position;
+  measure(skyLabels.values()); // each name's size, once, before any is moved this frame (keepClear.ts)
   const place = (name: string, direction: THREE.Vector3, distance: number, figure = false) => {
     let el = skyLabels.get(name);
     if (!el) {
@@ -2794,9 +2817,15 @@ function updateSkyLabels(): void {
     const blocked = b < 0 && b * b - (cam.lengthSq() - EARTH_RADIUS * EARTH_RADIUS) > 0; // the Earth is in the way
     const screen = !blocked ? toScreen(point) : null;
     el.style.display = screen ? '' : 'none';
-    if (screen) el.style.transform = figure
+    if (!screen) return;
+    el.style.transform = figure
       ? `translate(${screen.x.toFixed(1)}px, ${screen.y.toFixed(1)}px) translate(-50%, -50%)`
       : `translate(${(screen.x + 9).toFixed(1)}px, ${(screen.y - 7).toFixed(1)}px)`;
+    // A name that would lie over the interface (the status line, a capsule, the column) fades out
+    // until the sky has turned it clear (CANIS MAJOR once sat on the status line's words).
+    const size = nameSize(el);
+    const left = figure && size ? screen.x - size.w / 2 : screen.x + 9, top = figure && size ? screen.y - size.h / 2 : screen.y - 7;
+    el.classList.toggle('is-under', !!size && keepClear.covers(left, top, left + size.w, top + size.h));
   };
   place('Sun', globe.sunDirection, 0);
   for (const body of sky.bodies) place(body.name, body.direction, body.name === 'Moon' ? MOON_DISTANCE : 0);
@@ -2940,7 +2969,8 @@ function restBlocked(): boolean {
   const body = document.body.classList;
   if (landing.showing || openPanelName !== null) return true; // the home page; a menu's panel (a phone's sheet)
   // A card: the inspector, a close approach, a launch, or a world's or craft's away from the Earth.
-  if (document.querySelector('.dock-right > .panel:not(.is-hidden), #place-card:not(.is-hidden)')) return true;
+  // (Not one hidden with its chevron: the visitor put it away to have the picture.)
+  if (!cardTuck.tucked && document.querySelector('.dock-right > .panel:not(.is-hidden), #place-card:not(.is-hidden)')) return true;
   // A page over everything, the command bar, or a popup.
   if (document.querySelector('.overlay:not(.is-hidden), .cmd:not(.is-hidden)')) return true;
   // The search's list, the bell's popup, the speeds, the time controls. (Not the open field by
@@ -2997,6 +3027,7 @@ function step(now: number): void {
   }
 
   uiHidden = document.body.classList.contains('ui-hidden');
+  keepClear.refresh(); // (only if the layout changed: before any name is placed this frame)
   if (places.away) {
     // Somewhere else in the solar system. Nothing of the Earth's is on screen, so none of its
     // machinery runs: no propagation, no screening, no globe. Only the clock, which is shared.
@@ -3143,6 +3174,7 @@ const app: App = {
   sideCard: (open) => {
     sideCardOpen = open;
     if (open) {
+      cardTuck.show(); // (another launch chosen while its card was hidden)
       if (selected) select(null);
       closeEncounter(true);
       if (isPhone()) openPanel(null); // one sheet at a time on a phone
@@ -3404,7 +3436,7 @@ function quietForNewData(): boolean {
     && !encPanel.isOpen && replay === null // no close approach on screen or being replayed
     && fp.mode === 'off' && !cinema.isPlaying && !cinema.isRecording && !tour.isRunning
     && constMembers.length === 0 // a constellation on show
-    && openPanelName !== 'conj' // the monitor's lists, or a "coming hours" scan being read
+    && !monitorOpen() // the monitor's lists, or a "coming hours" scan being read
     && !document.querySelector('.overlay:not(.is-hidden)'); // an open page (the contact timeline works from these objects)
 }
 

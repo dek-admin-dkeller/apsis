@@ -245,7 +245,7 @@ export class PlaceWatch {
           if (gap(pair.a, pair.b, m1) < gap(pair.a, pair.b, m2)) hi = m2;
           else lo = m1;
         }
-        const when = Math.max(start, (lo + hi) / 2);
+        const when = Math.min(start + DAY_MS, Math.max(start, (lo + hi) / 2)); // within the day looked at
         const km = gap(pair.a, pair.b, when);
         const id = pair.a * n + pair.b;
         const known = best.get(id);
@@ -253,9 +253,21 @@ export class PlaceWatch {
       }
     }
     const passes = [...best.values()].sort((x, y) => x.timeMs - y.timeMs);
-    for (const pass of passes) list.append(this.row(pass.a, pass.b, `${fmtKm(pass.km)} · in ${duration(pass.timeMs - start)}`, pass.timeMs));
+    for (const pass of passes) list.append(this.row(pass.a, pass.b, `${fmtKm(pass.km)} · ${whenText(pass.timeMs - start)}`, pass.timeMs));
     note.textContent = passes.length === 0 ? `No two craft here come within ${fmtKm(this.alertKm)} of each other in the next 24 hours.` : '';
   }
+}
+
+/**
+ * When a pair of the look-ahead is closest, from the start of the day looked at: "in 3 h 20 min".
+ * A pair closest at the very end of the day is still closing when the look-ahead stops (its true
+ * closest moment is later), and "in 24 h 0 min" was both wrong and awkward: it is "in the next
+ * 24 hours". A pair closest at the start is already moving apart: "now".
+ */
+function whenText(ahead: number): string {
+  if (ahead < 1000) return 'now';
+  if (ahead >= DAY_MS - STEP_MS) return 'in the next 24 hours';
+  return `in ${duration(ahead)}`;
 }
 
 /** What each cell handed to SpaceView.setCells is (the fourth number of each). */

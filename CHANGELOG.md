@@ -35,10 +35,43 @@ and a new Cupola aboard the Space Station).
   climb against everything in orbit for three hours. "With the sky of 2016" counts the same
   window against today's catalogue without what was launched, or broken up, since then. The climb is Apsis's model and public orbits
   carry no uncertainty; the card says so, and that real screening uses both.
+- **Hide a card without letting go.** On a computer, the chevron beside a card's × (or I)
+  slides the card away to the right edge and leaves a small tab with its name: the picture has
+  the whole width, and the object stays selected. The tab (or I again) brings the card back as
+  it was, on the same tab and scrolled to the same place. Choosing something else brings it
+  back too, except while stepping through a search's results with the bar at the bottom.
 
 ### Changed
 
+- **The planetarium dome and the close-approach monitor are in Tools.** The menu column is
+  shorter (Explore, Tools, Layers, the views, Settings, Help): the dome (on a computer) and the
+  monitor are rows of Tools, each with a pin to keep it one click away in the time bar. C still
+  switches the screening on and opens the monitor, and a dot on Tools says a dome is on. On a
+  phone the monitor moved from More to Tools.
+- **T opens Tools**, like O for Explore and L for Layers, at every place. The camera lock moved
+  to K.
+
 ### Fixed
+
+- The search at the top of a computer's screen is a little wider, so its "/" key no longer
+  covers the end of the word "Search". On a touch screen, which shows no key, it is narrower.
+- The designer's dashed preview orbit no longer stays on the globe after Tools is closed; it
+  comes back when the designer is opened again. A spacecraft you launched stays where it is.
+- A computer's clock no longer says how far it is ahead or behind twice ("65 min ahead" under
+  the time and again in place of the date): the second line was meant for phones only.
+- Times no longer end in a zero: "1 h" rather than "1 h 0 min", "2 h" rather than "2 h 0 m" in
+  the launch countdowns and the age of the tracking data, and a monitor away from the Earth
+  says a pass is "in the next 24 hours" rather than "in 24 h 0 min".
+- **Names step out of the way of the controls.** Constellation names (CANIS MAJOR on the
+  status line), satellite name tags and the names of worlds and craft away from the Earth no
+  longer lie over the status line, the time bar, the top capsules, the menu or a card: they
+  fade out there, and a world's name moves above its dot when it can.
+- The home page no longer works on every frame while its row of spacecraft stands still: the
+  row's glide runs only while it moves, which saves power on a laptop left on that page.
+- **Less graphics memory.** The Earth's day map was held twice when visiting the Earth from
+  the solar system (three times on High quality), and the cloud map took four times the room
+  it needs. The Earth away from the tracker now wears the globe's own map, and the clouds are
+  stored as the one channel they are: about 43 MB less on the graphics card, 85 MB on High.
 
 ## 1.0.3 - not yet released
 

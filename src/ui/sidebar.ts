@@ -24,7 +24,7 @@
 
 import { $ } from './dom.ts';
 
-export type MenuPanel = 'objects' | 'live' | 'tools' | 'dome';
+export type MenuPanel = 'objects' | 'live' | 'tools';
 
 export interface SidebarHost {
   /** Is the picture somewhere other than the Earth's tracker (another world, the solar system)? */
@@ -38,7 +38,7 @@ export interface SidebarHost {
 }
 
 const PINS_KEY = 'apsis.pins';
-/** Pinned to begin with: the one-click picture. (The dome was a pin until it got a button of its own in the column: a saved 'dome' is ignored.) */
+/** Pinned to begin with: the one-click picture. (The dome and the monitor are rows of Tools with pins, not pinned to begin with.) */
 const FIRST_PINS = ['shot'];
 
 const EARTH_TAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"/></svg>Earth';
@@ -212,22 +212,25 @@ export class Sidebar {
     return true;
   }
 
-  // ---- the dome's button in the column ---------------------------------------------------------
+  // ---- a dome that is on ------------------------------------------------------------------------
 
   /**
-   * While a dome is on, its button in the column says so with a small dot in the accent. The
-   * dome's module keeps "On" or "Recording" in its section's title (`sectionNote`), as every
-   * section does for its row; this copies it.
+   * While a dome is on, Tools says so with a small dot in the accent on its column button, and the
+   * dome's row with a dot before its figure. The dome's module keeps "On" or "Recording" in its
+   * section's title (`sectionNote`), as every section does for its row (the row shows those
+   * words); this reads it. (The dome had a button of its own in the column until 1.0.4.)
    */
   private wireDome(): void {
-    const button = document.querySelector<HTMLElement>(".rail-btn[data-panel='dome']");
+    const button = document.querySelector<HTMLElement>(".rail-btn[data-panel='tools']");
+    const row = this.dock.querySelector<HTMLElement>(".row[data-open='dome']");
     const summary = this.dock.querySelector("details[data-section='dome'] > summary");
     if (!button || !summary) return;
     const title = button.title;
     const copy = () => {
       const state = summary.querySelector('.sum-note')?.textContent ?? '';
       button.classList.toggle('is-live', state !== '');
-      button.title = state ? `${title} (${state.toLowerCase()})` : title;
+      row?.classList.toggle('is-live', state !== '');
+      button.title = state ? `${title}. Planetarium dome: ${state.toLowerCase()}` : title;
     };
     new MutationObserver(copy).observe(summary, { childList: true, subtree: true, characterData: true });
     copy();
@@ -238,7 +241,7 @@ export class Sidebar {
   private wirePins(): void {
     try {
       const saved = JSON.parse(localStorage.getItem(PINS_KEY) ?? 'null') as unknown;
-      if (Array.isArray(saved)) this.pins = saved.filter((name): name is string => typeof name === 'string' && name !== 'dome');
+      if (Array.isArray(saved)) this.pins = saved.filter((name): name is string => typeof name === 'string');
     } catch { /* storage unavailable or not JSON: the first pins */ }
     for (const tool of this.dock.querySelectorAll<HTMLElement>('.tool-item[data-tool]')) {
       const pin = document.createElement('button');
