@@ -776,6 +776,10 @@
           <label class="side-filter"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg><input type="search" placeholder="Filter tools" aria-label="Filter tools" autocomplete="off" spellcheck="false" /></label>
           <div class="panel-body">
             <div class="menu-list">
+              <!-- Live (a computer only: a phone has its Live tab). It opens the Live menu, as the bell's
+                   "All live lists" does (features/bell.ts wires #live-open and puts the alert count on it). -->
+              <h3 class="group-label d-only">Now</h3>
+              <div class="tool-item d-only" data-tool="live" data-label="Live"><button class="row" type="button" id="live-open" title="Live: what is happening now and coming up, and every live list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></svg><span class="row-name">Live<small>launches, passes, sky events, every live list</small></span><span class="row-v"></span></button></div>
               <h3 class="group-label">Present</h3>
               <div class="tool-item d-only" data-tool="dome" data-label="Planetarium dome"><button class="row" type="button" data-open="dome" title="Planetarium dome: show this on a dome, from a second window or another computer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17a9 9 0 0 1 18 0zM7.5 17a4.5 4.5 0 0 1 9 0"/></svg><span class="row-name">Planetarium dome</span><span class="row-v"></span></button></div>
               <div class="tool-item" data-tool="autopilot" data-label="Autopilot tour"><button class="row" type="button" id="autopilot" aria-pressed="false" title="Autopilot: a hands-free tour of the view (A)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/></svg><span class="row-name">Autopilot tour</span><kbd>A</kbd></button></div>

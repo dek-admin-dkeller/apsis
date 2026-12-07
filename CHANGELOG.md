@@ -29,6 +29,9 @@ The app's About links here.
   none of the lists and panels, and none of the services they ask (launches, the Deep Space
   Network, space weather). Its code card also says where the code goes now (Tools, Planetarium
   dome, Setup; it still said "Dome in the menu on the left").
+- **Live in Tools.** On a computer, Tools now starts with **Live**, which opens the Live menu
+  with every live list, as the bell's "All live lists" does; while something unusual is
+  happening its row says how many ("2 now"). It has a pin like the other tools.
 
 ### Changed
 

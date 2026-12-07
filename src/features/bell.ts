@@ -104,6 +104,7 @@ export function installBell(app: App): void {
   const foot = $('live-foot');
   const list = $('bell-list');
   const dot = $('bell-dot');
+  const toolRow = document.getElementById('live-open'); // Tools → Live (a computer): opens the Live menu, like "All live lists"
   if (!tab || !panel || !list) return;
   /** A phone shows one sheet at a time: going to see something puts the Live sheet away. */
   const phone = window.matchMedia('(max-width: 760px)');
@@ -442,6 +443,9 @@ export function installBell(app: App): void {
       button.setAttribute('aria-label', said);
       button.title = title;
     }
+    // The Tools row's figure is the same count, in words: nothing when nothing is unusual.
+    const figure = toolRow?.querySelector('.row-v');
+    if (figure) figure.textContent = events > 0 ? `${events} now` : '';
   }
 
   /** The Deep Space Network rows fold into one, opened in place (seven contacts were half the list). */
@@ -626,6 +630,10 @@ export function installBell(app: App): void {
     setPop(!popOpen);
   });
   $('bell-all').addEventListener('click', () => {
+    setPop(false);
+    app.openPanel('live');
+  });
+  toolRow?.addEventListener('click', () => {
     setPop(false);
     app.openPanel('live');
   });
