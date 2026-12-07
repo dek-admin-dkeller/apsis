@@ -299,10 +299,40 @@ const fragmentShader = /* glsl */ `
   uniform float uClose;   // 0 far away … 1 near the ground
   uniform vec3 uCentre;   // the point on the ground in the middle of the view (unit vector, Earth frame)
   uniform vec2 uEdge;     // fade out between these two distances from uCentre (y = 0: no fade)
+  uniform float uOrbit;   // riding along in low orbit (0 everywhere else): the Sun's glint on water, city lights in points
+  uniform vec3 uEyeE;     // the camera, in the Earth's own frame (only read while riding along)
   varying vec2 vUv;
   varying vec3 vNormalLocal;
   varying vec3 vPosW;
   ${ECLIPSE_GLSL}
+
+  // ---- Only while riding along (uOrbit > 0; render/orbitAir.ts has the air and clouds over this).
+  float orbitHash(vec3 p) {
+    p = fract(p * 0.1031);
+    p += dot(p, p.zyx + 31.32);
+    return fract((p.x + p.y) * p.z);
+  }
+  float orbitNoise(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(orbitHash(i), orbitHash(i + vec3(1,0,0)), f.x), mix(orbitHash(i + vec3(0,1,0)), orbitHash(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(orbitHash(i + vec3(0,0,1)), orbitHash(i + vec3(1,0,1)), f.x), mix(orbitHash(i + vec3(0,1,1)), orbitHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+  }
+  // The Sun mirrored by the sea (Cox and Munk's wave slopes: a wide, bright patch, tighter where
+  // the wind drops), on whatever the picture shows as water: dark, and clearly bluer than red.
+  vec3 orbitGlint(vec3 ground, vec3 N) {
+    float water = smoothstep(1.3, 2.2, ground.b / max(ground.r, 0.003)) * smoothstep(0.9, 1.15, ground.b / max(ground.g, 0.003)) * (1.0 - smoothstep(0.12, 0.3, ground.b));
+    if (water < 0.01) return vec3(0.0);
+    vec3 V = normalize(uEyeE - N * 6.371);
+    vec3 H = normalize(uSun + V);
+    float c = max(dot(N, H), 0.05);
+    float tan2 = (1.0 - c * c) / (c * c);
+    float wind = 0.5 + orbitNoise(N * 900.0);                 // patches ~7 km across
+    float s2 = 0.003 + 0.0307 * wind;                         // slope variance for about 6 m/s
+    float slopes = exp(-tan2 / s2) / (3.14159 * s2 * c * c * c * c);
+    float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0);
+    return vec3(1.0, 0.95, 0.86) * 3.46 * fresnel * slopes / (4.0 * max(dot(N, V), 0.08)) * water * 1.4;
+  }
 
   // The city-lights picture read with a cubic B-spline: the 4 × 4 neighbouring cells blended
   // by a smooth bell curve, on a grid twice as coarse as the picture's pixels (its real
@@ -333,6 +363,7 @@ const fragmentShader = /* glsl */ `
     float day = smoothstep(-0.10, 0.20, sun);          // same day / night edge as the globe
     vec3 ground = texture2D(uMap, vUv).rgb;
     vec3 lit = ground * (0.05 + 1.1 * max(sun, 0.0));  // same daylight as the globe
+    if (uOrbit > 0.0 && sun > 0.0) lit += orbitGlint(ground, N) * uOrbit;
 
     // Night: far away, exactly the globe's faint tone; near the ground, bright moonlight.
     vec3 moonlight = mix(vec3(0.030, 0.038, 0.060), vec3(0.105, 0.135, 0.205), uClose);
@@ -353,6 +384,13 @@ const fragmentShader = /* glsl */ `
       float brightness = max(nightTex.r, max(nightTex.g, nightTex.b));
       lights = nightTex * mix(vec3(1.36, 0.94, 0.54), vec3(1.16, 1.08, 0.92), smoothstep(0.25, 0.90, brightness)) * 1.55;
       lights *= mix(1.0, 0.62, uClose);
+      // From orbit a city is points and lines of light, not a glow: break the glow up (~1 km),
+      // densely in a city's bright core, a scatter of points in its dim outskirts.
+      if (uOrbit > 0.0) {
+        float dense = smoothstep(0.05, 0.6, brightness);
+        float points = smoothstep(0.78 - 0.38 * dense, 0.92 - 0.22 * dense, orbitNoise(N * 6000.0)) * (0.6 + 0.8 * orbitNoise(N * 1500.0));
+        lights *= mix(1.0, 0.12 + 0.2 * dense + 2.2 * points, uOrbit);
+      }
     }
 
     vec3 color = mix(night, lit, day * eclipseLight(vPosW)) + lights * lightsOn; // a solar eclipse darkens the tiles as it does the globe
@@ -464,6 +502,9 @@ export class GroundTiles {
   private readonly sun = { value: new THREE.Vector3(1, 0, 0) };
   private readonly cover = { value: 1 };
   private readonly close = { value: 0 };
+  // Riding along in low orbit (the Earth's tiles only): the glint and the city lights in points. 0 everywhere else.
+  private readonly orbit = { value: 0 };
+  private readonly eyeE = { value: new THREE.Vector3() };
   private readonly centre = { value: new THREE.Vector3(1, 0, 0) };
   private readonly edges = new Map<number, { value: THREE.Vector2 }>(); // zoom level → where its rim fade starts and ends
   private readonly nightTexel = { value: new THREE.Vector2(1 / 4096, 1 / 2048) };
@@ -525,6 +566,11 @@ export class GroundTiles {
     if (this.reference === undefined || this.tone === 'waiting') this.reference = picture;
   }
 
+  /** Riding along in low orbit (0 … 1, eased by the caller): the Sun's glint on the sea and city lights broken into points. Earth tiles only; 0 leaves them exactly as before. */
+  setOrbit(amount: number): void {
+    this.orbit.value = amount;
+  }
+
   /** Number of detailed tiles on screen (for About → "This device"). */
   get shown(): number {
     let n = 0;
@@ -579,6 +625,7 @@ export class GroundTiles {
 
     const eye = this.globe.worldToLocal(camera.position.clone());
     const altitude = eye.length() - EARTH_RADIUS;
+    this.eyeE.value.copy(eye);
     this.close.value = 1 - THREE.MathUtils.smoothstep(altitude, 1.5, 5);
     if (this.light.like === 'earth') {
       const lightsPicture = this.light.night.value?.image as { width?: number; height?: number } | undefined;
@@ -815,7 +862,7 @@ export class GroundTiles {
     const shared = { uMap: { value: null }, uOpacity: { value: 0 }, uCover: this.cover, uCentre: this.centre, uEdge: this.edge(z) };
     const material = new THREE.ShaderMaterial({
       uniforms: light.like === 'earth'
-        ? { ...shared, ...light.eclipse, uNight: light.night, uHasNight: light.hasNight, uNightTexel: this.nightTexel, uSun: this.sun, uClose: this.close }
+        ? { ...shared, ...light.eclipse, uNight: light.night, uHasNight: light.hasNight, uNightTexel: this.nightTexel, uSun: this.sun, uClose: this.close, uOrbit: this.orbit, uEyeE: this.eyeE }
         : {
           ...shared,
           // the body's own uniform objects: whatever the view sets for the globe holds for its tiles

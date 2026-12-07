@@ -21,6 +21,7 @@ const vertexShader = /* glsl */ `
   uniform float uAlpha;       // 0 → snapshot A, 1 → snapshot B
   uniform float uPixelRatio;
   uniform float uSize;        // display setting: point-size multiplier
+  uniform float uHideNear;    // riding along: leave out what is this close to the camera (scene units; 0: nothing)
   varying vec3 vColor;
   void main() {
     float rA = length(position);
@@ -32,7 +33,7 @@ const vertexShader = /* glsl */ `
     float px = clamp(62.0 / -mv.z, 1.7, 7.0) * aSize * uSize;
     gl_PointSize = px * uPixelRatio;
     vColor = aColor;
-    if (aVisible < 0.5 || rA < 1.0 || rB < 1.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // filtered out / invalid → off-screen
+    if (aVisible < 0.5 || rA < 1.0 || rB < 1.0 || length(mv.xyz) < uHideNear) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // filtered out / invalid → off-screen
   }`;
 
 const fragmentShader = /* glsl */ `
@@ -143,7 +144,7 @@ export class SatelliteCloud {
     this.kit = kit;
     this.sim = sim;
     this.material = new THREE.ShaderMaterial({
-      uniforms: { uAlpha: { value: 0 }, uPixelRatio: { value: kit.pixelRatio }, uSize: { value: 1 } },
+      uniforms: { uAlpha: { value: 0 }, uPixelRatio: { value: kit.pixelRatio }, uSize: { value: 1 }, uHideNear: { value: 0 } },
       vertexShader,
       fragmentShader,
       transparent: true,
@@ -242,6 +243,11 @@ export class SatelliteCloud {
 
   setPointSize(scale: number): void {
     this.material.uniforms.uSize.value = scale;
+  }
+
+  /** Riding along: leave out the points this close to the camera, km (the craft ridden and what is docked to it); 0 draws all. */
+  hideNear(km: number): void {
+    this.material.uniforms.uHideNear.value = km / 1000;
   }
 
   /** New worker snapshot: upload both position buffers to the GPU (~3 times per second). */

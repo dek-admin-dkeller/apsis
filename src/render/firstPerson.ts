@@ -18,6 +18,14 @@
  * On a phone the sky view can also be aimed by the phone itself ("Use phone motion"): the
  * motion sensors say which way the back of the phone points, and that becomes the yaw and
  * pitch — hold the phone up and the screen shows what is in that part of the sky.
+ *
+ * Riding along, the view is out of a spacecraft, chosen with the flipper in the banner (or B):
+ *   open         nothing in the way (the view as it always was)
+ *   cupola       inside the Space Station's Cupola, looking straight down at the Earth
+ *   deck         on a flight deck like the Space Shuttle's, the horizon ahead in the windscreen
+ * The cabin itself is drawn by render/cabins/cabinPass.ts, turned to `rideFrame`. On a flight
+ * deck that frame is pitched nose down so the horizon is DECK_HORIZON_ABOVE degrees over the
+ * line of sight straight ahead, at any height (the craft flies "heads down", as the Shuttle did).
  */
 
 import './firstPerson.css';
@@ -25,6 +33,8 @@ import './firstPerson.css';
 import * as THREE from 'three';
 import { gstime } from 'satellite.js';
 import { compass, type Observer } from '../data/ephemeris.ts';
+import type { CabinKind } from './cabins/cabinPass.ts';
+import { DECK_HORIZON_ABOVE } from './cabins/flightDeck.ts';
 import { EARTH_RADIUS, type SceneKit } from './scene.ts';
 
 export type FirstPersonMode = 'off' | 'satellite' | 'ground';
@@ -51,6 +61,19 @@ interface SavedCamera {
 }
 
 const clamp = (value: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, value));
+
+/**
+ * Each way of riding along: its name on the flipper, where the view starts (yaw, pitch, field
+ * of view) and how far it may tilt. In the Cupola that is straight down through the round
+ * window with the six round it, wide enough to see the frames; on the flight deck the
+ * windscreen with the horizon just above the middle and the top of the instrument panel below.
+ */
+const CABINS: { kind: CabinKind; name: string; yaw: number; pitch: number; fov: number; pitchMin: number; pitchMax: number }[] = [
+  { kind: 'open', name: 'Open', yaw: 0, pitch: -35, fov: 55, pitchMin: -89, pitchMax: 60 },
+  { kind: 'cupola', name: 'Cupola', yaw: 0, pitch: -90, fov: 86, pitchMin: -90, pitchMax: 20 },
+  { kind: 'deck', name: 'Flight deck', yaw: 0, pitch: 4, fov: 70, pitchMin: -70, pitchMax: 80 },
+];
+const cabinOf = (kind: CabinKind) => CABINS.find((one) => one.kind === kind) ?? CABINS[0];
 
 // ---- phone motion ---------------------------------------------------------------------------
 
@@ -108,6 +131,11 @@ export class FirstPersonView {
   private readonly forward = new THREE.Vector3(1, 0, 0);
   private readonly right = new THREE.Vector3(0, 0, 1);
   private hasFrame = false;
+  // riding along: the direction of travel made level (forward above is pitched on a flight deck)
+  private readonly heading = new THREE.Vector3(1, 0, 0);
+  private cabin: CabinKind = 'cupola';
+  /** The visitor chose another view out of the spacecraft (the flipper or B): remember it. */
+  onCabin: ((kind: CabinKind) => void) | null = null;
 
   // where the view points, in degrees: the "target" follows the pointer, the shown value eases after it
   private yaw = 0;
@@ -139,6 +167,7 @@ export class FirstPersonView {
   private readonly note: HTMLElement;
   private readonly motionButton: HTMLButtonElement;
   private readonly northButton: HTMLButtonElement;
+  private readonly cabinFlipper: HTMLDivElement;
   private readonly compassBox: HTMLDivElement;
   private readonly compassLabels: { el: HTMLSpanElement; azimuth: number; shown: boolean; x: number; y: number }[] = [];
   private readoutText = '';
@@ -179,7 +208,24 @@ export class FirstPersonView {
     leave.textContent = 'Exit view';
     leave.title = 'Back to the normal camera (Esc)';
     leave.addEventListener('click', () => this.exit());
-    this.banner.append(text, this.readout, this.motionButton, this.northButton, leave);
+    // Riding along: what the view is out of. B steps through the same three.
+    this.cabinFlipper = document.createElement('div');
+    this.cabinFlipper.className = 'segmented fp-cabins is-hidden';
+    this.cabinFlipper.setAttribute('role', 'group');
+    this.cabinFlipper.setAttribute('aria-label', 'View out of the spacecraft');
+    this.cabinFlipper.title = 'Change the view out of the spacecraft (B)';
+    for (const one of CABINS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.cabin = one.kind;
+      button.textContent = one.name;
+      button.addEventListener('click', () => {
+        button.blur(); // Space must pause the clock afterwards, not press this again
+        this.chooseCabin(one.kind);
+      });
+      this.cabinFlipper.append(button);
+    }
+    this.banner.append(text, this.readout, this.motionButton, this.northButton, this.cabinFlipper, leave);
     document.body.append(this.banner);
 
     // ---- compass letters on the horizon (sky view only)
@@ -252,12 +298,67 @@ export class FirstPersonView {
     this.begin('satellite');
     this.motionButton.classList.add('is-hidden');
     this.observer = null;
-    this.pitchMin = -89;
-    this.pitchMax = 60;
-    this.yaw = this.yawTarget = 0; // facing the direction of travel …
-    this.pitch = this.pitchTarget = -35; // … tilted down so both the horizon and the ground ahead are in view
+    this.lookOutOf(this.cabin, true);
     this.title.textContent = `Riding along with ${label}`;
     this.compassBox.classList.add('is-hidden');
+    this.cabinFlipper.classList.remove('is-hidden');
+    this.banner.classList.add('is-ride');
+  }
+
+  /** What a ride-along looks out of (remembered across rides; the setting `cabin`). */
+  get cabinKind(): CabinKind {
+    return this.cabin;
+  }
+
+  /** Set what a ride-along looks out of. While riding, the view turns to that cabin's natural look. */
+  setCabin(kind: CabinKind): void {
+    if (kind === this.cabin) return this.showCabin();
+    this.cabin = kind;
+    if (this.current === 'satellite') this.lookOutOf(kind, false);
+    this.showCabin();
+  }
+
+  /** The next view out of the spacecraft: open, Cupola, flight deck, open … (B). */
+  cycleCabin(): void {
+    const i = CABINS.findIndex((one) => one.kind === this.cabin);
+    this.chooseCabin(CABINS[(i + 1) % CABINS.length].kind);
+  }
+
+  private chooseCabin(kind: CabinKind): void {
+    this.setCabin(kind);
+    this.onCabin?.(kind);
+  }
+
+  private showCabin(): void {
+    for (const button of this.cabinFlipper.querySelectorAll<HTMLButtonElement>('button')) {
+      const on = button.dataset.cabin === this.cabin;
+      button.classList.toggle('is-on', on);
+      button.setAttribute('aria-pressed', String(on));
+    }
+  }
+
+  /** Turn to a cabin's natural look (at once when entering, eased when changing cabin) and take its limits. */
+  private lookOutOf(kind: CabinKind, atOnce: boolean): void {
+    const look = cabinOf(kind);
+    this.pitchMin = look.pitchMin;
+    this.pitchMax = look.pitchMax;
+    this.yawTarget = look.yaw + Math.round((this.yaw - look.yaw) / 360) * 360; // the short way round
+    this.pitchTarget = look.pitch;
+    this.fovTarget = look.fov;
+    if (atOnce) {
+      this.yaw = this.yawTarget;
+      this.pitch = this.pitchTarget;
+    }
+    this.showCabin();
+  }
+
+  /**
+   * Riding along: the craft's axes in the scene (forward along the track, pitched nose down on
+   * a flight deck; up its roof; right) and where the eye is (scene units). Null otherwise.
+   */
+  get rideFrame(): { forward: THREE.Vector3; up: THREE.Vector3; right: THREE.Vector3; position: THREE.Vector3 } | null {
+    if (this.current !== 'satellite' || !this.hasFrame) return null;
+    return { forward: this.forward, up: this.up, right: this.right, position: this.position };
   }
 
   /** Stand at the ground station and look at the sky. */
@@ -270,6 +371,8 @@ export class FirstPersonView {
     this.pitch = this.pitchTarget = 30; // … a third of the way up the sky
     this.title.textContent = `Sky above ${observer.name || 'your location'}`;
     this.compassBox.classList.remove('is-hidden');
+    this.cabinFlipper.classList.add('is-hidden');
+    this.banner.classList.remove('is-ride');
     // Offered only where it can work: a touch device that reports its orientation.
     const supported = typeof DeviceOrientationEvent !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
     this.motionButton.classList.toggle('is-hidden', !supported);
@@ -319,6 +422,8 @@ export class FirstPersonView {
       this.saved = null;
     }
     this.banner.classList.add('is-hidden');
+    this.banner.classList.remove('is-ride');
+    this.cabinFlipper.classList.add('is-hidden');
     this.compassBox.classList.add('is-hidden');
     document.body.classList.remove('first-person');
     this.onExit();
@@ -351,7 +456,15 @@ export class FirstPersonView {
     const direction = this.directionAt(this.yaw, this.pitch);
     camera.position.copy(this.position);
     camera.up.copy(this.up);
-    camera.lookAt(this.position.clone().add(direction));
+    if (this.current === 'satellite') {
+      // Built from the frame rather than lookAt: the Cupola looks straight down, where lookAt
+      // has no "up" to go by. The screen's right is level in the cabin, square to the heading.
+      const yaw = this.yaw * RAD;
+      const screenRight = this.right.clone().multiplyScalar(Math.cos(yaw)).addScaledVector(this.forward, -Math.sin(yaw));
+      const back = direction.clone().negate();
+      const screenUp = new THREE.Vector3().crossVectors(back, screenRight);
+      camera.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(screenRight, screenUp, back));
+    } else camera.lookAt(this.position.clone().add(direction));
     camera.updateMatrixWorld();
     // kit.render() derives the near plane from the distance to controls.target: keep it
     // tight on the ground (objects pass low overhead), looser when riding in open space.
@@ -528,19 +641,31 @@ export class FirstPersonView {
     this.hasFrame = true;
   }
 
-  /** Local frame on a satellite: up = away from the Earth, forward = direction of travel made level. */
+  /**
+   * Local frame on a satellite: up = away from the Earth, forward = direction of travel made
+   * level. On a flight deck both are then pitched nose down by the horizon's dip plus
+   * DECK_HORIZON_ABOVE, so the horizon stands just above the line of sight ahead.
+   */
   private frameOnSatellite(position: THREE.Vector3, velocity: THREE.Vector3): void {
     if (position.lengthSq() < 1e-12) return;
-    this.up.copy(position).normalize();
-    this.position.copy(position).addScaledVector(this.up, SATELLITE_NUDGE);
-    const level = velocity.clone().addScaledVector(this.up, -velocity.dot(this.up));
+    const zenith = position.clone().normalize();
+    this.position.copy(position).addScaledVector(zenith, SATELLITE_NUDGE);
+    const level = velocity.clone().addScaledVector(zenith, -velocity.dot(zenith));
     if (level.lengthSq() < 1e-14) {
       // No usable velocity: keep the previous heading, just re-levelled against the new "up".
-      level.copy(this.forward).addScaledVector(this.up, -this.forward.dot(this.up));
-      if (level.lengthSq() < 1e-10) level.set(0, 1, 0).addScaledVector(this.up, -this.up.y);
-      if (level.lengthSq() < 1e-10) level.set(1, 0, 0).addScaledVector(this.up, -this.up.x);
+      level.copy(this.heading).addScaledVector(zenith, -this.heading.dot(zenith));
+      if (level.lengthSq() < 1e-10) level.set(0, 1, 0).addScaledVector(zenith, -zenith.y);
+      if (level.lengthSq() < 1e-10) level.set(1, 0, 0).addScaledVector(zenith, -zenith.x);
     }
-    this.forward.copy(level).normalize();
+    this.heading.copy(level).normalize();
+    this.forward.copy(this.heading);
+    this.up.copy(zenith);
+    if (this.cabin === 'deck') {
+      const dip = Math.acos(Math.min(1, EARTH_RADIUS / this.position.length())) / RAD;
+      const nose = (dip + DECK_HORIZON_ABOVE) * RAD;
+      this.forward.copy(this.heading).multiplyScalar(Math.cos(nose)).addScaledVector(zenith, -Math.sin(nose));
+      this.up.copy(zenith).multiplyScalar(Math.cos(nose)).addScaledVector(this.heading, Math.sin(nose));
+    }
     this.right.crossVectors(this.forward, this.up);
     this.hasFrame = true;
   }
@@ -562,7 +687,7 @@ export class FirstPersonView {
     let where: string;
     if (this.current === 'ground') where = compass(heading);
     else where = heading < 45 || heading >= 315 ? 'ahead' : heading < 135 ? 'right' : heading < 225 ? 'behind' : 'left';
-    const text = `Looking ${where}, ${tiltText}`;
+    const text = this.current === 'satellite' && tilt <= -85 ? 'Looking straight down' : `Looking ${where}, ${tiltText}`;
     if (text === this.readoutText) return;
     this.readoutText = text;
     this.readout.textContent = text;

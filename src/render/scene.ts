@@ -97,6 +97,32 @@ class Dissolve extends Pass {
   }
 }
 
+/**
+ * Something drawn over the scene's picture with a camera of its own, before bloom: the
+ * ride-along's cabin (render/cabins/cabinPass.ts). It is handed the camera that has just drawn
+ * the picture (the app's, or one of the dome's face cameras) and draws into the current target.
+ */
+export type Overlay = (renderer: THREE.WebGLRenderer, view: THREE.Camera) => void;
+
+/** Draws the overlay, if there is one, into the picture the render pass has just made. */
+class OverlayPass extends Pass {
+  draw: Overlay | null = null;
+  view: THREE.Camera | null = null;
+  constructor() {
+    super();
+    this.needsSwap = false;
+  }
+  render(renderer: THREE.WebGLRenderer, _writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget): void {
+    if (!this.draw || !this.view) return;
+    renderer.setRenderTarget(this.renderToScreen ? null : readBuffer);
+    this.draw(renderer, this.view);
+  }
+}
+
+/** Bloom's threshold as the scene normally has it, and while the ride-along's exposure is up (only the Sun and its glint glow then). */
+export const BLOOM_THRESHOLD = 0.9;
+export const BLOOM_THRESHOLD_EXPOSED = 2.2;
+
 export interface SceneKit {
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
@@ -120,6 +146,15 @@ export interface SceneKit {
    * this with null.
    */
   blend(other: OtherView | null, amount?: number): void;
+  /** Draw this over the picture (before bloom), or nothing (null). See `Overlay`. */
+  setOverlay(draw: Overlay | null): void;
+  /**
+   * A camera's exposure, as footage from orbit is exposed for the bright Earth: the picture is
+   * scaled by `exposure` and its highlights rolled off (three.js's neutral tone mapping), and
+   * bloom keeps to the very brightest things. null (the default) is the app's usual picture,
+   * exactly as it always was. Used by the ride-along.
+   */
+  setExposure(exposure: number | null): void;
   render(): void;
   /** What the last render() drew (scene, camera, a scene dissolving in, bloom): a second output draws the same. */
   picture(): DomePicture;
@@ -162,6 +197,10 @@ export function createScene(canvas: HTMLCanvasElement): SceneKit {
   const renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
   let shown: { camera: THREE.PerspectiveCamera; target: THREE.Vector3 } = { camera, target: controls.target };
+  const overlay = new OverlayPass();
+  overlay.enabled = false;
+  composer.addPass(overlay);
+  let exposure: number | null = null;
   const dissolve = new Dissolve();
   dissolve.enabled = false;
   composer.addPass(dissolve);
@@ -199,7 +238,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneKit {
         gl_FragColor = sane ? vec4(max(c.rgb, 0.0), 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
       }`,
   }));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.62, 0.55, 0.9);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.62, 0.55, BLOOM_THRESHOLD);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
@@ -240,7 +279,20 @@ export function createScene(canvas: HTMLCanvasElement): SceneKit {
       dissolve.enabled = other !== null && amount > 0;
     },
 
+    setOverlay(draw) {
+      overlay.draw = draw;
+      overlay.enabled = draw !== null;
+    },
+
+    setExposure(value) {
+      exposure = value;
+      renderer.toneMapping = value === null ? THREE.NoToneMapping : THREE.NeutralToneMapping;
+      renderer.toneMappingExposure = value ?? 1;
+      bloom.threshold = value === null ? BLOOM_THRESHOLD : BLOOM_THRESHOLD_EXPOSED;
+    },
+
     render() {
+      overlay.view = shown.camera;
       tuneNear(shown.camera, shown.target);
       if (dissolve.enabled && dissolve.other) tuneNear(dissolve.other.camera, dissolve.other.target);
       if (!kit.covered || !kit.afterRender) composer.render();
@@ -256,6 +308,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneKit {
         other: other ? { scene: other.scene, camera: other.camera, target: other.target } : null,
         amount: other ? dissolve.amount : 0,
         bloom: bloom.enabled ? bloom.strength : 0,
+        overlay: overlay.enabled ? overlay.draw : null,
+        exposure,
       };
     },
 

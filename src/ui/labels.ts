@@ -23,6 +23,8 @@ const POOL = 96;
 
 export class Labels {
   mode: LabelMode = 'nearby';
+  /** Riding along: no name tags for what is this close to the camera, km (the craft ridden and what is docked to it). */
+  hideWithinKm = 0;
   /** The most nearby objects that get a name tag when fully zoomed in (fewer on a phone). */
   nearby = 36;
   private readonly operators = new Map<number, string | null>(); // object index → operator (worked out once)
@@ -138,6 +140,7 @@ export class Labels {
     for (const index of this.chosen) {
       if (used >= POOL) break;
       if (index === selectedIndex || !this.sim.getPosition(index, p)) continue;
+      if (this.hideWithinKm > 0 && (p.x - cameraEci.x) ** 2 + (p.y - cameraEci.y) ** 2 + (p.z - cameraEci.z) ** 2 < this.hideWithinKm ** 2) continue;
       const w = m[3] * p.x + m[7] * p.y + m[11] * p.z + m[15];
       if (w <= 0 || behindEarth(cameraEci, p)) continue;
       const x = ((m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12]) / w * 0.5 + 0.5) * width;
