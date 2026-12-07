@@ -167,8 +167,9 @@ src/
     constellations.ts    constellation picker                      contacts.ts   ground-station contact timeline
     crew.ts              people in space                           share.ts   QR code and link
     cinema.ts            autopilot tour and video recording        sheet.ts   draggable bottom sheets on phones
-    landing.ts           the home page (what it does, how it works)  dom.ts   DOM, number, unit and clock helpers
-    featureList.ts       every feature in one list; the home page is drawn from it
+    landing.ts           the home page (the journey, its ruler, the screening window)  dom.ts   DOM, number, unit and clock helpers
+    featureList.ts       every feature in one list; the home page's index is drawn from it
+    about.ts             About and credits: its row of sections, focus and version
     app.ts               the App interface: all a feature module may know about the rest
     objectTabs.ts        the Objects panel's Browse / Activity / Tools tabs
     gallery.ts           the spacecraft catalogue: every model on one page, and one at a time, large
@@ -201,7 +202,8 @@ scripts/
                          planets against Meeus, the U.S. Naval Observatory and Horizons;
                          check-scale.mjs: the solar system is drawn at true scale)
   build-sky.py           how the star, constellation and Milky Way files were made (run by hand; Python with Pillow and NumPy)
-  shots.mjs              retakes the home page's screenshots
+  shots.mjs              retakes the tracker's screenshots in public/shots/ (README)
+  build-landing-pictures.py  cuts and sizes the home page's pictures into public/landing/, and records where each came from (run by hand)
 ```
 
 ## Quality checks

@@ -62,7 +62,7 @@ npm run fetch-data   # CelesTrak elements + SATCAT facts into public/ (2 h / one
 npm run fetch-radio  # SatNOGS radio records into public/data/radio.json (5.5 h guard; also run by CI)
 npm run fetch-deep   # JPL Horizons + CNEOS into public/data/deep.json and scripts/fixtures/deep-reference.json (5.5 h guard; also run by CI)
 npm run smoke        # the built site in headless Chrome must start and open its main places (the deploy runs it on pushes)
-npm run shots        # retake the home page's product pictures (needs Chrome and the dev server running)
+npm run shots        # retake the tracker's product pictures in public/shots/ (README; needs Chrome and the dev server running)
 npm run build-borders  # regenerate public/data/borders.bin from the world-atlas package
 npm run build-countries  # regenerate public/data/countries.json (country name points) from the same package
 npm run check        # the feature checks (orbit changes, visible passes, report, decay, search, groups, the
@@ -84,7 +84,8 @@ Node ≥ 22.18 (the bench imports `.ts` files directly; `erasableSyntaxOnly` kee
   (`dom.ts`), `alertDistance` and `clockStamp` (`inspector.ts`) so the Settings choice
   (kilometres/miles, UTC/local) applies. Never write `` `${x} km` `` by hand. The exceptions,
   left metric on purpose: the walkthrough and hash trace (the cell size d is defined in km),
-  the benchmark, the raw element record. Panels that only redraw on demand expose
+  the benchmark, the raw element record, the home page's journey and its benchmark table (static
+  markup: each distance is read off the picture beside it). Panels that only redraw on demand expose
   `refreshUnits()`, called from `applySettings()`.
 - A UI module owns its DOM ids and exposes a small class; `src/main.ts` creates every module
   and wires them with callbacks ("host"/"handlers" objects). Modules do not import `main.ts`.
@@ -92,7 +93,8 @@ Node ≥ 22.18 (the bench imports `.ts` files directly; `erasableSyntaxOnly` kee
   touch; rewritten for 1.0.3, its header lists the sections), and a
   few feature stylesheets imported by their own module (`tour.css`, `cinema.css`,
   `designer.css`, `constellations.css`, `contacts.css`, `crew.css`, `firstPerson.css`,
-  `launch.css`, `gallery.css`).
+  `launch.css`, `gallery.css`, `about.css`; the home page's `landing.css`, the scenes'
+  `howSlides.css`).
 - Shaders: a NaN anywhere becomes black squares after the bloom pass. Never `pow()` a
   possibly negative base, never `smoothstep` with reversed edges (write
   `1.0 - smoothstep(lo, hi, x)`), guard `normalize(0)` / `atan(0,0)` / divisions, clamp output.
@@ -204,18 +206,19 @@ src/ui/                     places (+ space.css: the moves between the tracker, 
                             (walkthrough), howSlides (the eight scenes), hashTrace, filters, search (+ searchMatch, searchIndex,
                             searchObjects, searchBrowse: see "The search field"), settings, timeControls, labels,
                             watchlist, feed (launches, trains, lowest), designer, constellations, contacts, crew,
-                            gallery (the spacecraft catalogue), share (QR), tour, cinema (autopilot + recording), sheet (phone sheets), landing (welcome
-                            page), launch + intro (loading screen), dom (DOM, number, unit and clock helpers)
+                            gallery (the spacecraft catalogue), share (QR), tour, cinema (autopilot + recording), sheet (phone sheets), landing (the home page
+                            and its screening window), about (About and credits: the row of sections), launch + intro (loading screen), dom (DOM, number, unit and clock helpers)
 index.html                  all static markup; ids are the contract between HTML and the ui modules
 scripts/                    fetch-data.mjs, fetch-radio.mjs, fetch-deep.mjs (+ deep-craft.mjs, horizons.mjs), diff-elements.mjs
                             (writes changes.json), carry-over.mjs (push builds keep the published data), build-borders.mjs,
-                            bench.mjs, shots.mjs, smoke.mjs (both use browser.mjs: find a browser, stop all of it), make-deep-fixture.mjs, build-space-maps.py, build-earth-maps.py and build-sky.py (all four
-                            run by hand), and the
+                            bench.mjs, shots.mjs, smoke.mjs (both use browser.mjs: find a browser, stop all of it), make-deep-fixture.mjs, build-space-maps.py, build-earth-maps.py, build-sky.py and
+                            build-landing-pictures.py (all five run by hand), and the
                             checks behind `npm run check`: check-changes, check-visibility, check-report, decay-check,
                             test-command (the search: grammar, matching, keyword index), check-groups, check-deep (fixtures/ holds its two reference files), check-sky (fixtures/usno-celnav.json), check-scale (the solar system is drawn at true scale)
 public/                     data/ (satellites.json, satcat.json, radio.json, deep.json, borders.bin; stars.bin, starnames.json and
                             constellations.json, which are CC BY-SA: see "The real sky"; changes.json exists only
-                            in the published site), shots/, textures/ (space/ = the maps of other bodies), icons/,
+                            in the published site), shots/ (README's pictures), landing/ (the home page's pictures), slides/
+                            (the scenes'), textures/ (space/ = the maps of other bodies), icons/,
                             manifest.webmanifest
 .github/workflows/deploy.yml  build + deploy to Pages; every hour it refreshes whatever its guards allow (CelesTrak at most every 2 h) and publishes only if something is new (not
                             committed back); a push build keeps the data the site already shows (carry-over.mjs)
@@ -225,22 +228,26 @@ public/                     data/ (satellites.json, satcat.json, radio.json, dee
 
 Home page first (`#landing`, `src/ui/landing.ts`, `landing.css`): static markup painted before
 any script, with the tracker loading behind it. It is built to SHOW the tracker, not describe
-it (the owner found a text-only page bland):
+it (the owner found a text-only page bland). Since 1.0.5 it is the design "Scale" (the owner
+chose it from three design rounds kept outside the repository, with two pieces borrowed from
+another: the grid figure and the benchmark table):
 - **Opening screen:** the LIVE globe shows through it as early as possible. `boot()` calls
   `landing.goLive()` (the page's backdrop fades, `is-live`) as soon as the Earth's day map and
   water mask have arrived (`globeReady`, about 0.6 MB: the 2048 day map and the greyscale mask), not when everything has: the catalogue,
   the first positions and the heavy textures (clouds, night lights, terrain) follow behind the
   page, the objects appearing when they are ready and the clouds and lights fading in
-  (`render/globe.ts`, "Loading order"). `landing.ready()` then writes the status line and
-  allows the plate to be drawn. The globe is held closer than the home view and moved beside
-  the headline by `updateViewShift()` (`heroShift`). Until there is a globe, and without WebGL,
+  (`render/globe.ts`, "Loading order"). `landing.ready()` then writes the status line (its live
+  dot in the accent) and offers the models' button. The globe is held closer than the home view and moved beside
+  the headline by `updateViewShift()` (`heroShift`); the lede is kept narrow enough to stay clear
+  of it. Until there is a globe, and without WebGL,
   the headline stands alone on a plain dark backdrop: **nothing but the live globe animates on
   the opening screen** (an orbit drawing used to; it stuttered during loading and the owner had
   it removed. The globe only drifts slowly, and `boot()` yields a frame between its heavy
   steps). The owner asked for this order ("the globe as fast as possible, then load in the
   background"); measured on a throttled connection it roughly halves the wait for the picture.
   While the page is up `body.home-open` hides the tracker's controls, shortcuts are off, and
-  the globe is drawn every frame only while the opening screen is in view.
+  the globe is drawn every frame only while the opening screen is in view (`heroInView`, false
+  while the screening window covers it).
 - **Going in early:** the loading screen (`#loading`, the rocket) is set aside
   (`loading.setAside`, `display: none`) while the globe shows through the page, but its
   progress is kept up to date. If the visitor presses "Open the tracker" before everything is
@@ -251,7 +258,7 @@ it (the owner found a text-only page bland):
   are made ready by `prewarmInIdle()` (`render/prewarm.ts`): one model per idle moment, and
   only while `landing.quiet` (not touched, not just scrolled). `index.html` preloads the day
   map and the water mask so they start downloading with the page (not the catalogue: that
-  was measured, and it delayed the globe).
+  was measured, and it delayed the globe; and not the home page's pictures).
 - **The bar at the top is not inside the element that scrolls.** `#landing` is a fixed flex
   column: `.ld-top`, then `#landing-scroll` (`.ld-scroll`, `overscroll-behavior: none`). With
   the bar `position: sticky` inside the scroller, the elastic bounce past the top of the page
@@ -265,53 +272,73 @@ it (the owner found a text-only page bland):
   disliked "its opacity" (it drew a hard line across the planet and washed the grey links out),
   and the blur it leaned on never reached the built site (see "Performance notes": the build
   drops unprefixed `backdrop-filter`). Until there is a globe, `.ld-top::after` stands in as
-  the same dark backdrop the opening screen has and fades with it.
-- **Showcase:** real screens in `public/shots/*.webp`, listed in `SHOTS` (`featureList.ts`).
-  Retake them with `npm run shots` (`scripts/shots.mjs`: headless Chrome driven over the
-  DevTools protocol against the running dev server) whenever the interface changes visibly.
-  Each picture is taken by a browser of its own and after a move of the pointer (the idle fade
-  would hide the menu). Open every one afterwards: the new menu, a drawn globe, no specks
-  (`--only <name>` retakes one; `SHOTS_ANGLE=swiftshader` draws in software).
-  The tabs advance by themselves every 5 s like a slideshow. The timer IS the thin progress
-  line on the active tab (a CSS animation, `ld-tab-progress`; its `animationend` moves on), so
-  pausing is one class: it runs only while the picture is on screen and the page visible,
-  pauses under a finger or keyboard focus (not under the mouse: the picture fills the screen, so a resting pointer stopped it for good), leaves a screen the visitor chose
-  alone for 20 s, and never runs with "reduce motion". It must not change the page's length:
-  on a wide screen the figure's height is held while the phone picture shows; on a narrow one
-  the slideshow passes over the phone picture (its tab still shows it).
-- **How it works:** eight scenes (`src/ui/howSlides.ts`, see "Home page and overview pass"), then
-  `src/ui/hashDemo.ts`, a 2D canvas that files dots in the real `SpatialHash` and draws either
-  every pair or only the neighbours the table offers.
-- **Spacecraft plate:** `modelThumbnail()` for six kinds (`PLATE` in `landing.ts`; the owner
-  asked for "a couple", not all of them), drawn in idle moments once the tracker is ready and
-  the plate is near the screen. "See all models" (`#landing-models`) presses `#gallery-open`,
-  the button of the catalogue of models, and is hidden while that button is not on the page.
-- **Index:** `FEATURES` (`featureList.ts`) as six areas; the chosen one's features as cards with `HOW`.
-- **The plate never changes the page's length.** `layPlate()` makes a square and a caption
-  for each kind shown at construction; the pictures only fade into place. They are drawn one at a
-  time and only while the page is neither being touched nor has just scrolled (each one holds
-  the main thread for a moment). Figures used to be appended as they were drawn, and on a
-  phone the page grew and hitched under the finger.
-- The bar is one row at every width; below 600 px its two shortcuts are hidden (mark on the
+  the same dark backdrop the opening screen has and fades with it. Its links (Screening, Earth
+  orbit, Solar system, On a dome) are `data-ld-jump` buttons.
+- **The look:** black, and the pictures carry the colour. Inter only, with its optical sizes
+  (`@fontsource-variable/inter/opsz.css`: the distances are set at up to 168 px, weight 200);
+  the palette is on `#landing` (`--ld-black`, `--ld-deep`, `--ld-rule`, `--ld-ink`, `--ld-soft`,
+  `--ld-lift`; `--ld-ink` and `--ld-soft` are read by the scenes too). The tracker's blue
+  (`--accent`) is the ONLY colour and marks state only: the ruler's stop marks, the live dot, the
+  focus ring (and About's current section). No cards, no glows; a control under the pointer
+  grows a little. Sentence case, no numbered markers, no arrows on buttons.
+- **The journey** (`#ld-journey`): six `section.ld-stop`, each a full-width picture of the tracker
+  (`figure.ld-shot`: a `<picture>` whose `<source media="(max-width: 760px)">` is the phone's own
+  crop) with its distance set large (`.ld-dist`) and the stop's words under it: 5.14 km
+  (`#ld-screening`), 417 km, 763 km, 14,493 km (`#ld-catalogue`), 169 million km and 4.5 billion
+  km (`#ld-system`). A stop's `data-km` is the distance read off the screen its picture was taken
+  from. `scripts/build-landing-pictures.py` (run by hand; Pillow and NumPy) records where each
+  picture came from and writes `public/landing/` (WebP: a 1600 px copy, a full-size copy for wide
+  and sharp screens, a 2 : 3 phone crop; about 0.5 MB for a computer). They are NOT retaken by
+  `npm run shots`: a retaken picture shows another moment, and the number beside it must be read
+  again. Every picture is `loading="lazy"` with its real width and height, and every `.ld-shot`
+  has a height of its own, so the page never changes length as one arrives and none of them
+  competes with the globe.
+- **The ruler** (`#ld-ruler`, `drawRuler` in landing.ts) is drawn from the stops' own positions
+  after layout (a ResizeObserver on the journey, and again once the fonts are in): between two
+  stops the decades are spaced evenly, a logarithmic scale in pieces, so the ticks crowd as the
+  distances grow, and each stop's mark (`.ld-r-mark`) is joined to its distance. On a phone it is
+  a narrow strip of marks without labels.
+- **The screening stop** holds the method as one still figure (`.ld-method`: an object's cell
+  and the eight round it, what is measured and what never is; a square here is a cube in the
+  tracker) and the benchmark (`.ld-bench`): 1,000, 10,000 and 19,572 objects from README.md's
+  table of `npm run bench`, a measurement and so not live (on a phone each row is a block, its
+  cells headed by their `data-label`). The figures in the text are live (`[data-ld-count]`,
+  `[data-ld-pairs-exact]`).
+- **"How the screening works" is a window above the page** (`#ld-deck`, inside `#landing` and
+  above its bar): the eight scenes (`src/ui/howSlides.ts`, see "Home page and overview pass"),
+  then "Try it live", `src/ui/hashDemo.ts` (a 2D canvas that files dots in the real
+  `SpatialHash` and draws either every pair or only the neighbours the table offers; it runs only
+  while the window is open). Any `[data-ld-deck]` button opens it (the screening stop, the
+  footer); the page behind is `inert` meanwhile; Escape, the × or a press on the dark margin
+  closes it and gives the focus back. Its foot opens the tracker's walkthrough (`#landing-how`).
+- **Stop 2** says how many kinds of spacecraft are modelled (`#ld-kind-count`, the length of
+  `KIND_LABEL`) and has "See every model" (`#landing-models`), which presses `#gallery-open`, the
+  button of the catalogue of models, and is hidden while that button is not on the page.
+- **After the journey**, a plain column: the dome (`#ld-dome`, the dome's own fisheye picture),
+  "Where it runs" (`#ld-runs`: a classroom or talk, a desk, a phone; each says only what exists
+  today; no institution but HPU's Culp Planetarium, no contact details), "Everything it does"
+  (`#ld-all`: every name in `FEATURES` under its area, in columns; what each does is its
+  tooltip, from `HOW`), the sources (`[data-ld-about]` opens About and credits), the motto
+  ("The closest approach to everything.") and the footer: the version (`__APP_VERSION__`), About
+  and credits, How the screening works, What changed (the changelog), and what the name means.
+- The bar is one row at every width; at 760 px and below its links are hidden (mark on the
   left, "Open the tracker" on the right). Two rows were "big and smooshed" on an iPhone.
-- **Who it is for** (`#ld-for`, `.ld-for` in landing.css; Dec 2026, after the class project
-  ended and the owner asked for a page that reads as a product): four plain columns on
-  hairlines (a dome, a classroom or talk, a desk, the real sky), each saying only what exists
-  today, and one line of what is next. No cards, no institution named, no contact details:
-  add those only when the owner gives them.
-- A small section that explains the name (the orbit drawing with its two apsides marked,
-  `.ld-name`), then the footer. (A placeholder "Games" row was removed at the owner's request.)
 - The headline and lede cover both halves of the app (Earth orbit AND the solar system);
   keep them that way when either half changes.
+- **Gone in 1.0.5** (so that it is not rebuilt by accident): the screens with tabs that moved on
+  by themselves (`SHOTS`), the sideways plate of every model and its glide (`ld-plate`,
+  `layPlate`, `plateDrawing`, a frame loop of its own), the scroll-driven animations, the feature
+  cards, "Who it is for", and the section that explained the name (its sentence is in the
+  footer). The scenes and the demo moved into the window above.
 Navigation inside the page uses buttons, never `#anchor` links: any `#hash` in the address
 means "share link" (an inline script in `index.html` then skips the page on arrival, as it
 does when `Settings.landing` is off). Help → "Home page" (`#landing-open`; on a phone the
 menu's "Help and about") brings the page back with `landing.open()`. The walkthrough (`#howto`,
-drawn above the page) opens from the home page, the monitor panel, the About sheet and Help →
-"How it works" (`#help-how`).
+drawn above the page) opens from the foot of the home page's screening window, the monitor
+panel, the About window and Help → "How it works" (`#help-how`).
 
 **Keeping the feature list current (a standing rule from the owner):** every user-visible
-feature has an entry in `src/ui/featureList.ts`, and the home page's "What it does" section
+feature has an entry in `src/ui/featureList.ts`, and the home page's "Everything it does" index
 is drawn from that file. Whenever a feature is added, changed or removed, update its entry in
 the same change (and its row in `docs/USER_GUIDE.md`).
 
@@ -369,10 +396,11 @@ after the old bar-and-rail was called "elementary". On a computer (> 760 px):
   (`#insp-wiki`) at the foot. Charts (`ui/charts.ts`) use the interface's colours: the accent
   for the thing itself, white for "now", grey for the rest, red for the alert distance; the
   ground map is two flat tones made once from `textures/earth-water.png` (`calmWorld`).
-  Every other window (How it works, keys, About, Share, the catalogue, the contact timeline,
+  Every other window (How it works, keys, Share, the catalogue, the contact timeline,
   the tour, captions, the first-person banner, the hover card, suggestions, the toast) takes
   the same look from `ui/windows.css`, which only restyles (selectors start at `body` to win
-  over the feature stylesheets that load later; a computer only).
+  over the feature stylesheets that load later; a computer only). About and credits has the
+  home page's look instead (`ui/about.css`, since 1.0.5).
 - **Bottom:** the time capsule (`.timebar`: a transparent wrapper between the sidebar and the
   card; `.tb-row` is the capsule) with transport, clock, speeds, Now, the bell (`#bell`), the pinned tools (`#pins`)
   and, while a dome is on, the dome chip (`#dome-chip`). **The bell** (`features/bell.ts`) has
@@ -443,8 +471,8 @@ text, an AI feel"): keep a row to an icon, a name and a short figure.
 The look (tokens on `:root` in `style.css`; the computer's chrome in `menu.css`): graphite
 surfaces (`--glass`), raised controls `--lift`, the selected thing white with dark text, ONE
 accent (`--accent`) for state only, red for alerts, one warm tone (`--warm`) for "the clock is
-not the present". Manrope (the home page and loading screen keep Inter / Space Grotesk: `#landing,
-#loading` reset the tokens); JetBrains Mono only for raw text (`--font-raw`). Sizes 12 / 13 / 15 /
+not the present". Manrope (the home page and About and credits are in Inter, the loading screen in
+Inter and Space Grotesk: `#landing`, `#loading` and `#about` reset the tokens); JetBrains Mono only for raw text (`--font-raw`). Sizes 12 / 13 / 15 /
 17 / 22 / 32. Sentence case; no capitals-and-tracking labels, no middle dots in new text, no
 arrows on buttons. Panels 20–24 px round, controls fully round, stroke icons 1.7 px. **A control
 under the pointer grows a little (scale 1.03–1.05); nothing glows and nothing has a ring** (the
@@ -943,7 +971,8 @@ it is used. So:
   (Settings are not replayed: features only ever reacted to changes.)
 - The share window's QR library (`warmShare`) and the contact timeline are fetched by
   `warmLater()` in idle moments once loading is done, and made on first use.
-- The first screen's two faces (Inter and Space Grotesk, Latin files) are preloaded from the
+- The first screen's two faces (Inter with its optical sizes, `inter-latin-opsz-normal`, and Space
+  Grotesk; Latin files) are preloaded from the
   built `index.html` (`preloadFirstFonts` in `vite.config.ts` writes the hashed names), so they
   arrive with the stylesheet instead of after it. Manrope and JetBrains Mono are not: they are
   not on the first screen. A font that changes name or subset needs that plugin's patterns.
@@ -1007,9 +1036,8 @@ it is used. So:
 - **Share links from features**: `app.addShareLink({ add, apply })`; `#launch=<id>&t=…` (a climb
   being followed) and `#event=<sky event id>` (an eclipse or transit at its peak). A link that
   arrives before the features are installed waits (`pendingLink`).
-- **The home page's plate is a sideways row of EVERY model** (favourites first, then
-  `kindGroups()`), pictures drawn only as they come into view and the page is still; the
-  heading's count is the real number (`#ld-kind-count`).
+- **The home page counts the models** (`#ld-kind-count`, the real number) and links to the
+  catalogue of them. (Its sideways plate of every model was taken out in 1.0.5.)
 - **Deploys re-apply the craft facts** (`fetch-deep.mjs --facts`) to the kept deep.json — see
   "Deploying" — after the Roadster stayed a "probe" on the live site.
 - **Models**: 127 kinds (round 3, 49 more: a model for nearly every deep-space craft in `missionModels.ts` /
@@ -1099,7 +1127,8 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
   when it steps aside under the page and comes back with its real progress if the visitor goes
   in early. Measured at 20 Mbit/s: lift-off at 1.8 s, the page at 3.6 s with the globe live.
 - **How it works is eight scenes** (`ui/howSlides.ts`, `howSlides.css`) above the live demo
-  (`hashDemo.ts`, now under "Try it live"). One idea per scene; a grid plane behind them moves
+  (`hashDemo.ts`, under "Try it live"); since 1.0.5 both are in the home page's "How the
+  screening works" window (`#ld-deck`). One idea per scene; a grid plane behind them moves
   with `--slide`; each scene's visual animates in (transform / opacity / SVG stroke only).
   ← / → work whenever the deck is ≥ 45 % on screen and no text field has the focus; the ‹ ›
   buttons, the progress segments, a sideways swipe; a full-screen button for presenting. Never
@@ -1122,15 +1151,12 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
   card says. On a touch screen the hints of both tours say "tap anywhere to stop" (no keys there).
   `moving()` must not count the tracker's camera while away (it is not updated there and its
   flight never ends: the tour hung at Mars).
-- **The home page's feature list** is six areas (`FEATURES` groups) as a list, the chosen one's
-  features as cards with what each does and where to find it (`HOW` in featureList.ts, keyed by
-  name: every feature needs one). What's new is gone from the home page and, since 1.0.2, from About too (see "About and credits").
-- **The spacecraft row glides** by itself while on screen (26 px/s), pausing whenever a picture
-  just ahead still has to be drawn (`plateDrawing`), and while pointed at, dragged, swiped or
-  wheeled (4 s); drag with the mouse; a slim track of its own replaces the scrollbar.
-- **Scrolling** uses CSS scroll-driven animations (`animation-timeline: view()` / `scroll()`):
-  the headline sinks back into the globe, headings rise, the screenshots tilt up, the big pieces
-  lift in. Compositor only; nothing at all where unsupported or with reduce motion.
+- **The home page's feature list** is every name in `FEATURES`, under its area, in columns;
+  what each does is its tooltip (`HOW` in featureList.ts, keyed by name: every feature needs
+  one). (Until 1.0.5 the chosen area's features were cards.) What's new is gone from the home
+  page and, since 1.0.2, from About too (see "About and credits").
+- (The spacecraft row that glided by itself and the scroll-driven animations of this pass were
+  taken out with the home page of 1.0.5: nothing on the page moves by itself now but the globe.)
 - **Trains** (Live → Satellite trains) are lit, framed whole and followed (`showTrain` in main.ts),
   not reduced to selecting their first satellite; `#train-banner` (the filter banner's shape, in
   cyan) says which and is the way out: Done, Escape (`escapeHooks`), Home, or selecting any object.
@@ -1259,7 +1285,9 @@ Written as a product (the owner: "Apsis uses hashing to…", never "we learned i
 - **Search at another world** lifts that world's moons and craft by 0.12 under a heading of
   their own ("At Mars"), and the Earth's catalogue objects score ×0.9 there. Choosing an Earth
   object while away travels back to the Earth first (`app.select`).
-- **About and credits** (`#about` in index.html; since 1.0.2): what Apsis is and where everything
+- **About and credits** (`#about` in index.html; since 1.0.2; since 1.0.5 in the home page's look,
+  `ui/about.css`, with a row of sections that `ui/about.ts` keeps marked, every credit a row
+  with its licence at the right, a sheet on a phone): what Apsis is and where everything
   in it comes from, and nothing else: live data, the sky, the Earth, every map of another world
   (`IMAGE_CREDITS`, drawn into `#about-maps` by main.ts), what the app works out itself, and the
   libraries. A new data source, map or library gets its line there in the same change. The dated
@@ -1687,7 +1715,7 @@ so the site works from any sub-path.
   (`globeIcon(id, true)`: the phone's place pill, the hover card); every other one waits until
   loading is done (`startGlobeIcons`, called by `boot()`, or by its `catch` if loading failed), and it is painted on a canvas in main memory (`willReadFrequently`), which reads
   back as a PNG without waiting on the graphics card.
-- **Phone home page, How it works**: only the scene on show takes room (`.hs-slide:not(.is-on)`
+- **Phone, How it works** (since 1.0.5 in the home page's screening window): only the scene on show takes room (`.hs-slide:not(.is-on)`
   is laid over it, out of the flow), so no scene ends in a screen of empty grid; the stage is
   always that scene's height plus its padding. "A · within 10 km?" is anchored to the right of
   the picture so it stays inside it.
