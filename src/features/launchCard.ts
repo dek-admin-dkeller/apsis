@@ -73,10 +73,15 @@ export interface LaunchNotes {
 
 type Tab = 'live' | 'mission' | 'record';
 
-/** What another feature adds to the Mission tab (features/launchWindows.ts: the launch window), or null. */
+/**
+ * What another feature adds to the Mission tab (features/launchWindows.ts: the launch window), or
+ * null; `left` is told when that launch's card closes or another launch takes the card.
+ */
 let missionExtra: ((launch: Launch) => HTMLElement | null) | null = null;
-export function setLaunchCardExtra(make: (launch: Launch) => HTMLElement | null): void {
+let missionLeft: ((launchId: string) => void) | null = null;
+export function setLaunchCardExtra(make: (launch: Launch) => HTMLElement | null, left?: (launchId: string) => void): void {
   missionExtra = make;
+  missionLeft = left ?? null;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
@@ -158,6 +163,7 @@ export class LaunchCard {
   /** `endMs`: when the drawing of this climb ends (two orbits after reaching orbit, or a minute after a loss). */
   open(launch: Launch, ascent: Ascent, kind: ModelKind, state: { locked: boolean; path: boolean }, endMs: number): void {
     const same = this.id === launch.id;
+    if (!same && this.id) missionLeft?.(this.id);
     this.endMs = endMs;
     this.id = launch.id;
     this.launch = launch;
@@ -196,7 +202,9 @@ export class LaunchCard {
 
   close(): void {
     if (!this.id) return;
+    const left = this.id;
     this.id = null;
+    missionLeft?.(left);
     this.launch = null;
     this.liveCells = null;
     this.root.classList.add('is-hidden');

@@ -216,7 +216,7 @@ scripts/                    fetch-data.mjs, fetch-radio.mjs, fetch-deep.mjs (+ d
                             bench.mjs, shots.mjs, smoke.mjs (both use browser.mjs: find a browser, stop all of it), make-deep-fixture.mjs, build-space-maps.py, build-earth-maps.py, build-sky.py and
                             build-landing-pictures.py (all five run by hand), and the
                             checks behind `npm run check`: check-changes, check-visibility, check-report, decay-check,
-                            test-command (the search: grammar, matching, keyword index), check-groups, check-deep (fixtures/ holds its two reference files), check-sky (fixtures/usno-celnav.json), check-scale (the solar system is drawn at true scale), check-sky-paths (the sky view's satellite paths), check-cola (launch windows: the rule, the hash against brute force)
+                            test-command (the search: grammar, matching, keyword index), check-groups, check-deep (fixtures/ holds its two reference files), check-sky (fixtures/usno-celnav.json), check-scale (the solar system is drawn at true scale), check-sky-paths (the sky view's satellite paths), check-cola (launch windows: the rule, the hash against brute force), check-window-view (a launch window in the picture: the time-invariance of the climb, the sky arc)
 public/                     data/ (satellites.json, satcat.json, radio.json, deep.json, borders.bin; stars.bin, starnames.json and
                             constellations.json, which are CC BY-SA: see "The real sky"; changes.json exists only
                             in the published site), shots/ (README's pictures), landing/ (the home page's pictures), slides/
@@ -1086,6 +1086,7 @@ Launch windows (`#windows-body`). Where things live:
 | `worker/colaJob.ts` | one job: lift-off times, the vehicle tracks, the reach filter, the catalogue sampled with SGP4 + Hermite (`SgpCatalogue`). Pure, so Node runs it in the check |
 | `worker/cola.worker.ts` | the worker: the catalogue once (`init`), then jobs in 40 ms slices, progress every 150 ms, `cancel` |
 | `features/launchWindows.ts` (+ `.css`) | the worker client (one queue, the planner's job first), the strip, the words under it, the planner |
+| `data/`, `render/`, `features/windowView.ts` | the window drawn in the picture: see "The window in the picture" below |
 
 - **The rule** is the FAA's, 14 CFR 450.169 (cited in the code and in the small print under every
   strip): (a) 200 km from an inhabitable object, 25 km from an active satellite, 2.5 km from
@@ -1159,6 +1160,41 @@ Launch windows (`#windows-body`). Where things live:
   object; spheres only (no ellipsoids); a listed launch is screened only when its time is known to
   the minute and it is within 14 days of the elements' epoch, and its card warns when the
   elements will be more than two days old at lift-off.
+
+### The window in the picture (Dec 2026)
+
+A window being screened, or screened and on screen, is drawn in the picture by itself (no
+button: the owner's wish): the planner's while the planner is on screen, otherwise the open
+card's (its Mission tab); never two. It goes when that planner or card closes, when the window is
+cleared or replaced, and on leaving the Earth (the Earth-only section closes; a watchdog
+interval hides it too, as `app.onFrame` runs only in the tracker). Choosing a minute on the strip
+moves the bright line; any minute of the planner's strip may be chosen (to see a closed one's
+closest approaches), and Watch this launch is then disabled for a closed one.
+
+| File | What |
+| --- | --- |
+| `data/windowView.ts` | the maths, pure (Node runs it): `climbAt`, `pickMinutes` (at most `MAX_LINES` = 48: the chosen minute, the first and last of every open and closed run, then evenly), `inertialPath`, `skyClimb` (appears, highest, leaves, engine off, minute ticks; null if never above the horizon). Its header is the identity below |
+| `render/windowView.ts` | `WindowFan` (in `eciGroup`: thin lines, the pad as a small dot on `globe.earth`, closest approaches as white points, the blinks and the moving line of the animation) and `WindowSky` (children of `globe.earth`: the arc cut at the horizon with `SKY`'s test from `skyPaths.ts`, ticks, `.sky-label`s). Everything on `GUIDE_LAYER`, so "Hide orbit lines" on a dome hides it; dots are pixel-sized points, never spheres |
+| `features/windowView.ts` | `makeWindowPicture(app)`: which window, the animation, the line of words under the strip (`.cw-pic-note`). `launchWindows.ts` calls it (`refreshPicture`); `main.ts` knows nothing of it |
+
+- **Frames and the identity.** `planAscent` depends on time only through GMST, so a lift-off Δ
+  later flies the SAME path over the ground (Earth-fixed: x_E'(t+Δ) = x_E(t)) and, in the inertial
+  frame, the same path turned about the pole by ωΔ (0.25° a minute). The Earth view draws each
+  minute's climb in `eciGroup` (where the rocket would really be at that minute, so a line meets
+  the pad when the clock reaches its lift-off); the sky view draws ONE arc fixed to the ground,
+  true for every minute, only the times changing. `scripts/check-window-view.mjs` proves both to
+  millimetres and the sky arc against an independent topocentric computation (Cape Canaveral to
+  the Station's orbit seen from High Point, NC).
+- **The animation is the worker's real progress, never a show.** Its clock follows the
+  screening's (`fraction` of the absolute 30 s steps), eased and taking at least 3.5 s for the
+  whole window; a minute's line strokes out (0.4 s) once that clock has passed its three hours AND
+  the worker says it is complete (`progress.complete`); a faint line runs through every rocket in
+  flight at the moment being checked; each closest approach the worker has reported blinks once
+  when the clock reaches it. Lines only ever grow while it runs (every n-th minute and the run
+  edges among those done), then settle on `pickMinutes`. Per frame: a draw range, a uniform and
+  one small buffer of positions. `prefers-reduced-motion` shows the result at once, and so does a
+  window already seen to the end. Dimming the cloud to the objects in reach was left out: the
+  main thread does not know that set, and `setHighlight` is shared with other features.
 
 ## Second polish pass (Nov 2026): what was added and the rules it brought
 

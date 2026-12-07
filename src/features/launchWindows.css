@@ -73,8 +73,13 @@
 .cw-go { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: var(--radius-s); background: var(--inset); }
 .cw-chosen { min-width: 0; font-size: 12px; color: var(--muted); }
 .cw-chosen b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cw-watch:disabled { opacity: 0.5; cursor: default; }
+/* What the window drawn in the picture shows (features/windowView.ts). */
+.cw-pic-note { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+/* The sky view's words along the climb's arc (render/windowView.ts), like a satellite pass's. */
+.sky-label.cw-sky-label { color: rgba(240, 242, 246, 0.86); font-variant-numeric: tabular-nums; }
 .cw-watch { flex: none; transition: scale var(--fast); }
-.cw-watch:hover { scale: 1.04; }
+.cw-watch:not(:disabled):hover { scale: 1.04; }
 
 /* Phones: a finger's size, the sizes of the other rows inside a sheet. */
 @media (max-width: 760px) {

@@ -11,7 +11,11 @@
  *     length; the same strip and list; "Watch this launch" flies the modelled climb
  *     (features/ascent.ts) at a chosen open minute.
  * Both also say how much of the window the sky of ten years ago would have closed ("then and
- * now"): the same screening, counting only objects already up then.
+ * now"): the same screening, counting only objects already up then. And the window on screen (the
+ * planner's while Tools → Launch windows shows it, otherwise the open card's on its Mission tab) is
+ * drawn in the picture by itself, while it is screened and after (features/windowView.ts): a fan of
+ * climbs at the Earth, one arc across the sky in the sky view. A click on its strip chooses the
+ * minute drawn brightest (closed ones too: their closest approaches are shown).
  *
  * The screening runs in worker/cola.worker.ts (hashing/cola.ts: the spatial hash, as the
  * monitor uses it) one window at a time, the planner's and the open card's before the list's.
@@ -36,6 +40,7 @@ import type { ColaJob, ColaProgress } from '../worker/colaJob.ts';
 import { watchLaunch } from './ascent.ts';
 import { setLaunchCardExtra } from './launchCard.ts';
 import { setLaunchRowExtra } from './launches.ts';
+import { makeWindowPicture } from './windowView.ts';
 
 const DAY_MS = 86400000;
 /** Further ahead than this the tracking data say little about where things will be. */
@@ -349,7 +354,12 @@ export function installLaunchWindows(app: App): void {
     if (entry.state === 'failed') summary.textContent = entry.failed || 'The screening could not be done.';
     else if (progress?.note) summary.textContent = progress.note;
     else if (entry.state === 'queued') summary.textContent = 'Waiting for the screening of another window.';
-    else if (entry.state === 'running') summary.textContent = `Screening… ${Math.round((progress?.fraction ?? 0) * 100)}%${closed ? `, ${plural(closed, 'lift-off time')} closed so far` : ''}`;
+    else if (entry.state === 'running') {
+      const done = `${Math.round((progress?.fraction ?? 0) * 100)}%${closed ? `, ${plural(closed, 'lift-off time')} closed so far` : ''}`;
+      summary.textContent = progress && progress.inReach > 0
+        ? `Checking ${plural(reading.candidates, 'lift-off time')} against ${plural(progress.inReach, 'object')} in reach… ${done}`
+        : `Screening… ${done}`;
+    }
     else if (closed === 0) summary.textContent = `Open throughout: no path passes within the distances.`;
     else {
       const runs = closuresOf(reading.blocked, reading.crewed).length;
@@ -437,7 +447,7 @@ export function installLaunchWindows(app: App): void {
   }
 
   /** A strip for a window: 'row' (under a launch in the list) or 'full' (a card, the planner). */
-  function makeView(size: 'row' | 'full', options: { pick?: { get(): number; set(c: number, entry: Entry, reading: Reading): void } } = {}): View {
+  function makeView(size: 'row' | 'full', options: { pick?: { get(): number; set(c: number, entry: Entry, reading: Reading): void }; note?: HTMLElement } = {}): View {
     const root = el('div', `cw cw-${size}`);
     const bar = el('div', 'cw-bar');
     const axis = el('div', 'cw-axis');
@@ -446,7 +456,7 @@ export function installLaunchWindows(app: App): void {
     let showAll = false;
     let last: { entry: Entry; reading: Reading } | null = null;
     if (size === 'row') root.append(bar, figure);
-    else root.append(bar, axis, words);
+    else root.append(bar, axis, ...(options.note ? [options.note] : []), words);
     bar.setAttribute('role', 'img');
 
     // The pointer on the bar says which lift-off time it is on; in the planner a click picks it.
@@ -534,6 +544,49 @@ export function installLaunchWindows(app: App): void {
     return view.root;
   });
 
+  // ---- the window in the picture (features/windowView.ts) ---------------------------------
+  // The planner's while it is on screen, otherwise the open card's (on its Mission tab); never two.
+  const picture = makeWindowPicture(app);
+  /** The open card's window and the minute chosen on its strip. */
+  let card: { launchId: string; view: View; root: HTMLElement; note: HTMLElement; chosen: number } | null = null;
+  let planner: { onScreen(): boolean; entry(): Entry | null; chosen(): number; note: HTMLElement } | null = null;
+  let lookNext = false; // the planner's button was pressed: the camera goes to look once it is drawn
+  const entryOf = (view: View): Entry | null => [...entries.values()].find((entry) => entry.views.has(view)) ?? null;
+  function refreshPicture(): void {
+    let entry: Entry | null = null, chosen = -1, note: HTMLElement | null = null, look = false;
+    if (planner?.onScreen() && planner.entry()) {
+      entry = planner.entry();
+      chosen = planner.chosen();
+      note = planner.note;
+      look = lookNext;
+    } else if (card && card.root.isConnected) {
+      entry = entryOf(card.view);
+      chosen = card.chosen;
+      note = card.note;
+    }
+    const progress = entry?.progress;
+    if (!entry || !progress || progress.note || entry.state === 'failed' || entry.state === 'queued') {
+      picture.set(null);
+      picture.note(note);
+      return;
+    }
+    const reading = read(entry);
+    picture.set({
+      key: `${entry.spec.key}#${entry.jobId}`, launch: entry.spec.launch, startMs: entry.spec.startMs, stepS: entry.spec.stepS,
+      progress, done: entry.state === 'done', blocked: reading.blocked, crewed: reading.crewed, chosen: Math.min(chosen, reading.candidates - 1), look,
+    });
+    picture.note(note);
+    if (look) lookNext = false;
+  }
+  // What is on screen changes without telling anyone (a menu closed, a tab of the card): look now and then.
+  let onScreen = '';
+  window.setInterval(() => {
+    const now = `${planner?.onScreen() ?? false}|${card?.root.isConnected ?? false}`;
+    if (now === onScreen) return;
+    onScreen = now;
+    refreshPicture();
+  }, 300);
+
   // The card's Mission tab: the window in full (a planned launch shows the planner's screening).
   const plannedEntries = new Map<string, Entry>(); // planned launch id → the planner's screening
   setLaunchCardExtra((launch) => {
@@ -542,10 +595,35 @@ export function installLaunchWindows(app: App): void {
     if (!spec) return null;
     const section = el('section', 'cw-card');
     section.append(el('p', 'lc-label', 'Launch window'));
-    const view = makeView('full');
+    const note = el('p', 'cw-pic-note');
+    note.hidden = true;
+    // The minute drawn brightest: T-0 (or the minute being watched) to begin with, then whichever is clicked.
+    const last = Math.floor((spec.endMs - spec.startMs) / (spec.stepS * 1000));
+    const chosen = card?.launchId === launch.id ? card.chosen : Math.max(0, Math.min(last, Math.round((launch.netMs - spec.startMs) / (spec.stepS * 1000))));
+    const view: View = makeView('full', {
+      note,
+      pick: {
+        get: () => (card?.view === view ? card.chosen : -1),
+        set: (c) => {
+          if (card?.view === view) card.chosen = c;
+          refreshPicture();
+        },
+      },
+    });
+    card = { launchId: launch.id, view, root: section, note, chosen };
+    const draw = view.draw;
+    view.draw = (entry) => {
+      draw(entry);
+      if (card?.view === view) refreshPicture();
+    };
     section.append(view.root);
     show(view, spec, true);
     return section;
+  }, (launchId) => {
+    // The card closed, or another launch took it: its window leaves the picture.
+    if (card?.launchId !== launchId) return;
+    card = null;
+    refreshPicture();
   });
 
   // ---- the planner (Tools → Launch windows) ----------------------------------------------
@@ -690,18 +768,23 @@ export function installLaunchWindows(app: App): void {
   let plannerEntry: Entry | null = null;
   let plannerSpec: { pad: Pad; choice: OrbitChoice; orbit: PlannedOrbit } | null = null;
   let picked = -1;
+  const plannerNote = el('p', 'cw-pic-note');
+  plannerNote.hidden = true;
   const plannerView = makeView('full', {
+    note: plannerNote,
     pick: {
       get: () => picked,
       set: (c, entry, reading) => {
-        // A closed minute is not offered: the nearest open one instead.
-        picked = nearestOpen(reading, c);
+        // Any minute may be chosen, to see it in the picture; only an open one can be watched.
+        picked = c;
         drawGo(entry, reading);
+        refreshPicture();
       },
     },
   });
   result.append(plannerView.root);
   plannerView.root.dataset.kept = 'true';
+  planner = { onScreen: () => !result.hidden && body.getClientRects().length > 0, entry: () => plannerEntry, chosen: () => picked, note: plannerNote };
 
   function nearestOpen(reading: Reading, c: number): number {
     for (let d = 0; d < reading.candidates; d++) {
@@ -715,11 +798,20 @@ export function installLaunchWindows(app: App): void {
       go.hidden = true;
       return;
     }
-    if (picked < 0 || picked >= reading.candidates || reading.blocked[picked]) picked = nearestOpen(reading, Math.max(0, picked));
-    go.hidden = picked < 0 || !!entry.progress?.note;
-    if (picked < 0) return;
-    chosen.replaceChildren('Lift-off at ', el('b', '', `${hm(liftoffOf(entry.spec, picked), entry.spec.stepS < 60)} ${zoneLabel(liftoffOf(entry.spec, picked))}`), ', open');
-    chosen.title = 'Click the strip to choose another open minute';
+    // To begin with, the first open minute; a minute clicked on the strip stays chosen, open or closed.
+    if (picked >= reading.candidates) picked = -1;
+    if (picked < 0) picked = nearestOpen(reading, 0);
+    go.hidden = !!entry.progress?.note || (picked < 0 && entry.state !== 'done');
+    const closed = picked >= 0 && !!reading.blocked[picked];
+    watchButton.disabled = picked < 0 || closed;
+    watchButton.title = closed ? 'This minute is closed: choose an open one to watch its climb' : '';
+    if (picked < 0) {
+      chosen.replaceChildren('No lift-off time of this window is open.');
+      chosen.title = '';
+      return;
+    }
+    chosen.replaceChildren('Lift-off at ', el('b', '', `${hm(liftoffOf(entry.spec, picked), entry.spec.stepS < 60)} ${zoneLabel(liftoffOf(entry.spec, picked))}`), closed ? ', closed' : ', open');
+    chosen.title = 'Click the strip to choose another minute';
   }
 
   // The planner's view also shows the "Watch" line and the row's figure as it goes.
@@ -732,6 +824,7 @@ export function installLaunchWindows(app: App): void {
     sectionNote(body, entry.state === 'done' && !entry.progress?.note ? (closed ? `${pct(closed, reading.candidates)} closed` : 'open') : entry.state === 'running' ? `${Math.round((entry.progress?.fraction ?? 0) * 100)}%` : '');
     runButton.textContent = entry.state === 'running' || entry.state === 'queued' ? 'Stop' : 'Screen this window';
     runButton.classList.toggle('btn-primary', !(entry.state === 'running' || entry.state === 'queued'));
+    refreshPicture();
   };
 
   runButton.addEventListener('click', () => {
@@ -744,6 +837,7 @@ export function installLaunchWindows(app: App): void {
       result.hidden = true;
       go.hidden = true;
       sectionNote(body, '');
+      refreshPicture();
       return;
     }
     const startMs = timeFields();
@@ -762,11 +856,13 @@ export function installLaunchWindows(app: App): void {
     plannerSpec = { pad: here, choice, orbit };
     picked = -1;
     result.hidden = false;
+    lookNext = true;
     plannerEntry = show(plannerView, spec, true);
+    refreshPicture();
   });
 
   watchButton.addEventListener('click', () => {
-    if (!plannerEntry || !plannerSpec || picked < 0) return;
+    if (!plannerEntry || !plannerSpec || picked < 0 || watchButton.disabled) return;
     const { spec } = plannerEntry;
     const launch = plannedLaunch(plannerSpec.pad, plannerSpec.choice, plannerSpec.orbit, liftoffOf(spec, picked), { startMs: spec.startMs, endMs: spec.endMs }, heightWords);
     plannedEntries.set(launch.id, plannerEntry);
