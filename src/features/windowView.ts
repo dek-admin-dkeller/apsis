@@ -300,8 +300,9 @@ export function makeWindowPicture(app: App): WindowPicture {
 
     // ---- which view
     const ground = app.ground() !== null;
+    const home = document.body.classList.contains('home-open'); // the home page is in front: its globe is the tracker's, and must not carry the window
     const ratio = Math.min(2, window.devicePixelRatio || 1);
-    fan.visible = !ground;
+    fan.visible = !ground && !home;
     fan.pixelRatio(ratio);
     if (!ground) {
       if (sky) sky.visible = false;
@@ -325,7 +326,7 @@ export function makeWindowPicture(app: App): WindowPicture {
     }
     sky.setColor(settled && chosen >= 0 ? colorOf(chosen, false) : PENDING);
     sky.progress(settled || !animate ? null : (shownT - cur.sweepFrom) / (cur.sweepTo - cur.sweepFrom));
-    sky.visible = true;
+    sky.visible = !home;
     sky.update(app.camera, eye);
     writeNote(!arc ? `Not above the horizon from ${place.name}.`
       : settled ? 'In the sky: every minute of the window crosses this sky the same way; only the time changes.'
