@@ -9,12 +9,14 @@ The app's About links here.
 
 ## [Unreleased]
 
-Work towards **1.1.0**, planned for the next review at the Culp Planetarium. The scope is in the
-[roadmap](docs/ROADMAP.md#next-release-110). The work collects on the `dev` branch, in steps
-numbered on the way (1.0.1 is the first); the live site stays at 1.0.0 until 1.1.0 goes out in one
-update.
+## [1.1.0] - 2026-12-06
 
-## 1.0.5 - not yet released
+The update for the next review at the Culp Planetarium, in one release. It was built on the `dev`
+branch in five steps, 1.0.1 to 1.0.5, kept below as they were written: the real sky and the
+solar system at true scale; the dome computer, the 4K dome and the credits; the new menu and the
+phone layout; satellite paths, launch windows and the 3D cabins; and the new home page and About.
+
+## 1.0.5 - released in 1.1.0
 
 A new home page and a new About and credits window, the fifth step towards 1.1.0. Below the live
 globe, the home page is now a journey outwards in six pictures of the tracker, from two
@@ -54,7 +56,7 @@ credit's licence beside it.
   licence at the right. On a phone it is a sheet nearly as tall as the screen, its sections
   scrolling sideways. Every credit, link and line it had is still there.
 
-## 1.0.4 - not yet released
+## 1.0.4 - released in 1.1.0
 
 The fourth step towards 1.1.0: what the 1.0.3 speed pass found and left, and three new things
 (satellite paths in the sky view, launch windows that keep clear of what is already in orbit,
@@ -132,7 +134,7 @@ and a new Cupola aboard the Space Station).
 - **Riding along, the craft's own parts no longer float in the view.** The Space Station's other
   catalogued pieces and the ships docked to it showed as glowing dots and names round the eye.
 
-## 1.0.3 - not yet released
+## 1.0.3 - released in 1.1.0
 
 A new menu on a computer, the third step towards 1.1.0: the layout and where everything
 lives, the card of whatever is selected, the dome's controls and every other window in the
@@ -313,7 +315,7 @@ new look, and the same design on a phone and a tablet.
 - The tracking data's age and the orbit changes list say the site refreshes the data about every
   2 hours (they still said every 3).
 
-## 1.0.2 - not yet released
+## 1.0.2 - released in 1.1.0
 
 Dome and About changes for the review at the Culp Planetarium, the second step towards 1.1.0.
 
@@ -347,7 +349,7 @@ Dome and About changes for the review at the Culp Planetarium, the second step t
 - The dome's view from the Sun.
 - The list of updates in About ("What's new"). This changelog is the record, linked from About.
 
-## 1.0.1 - not yet released
+## 1.0.1 - released in 1.1.0
 
 The accuracy update, the first step towards 1.1.0: the sky, the constellations and the solar
 system drawn where, and as large as, they really are.
@@ -440,5 +442,6 @@ point where the product, its documentation and its first planetarium pilot are i
   `scripts/build-earth-maps.py`, replacing copies of unknown origin. Every bundled map now has
   its source on record, and the four files are 0.4 MB smaller.
 
-[Unreleased]: https://github.com/dek-admin-dkeller/apsis/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/dek-admin-dkeller/apsis/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/dek-admin-dkeller/apsis/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/dek-admin-dkeller/apsis/releases/tag/v1.0.0
