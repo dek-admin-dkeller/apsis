@@ -23,12 +23,12 @@ The app's About links here.
 
 ### Changed
 
-- **A smaller interface, with the menu column floating free.** On a computer the menus, the cards
-  and the time bar are drawn a little smaller by default (88 % of their old size; Settings →
-  Interface at 115 % is about the old size). The menu column, and a menu's sidebar beside it, no
-  longer run from the top capsules to the bottom of the window: they have a height of their
-  own, centred on the left with room above and below, and the Interface setting makes them
-  taller or shorter as well as wider. A touch screen keeps its finger-sized menus.
+- **The menu column floats free.** On a computer the menu column, and a menu's sidebar beside
+  it, no longer run from the top capsules to the bottom of the window: they have a height of
+  their own, centred on the left with room above and below, and the Interface setting makes
+  them taller or shorter as well as wider. For a short while the interface was drawn smaller
+  by default (88 %); it is back to its usual size, and Settings → Interface at 90 % is about
+  that smaller look. A touch screen keeps its finger-sized menus.
 - **The time capsule rests a little smaller.** On a computer, while it is not pointed at, the
   time capsule at the bottom is drawn slightly smaller, and grows back slowly and smoothly when
   the pointer reaches it. (For a short while the top capsules and the menu column did the same;

@@ -179,7 +179,7 @@ The phone layout and the gestures it adds.
 
 | What | How |
 | --- | --- |
-| Settings (`,`) | one line per setting, in five groups: **Units** (kilometres or miles; local time, which is what the clock shows unless changed, or UTC), **Display** (rendering quality — Auto starts at Balanced, steps down to Fast if the frame rate drops and up to High on a computer that holds 60 fps —, **Interface** size on a computer: 90, 100, 115 or 130 % for the menus (the column's height too), cards and time bar, the picture unchanged; 100 % is a little smaller than the menus were in 1.1 —, frosted panels, fill in unseen sides of worlds, hover card, quiet time bar, home page on arrival), **Camera** (drift around the Earth, circle a selected object), **Ground station** (name, coordinates, use my location), **Data** (download current elements). Reset is at the foot |
+| Settings (`,`) | one line per setting, in five groups: **Units** (kilometres or miles; local time, which is what the clock shows unless changed, or UTC), **Display** (rendering quality — Auto starts at Balanced, steps down to Fast if the frame rate drops and up to High on a computer that holds 60 fps —, **Interface** size on a computer: 90, 100, 115 or 130 % for the menus (the column's height too), cards and time bar, the picture unchanged —, frosted panels, fill in unseen sides of worlds, hover card, quiet time bar, home page on arrival), **Camera** (drift around the Earth, circle a selected object), **Ground station** (name, coordinates, use my location), **Data** (download current elements). Reset is at the foot |
 
 ## See also
 

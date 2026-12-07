@@ -306,8 +306,8 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
      about 15 % smaller than it was, and nothing under 12 px. A phone keeps its own (mobile.css).
      All of them are drawn at --ui-base times Settings → Interface (the zoom below). */
   :root {
-    --ui-base: 0.88; /* the interface's size on screen at "100%": smaller than its CSS sizes, at the owner's wish (6 Dec 2026). A touch screen keeps 1 (mobile.css). */
-    --edge: 18px; /* from the window's edge to the interface (16 px on screen at 0.88) */
+    --ui-base: 1; /* the interface's size on screen at "100%". It was 0.88 for an evening (6 Dec 2026); the owner chose what 115 % was then. 90 % is about that smaller look. A touch screen keeps 1 (mobile.css). */
+    --edge: 18px; /* from the window's edge to the interface */
     --top-h: 42px; /* the top capsules */
     --top: 74px; /* where the column, the sidebar and the card could begin: the edge, a capsule, 14 px */
     --rail: 72px; /* the menu column */

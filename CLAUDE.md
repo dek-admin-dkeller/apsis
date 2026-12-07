@@ -392,7 +392,7 @@ after the old bar-and-rail was called "elementary". On a computer (> 760 px):
   the browse bar is stepping (`body.browsing`).
   **The sizes are one set of numbers** on `:root` in `menu.css` (a computer: `--edge` 18,
   `--top-h` 42, `--top` 74, `--rail` 72, `--col-h` 760, `--side-w` 340, `--card-w` 352,
-  `--timebar` 44, all drawn at `--ui-base` 0.88 times the Interface setting; a
+  `--timebar` 44, all drawn at `--ui-base` (1) times the Interface setting; a
   touch screen wider than a phone sets them a finger's size in `mobile.css` section 1; under
   900 px wide the sidebar is 272 and a card 300). `main.ts` reads them (`readChrome()` into
   `chrome`) for `updateViewShift` and `Places.setSide`, and the time capsule's `--tb-left` /
@@ -507,9 +507,10 @@ The top says "Apsis" as the home page writes it (plain, not spaced capitals; no 
 **Interface size** (Settings → Display → Interface, `uiSize`: '90' / '100' / '115' / '130', a
 computer only): `applySettings` sets `--ui-zoom` and `menu.css` draws `#hud` with
 `zoom: calc(var(--ui-base) * var(--ui-zoom))`, so every px inside stays a CSS pixel and what is
-placed from an edge stays placed from it. `--ui-base` is the default size, 0.88 (the owner wanted
-the default smaller, 6 Dec 2026); a touch screen sets it to 1 (mobile.css section 1), so its
-targets stay a finger's size. '100' is that default, not the CSS sizes.
+placed from an edge stays placed from it. `--ui-base` is the default size, 1. For one evening
+(6 Dec 2026) it was 0.88, the owner's "smaller and more detached"; they then chose what 115 % was
+(0.88 × 1.15, about 1), so '90' is now about that smaller look. A touch screen sets it to 1
+(mobile.css section 1), so its targets stay a finger's size whatever the computer's default.
 `readChrome()` multiplies the size tokens it reads by `#hud`'s computed zoom (1 on a phone), for
 `updateViewShift` and `Places.setSide`; `keepClear.ts` reads real boxes, which include the zoom.
 The canvas, the name tags (`#labels`), the hover card (`#tooltip`, placed at the pointer) and the
