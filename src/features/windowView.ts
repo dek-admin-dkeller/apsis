@@ -114,6 +114,7 @@ export function makeWindowPicture(app: App): WindowPicture {
   let noteText = '';
   let wave = new Float32Array(0);
   let watchdog = 0;
+  const played = new Set<string>(); // windows already seen to the end: shown again, they need no second sweep
 
   const liftoff = (c: number): number => cur!.startMs + c * cur!.stepS * 1000;
   const clockTime = (ms: number): string => utcStamp(ms).slice(-5); // "14:10", on the clock Settings chose
@@ -161,7 +162,7 @@ export function makeWindowPicture(app: App): WindowPicture {
       key: next.key, launch: next.launch, startMs: next.startMs, stepS: next.stepS, n, ascents, fromS,
       sweepFrom: next.startMs + fromS * 1000, sweepTo: next.startMs + (n - 1) * next.stepS * 1000 + HORIZON_S * 1000,
     };
-    animate = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    animate = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && !(next.done && played.has(next.key));
     shownT = cur.sweepFrom;
     settled = false;
     linesFor = '';
@@ -224,6 +225,7 @@ export function makeWindowPicture(app: App): WindowPicture {
     }
     const wasSettled = settled;
     settled = s.done && shownT >= cur.sweepTo - 1;
+    if (settled) played.add(cur.key);
     // Finished on screen: lift-off times whose three hours the clock has passed (and the worker has too).
     let finished = 0;
     while (finished < cur.n && liftoff(finished) + HORIZON_S * 1000 <= shownT) finished++;
@@ -339,6 +341,7 @@ export function makeWindowPicture(app: App): WindowPicture {
     set(next) {
       if (!next) return clear();
       if (!cur || cur.key !== next.key) begin(next);
+      else if (next.look) lookAt(cur.ascents[Math.floor(cur.n / 2)] ?? null); // the same window asked for again
       if (next.progress !== state?.progress) {
         // Closest approaches new in this report: each shows once when the picture's clock reaches it.
         for (const hit of next.progress.conflicts) {
@@ -351,6 +354,7 @@ export function makeWindowPicture(app: App): WindowPicture {
       state = next;
     },
     note(el) {
+      if (noteEl && noteEl !== el) noteEl.hidden = true; // the other window's words leave with its picture
       noteEl = el;
       if (el) {
         el.textContent = noteText;
