@@ -42,7 +42,7 @@ import { GroundTrack } from './render/groundTrack.ts';
 import { OrbitLine } from './render/orbitLine.ts';
 import { prewarmInIdle } from './render/prewarm.ts';
 import { prewarmModels, SatelliteModel } from './render/satModels.ts';
-import { behindEarth, legendFor, SatelliteCloud } from './render/satellites.ts';
+import { behindEarth, legendFor, SatelliteCloud, swatchFor } from './render/satellites.ts';
 import { createScene, EARTH_RADIUS, EARTH_RADIUS_KM, KM } from './render/scene.ts';
 import { SiteMarker } from './render/siteMarker.ts';
 import { createSky } from './render/sky.ts';
@@ -533,14 +533,19 @@ function applySettings(s: Settings, changed: keyof Settings | null): void {
 }
 /** What each way of colouring the dots shows, in a line. */
 const COLOR_HELP: Partial<Record<Settings['colorMode'], string>> = {
-  category: 'Each kind of object its own colour: Starlink, navigation, stations, debris…',
-  orbit: 'Low, middle, geostationary and elliptical orbits in four colours.',
+  category: 'Each kind of object its own color, as marked on the types above: Starlink, navigation, stations, debris…',
+  orbit: 'Low, middle, geostationary and elliptical orbits in four colors, as marked on the orbits above.',
   altitude: 'How high it flies: the key below runs from 300 km to geostationary height.',
   owner: 'Who runs it: the country or company.',
   age: 'When it was launched: the oldest glow red, this year’s cyan.',
   tilt: 'How steeply its orbit crosses the equator.',
   fresh: 'How long ago its orbit was last measured: stale ones stand out.',
 };
+// Each choice of the color picker carries a strip of its own colors, so they can be compared before choosing.
+for (const button of document.querySelectorAll<HTMLElement>('.color-modes [data-value]')) {
+  const key = button.querySelector<HTMLElement>('.cm-key');
+  if (key) key.style.background = swatchFor(button.dataset.value as Settings['colorMode']);
+}
 /** The key under the colour picker: a gradient with tick labels, or a list of swatches. */
 function renderLegend(mode: Settings['colorMode']): void {
   // One line under the choice saying what the colours mean (the Browse tab: "easier to see what does what").

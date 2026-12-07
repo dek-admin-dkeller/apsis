@@ -142,7 +142,7 @@ export type UiSize = (typeof UI_SIZES)[number];
 export class SettingsStore {
   readonly settings: Settings;
   private readonly apply: (settings: Settings, changed: keyof Settings | null) => void;
-  private readonly groups = [...document.querySelectorAll<HTMLElement>('.segmented[data-setting]')];
+  private readonly groups = [...document.querySelectorAll<HTMLElement>('.segmented[data-setting], .color-modes[data-setting]')];
   private readonly inputs = [...document.querySelectorAll<HTMLInputElement>('input[data-setting]')];
 
   /** `apply` is called once at start-up (changed = null) and again after every change. */
@@ -206,6 +206,7 @@ export class SettingsStore {
     for (const group of this.groups) {
       for (const button of group.querySelectorAll('button')) {
         button.classList.toggle('is-on', button.dataset.value === s[group.dataset.setting!]);
+        if (group.classList.contains('color-modes')) button.setAttribute('aria-pressed', String(button.dataset.value === s[group.dataset.setting!]));
       }
     }
     for (const input of this.inputs) {

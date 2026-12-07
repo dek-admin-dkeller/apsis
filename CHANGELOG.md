@@ -35,6 +35,10 @@ The app's About links here.
 
 ### Changed
 
+- **Color the dots by** (Explore, Look) is now a list: one row for each choice, each with a
+  short strip of its own colors (bands for kinds, a smooth ramp for a scale), the chosen one
+  lit. It replaces the grid of buttons, where Data age sat alone on the last row. The
+  interface also spells it color, not colour, everywhere you read it.
 - **The menu column floats free.** On a computer the menu column, and a menu's sidebar beside
   it, no longer run from the top capsules to the bottom of the window: they have a height of
   their own, centred on the left with room above and below, and the Interface setting makes

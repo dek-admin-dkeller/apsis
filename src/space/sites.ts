@@ -104,7 +104,7 @@ export const SITES: Site[] = [
   { id: 'venera-7', name: 'Venera 7', body: 'venus', latDeg: -5, lonDeg: -9, date: '1970-12-15', agency: 'Soviet Union', kind: 'lander', model: 'venera', wiki: 'Venera 7',
     blurb: 'The first craft to send data from the surface of another planet: 23 minutes of faint signal from the ground of Venus, at 475 °C and ninety times the Earth\'s air pressure.' },
   { id: 'venera-13', name: 'Venera 13', body: 'venus', latDeg: -7.5, lonDeg: -57, date: '1982-03-01', agency: 'Soviet Union', kind: 'lander', model: 'venera', wiki: 'Venera 13',
-    blurb: 'Lasted 127 minutes on Venus, long enough to take the first colour pictures of its surface and record the first sounds from another planet.' },
+    blurb: 'Lasted 127 minutes on Venus, long enough to take the first color pictures of its surface and record the first sounds from another planet.' },
 
   // ---- Titan ----
   { id: 'huygens', name: 'Huygens', body: 'titan', latDeg: -10.573, lonDeg: 167.665, date: '2005-01-14', agency: 'ESA', kind: 'probe', model: 'huygens', wiki: 'Huygens (spacecraft)',

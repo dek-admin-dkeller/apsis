@@ -43,7 +43,7 @@ const EXAMPLES: [text: string, what: string][] = [
   ['go to tokyo', 'a place'],
   ['tomorrow 9 pm', 'a time'],
   ['100x', 'a speed'],
-  ['colour by altitude', 'an action'],
+  ['color by altitude', 'an action'],
 ];
 
 /** A word for the right-hand side of an object's row. Kinds without one use their full label. */

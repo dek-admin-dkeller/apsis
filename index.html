@@ -194,7 +194,7 @@
             <div class="ld-stop-body">
               <h2 id="ld-s4">The whole catalogue, live</h2>
               <div class="ld-text">
-                <p>Every tracked satellite, rocket stage and fragment, from CelesTrak and U.S. Space Force tracking, refreshed about every two hours. All <span data-ld-count>19,572</span> are placed with SGP4 several times a second, and can be coloured by type, orbit, height, owner, launch year, tilt or the age of their data.</p>
+                <p>Every tracked satellite, rocket stage and fragment, from CelesTrak and U.S. Space Force tracking, refreshed about every two hours. All <span data-ld-count>19,572</span> are placed with SGP4 several times a second, and can be colored by type, orbit, height, owner, launch year, tilt or the age of their data.</p>
                 <p>Launches are drawn climbing from the pad (the climb is an estimate), and tonight’s bright passes are listed for where you are.</p>
               </div>
             </div>
@@ -673,11 +673,18 @@
             </details>
             <details class="sec is-flat" data-section="appearance" open>
               <summary>Look</summary>
-              <p class="field-label">Colour the dots by</p>
-              <div class="segmented grid3" data-setting="colorMode">
-                <button data-value="category">Type</button><button data-value="orbit">Orbit</button><button data-value="altitude">Height</button>
-                <button data-value="owner">Owner</button><button data-value="age">Launch year</button><button data-value="tilt">Tilt</button>
-                <button data-value="fresh" title="How long ago each object’s orbit was last measured">Data age</button>
+              <!-- One row per way of coloring, each with a strip of its own colors (main.ts paints .cm-key from
+                   swatchFor() in render/satellites.ts: hard bands for kinds, a smooth ramp for a scale).
+                   ui/settings.ts binds it like a .segmented group. -->
+              <p class="field-label" id="color-by-label">Color the dots by</p>
+              <div class="color-modes" data-setting="colorMode" role="group" aria-labelledby="color-by-label">
+                <button type="button" data-value="category"><span>Type</span><i class="cm-key"></i></button>
+                <button type="button" data-value="orbit"><span>Orbit</span><i class="cm-key"></i></button>
+                <button type="button" data-value="altitude"><span>Height</span><i class="cm-key"></i></button>
+                <button type="button" data-value="owner"><span>Owner</span><i class="cm-key"></i></button>
+                <button type="button" data-value="age"><span>Launch year</span><i class="cm-key"></i></button>
+                <button type="button" data-value="tilt"><span>Tilt</span><i class="cm-key"></i></button>
+                <button type="button" data-value="fresh" title="How long ago each object’s orbit was last measured"><span>Data age</span><i class="cm-key"></i></button>
               </div>
               <p class="sec-help" id="color-help"></p>
               <div class="legend is-hidden" id="color-legend"></div>
@@ -1035,7 +1042,7 @@
                 <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.2" /><circle cx="10" cy="10" r="7" stroke-dasharray="2.2 1.8" /><path d="M13.2 6.8l2.6-2.6M15.8 6.6V4.2h-2.4" /></svg>
                 <span>Enlarge bodies (not to scale)</span>
               </label>
-              <label class="layer-tile is-wide" title="How a planet or moon too small to see is marked on the solar system. On: a tiny picture of it, its own map lit by the Sun, the same size for every planet (a symbol, a little larger than the body could ever look from there). Off: a plain dot in its colour, the smallest mark. Either way every body is drawn at its true size once it is big enough to see.">
+              <label class="layer-tile is-wide" title="How a planet or moon too small to see is marked on the solar system. On: a tiny picture of it, its own map lit by the Sun, the same size for every planet (a symbol, a little larger than the body could ever look from there). Off: a plain dot in its color, the smallest mark. Either way every body is drawn at its true size once it is big enough to see.">
                 <input type="checkbox" data-setting="planetPictures" />
                 <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" /><path d="M3.5 10h13" /><path d="M10 3.5c-2.6 2.2-2.6 10.8 0 13" /></svg>
                 <span>Planet pictures</span>
@@ -1048,7 +1055,7 @@
             </div>
             <h3 class="group-label" data-everywhere>Sky</h3>
             <div class="layer-tiles" data-everywhere>
-              <label class="layer-tile" data-everywhere title="Every star the eye can see, in its measured place and colour, and the Milky Way as ESA's Gaia mapped it">
+              <label class="layer-tile" data-everywhere title="Every star the eye can see, in its measured place and color, and the Milky Way as ESA's Gaia mapped it">
                 <input type="checkbox" data-setting="stars" />
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3l1.7 4.6 4.6 1.7-4.6 1.7L10 15.6 8.3 11 3.7 9.3l4.6-1.7z" /><circle cx="15.8" cy="15" r="0.8" /></svg>
                 <span>Stars</span>

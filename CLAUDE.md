@@ -1911,8 +1911,13 @@ so the site works from any sub-path.
   moves the clock to its peak and pours streaks from the radiant (directions real, numbers not).
 - **Explore at the Earth** (it was the Objects panel's Browse tab) is plain groups (Find, Your watchlist, Show, Orbits, Look); types and orbits
   in plain words with a line each (`TYPE_NAME`, `ORBIT_NAME`, `ORBIT_HINT` in filters.ts), one
-  line under the colour choice saying what the colours mean (`COLOR_HELP` in main.ts,
-  `#color-help`), and "Show everything" (`#browse-reset`).
+  line under the color choice saying what the colors mean (`COLOR_HELP` in main.ts,
+  `#color-help`), and "Show everything" (`#browse-reset`). The color choice ("Color the dots by",
+  `.color-modes`, 7 Dec 2026: the owner disliked the old 3-column pill grid with Data age alone on
+  its last row) is one row per mode, the chosen one lit, each with a strip of its own colors
+  (`swatchFor()` in render/satellites.ts: hard bands for kinds, the ramp for a scale; main.ts
+  paints `.cm-key`). settings.ts binds it like a `.segmented` group and sets `aria-pressed`.
+  The interface says "color", not "colour" (the owner's ask): American spelling in what people read.
 - **One lit globe per world** (`ui/globeIcon.ts`: the world's small map projected onto a sphere,
   drawn once in an idle moment and kept) is shared by the phone's worlds sheet and the planets'
   hover cards on the solar system. Only what is on screen asks for its globe at once

@@ -120,7 +120,7 @@ export function installCommands(app: App): void {
     section('designer', 'design a satellite,designer,design,my own satellite', 'Open the satellite designer');
     section('monitor', 'close approaches,close approach panel,conjunctions,open the monitor', 'Open the close-approach monitor');
     section('watchlist', 'watchlist,watch list,starred,favourites,favorites', 'Open the watchlist');
-    section('appearance', 'colours,colors,colour by,color by,appearance,marker size', 'Open the colour and marker settings');
+    section('appearance', 'colours,colors,colour by,color by,appearance,marker size', 'Open the color and marker settings');
 
     add('Action', 'deselect,clear selection,unselect', false, () => {
       const sat = app.selected();
@@ -147,7 +147,7 @@ export function installCommands(app: App): void {
     ];
     for (const [mode, label, words] of colours) {
       const phrases = words.split(',').flatMap((word) => [`colour by ${word}`, `color by ${word}`, `colour ${word}`, `color ${word}`]);
-      choice('colorMode', mode, phrases.join(','), `Colour the objects by ${label}`, `Objects are coloured by ${label}`);
+      choice('colorMode', mode, phrases.join(','), `Color the objects by ${label}`, `Objects are colored by ${label}`);
     }
     choice('labels', 'off', 'name tags off,labels off,names off,no name tags,no labels,hide name tags', 'Name tags off', 'Name tags are off');
     choice('labels', 'notable', 'name tags well known,labels well known,name tags famous,well known names', 'Name tags on well-known spacecraft only', 'Name tags are on well-known spacecraft only');

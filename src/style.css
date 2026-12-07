@@ -1284,12 +1284,8 @@ canvas.chart.square { height: auto; aspect-ratio: 1; max-width: 240px; margin: 0
   .share-qr-box canvas { max-width: 220px; }
 }
 
-/* ---------- colour picker with six choices, its legend, highlighted feed rows ---------- */
+/* ---------- the color picker's legend (its rows: .color-modes in ui/menu.css), highlighted feed rows ---------- */
 
-.segmented.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); }
-.segmented.grid3 button { border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.segmented.grid3 button:nth-child(3n) { border-right: 0; }
-.segmented.grid3 button:nth-last-child(-n + 3) { border-bottom: 0; }
 #color-legend i { background: var(--legend-bar, none); }
 #color-legend .swatches { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; font-size: 12px; color: var(--muted); }
 #color-legend .swatches span { display: flex; align-items: center; gap: 5px; }

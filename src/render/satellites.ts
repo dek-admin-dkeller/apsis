@@ -106,7 +106,7 @@ export function colorFor(sat: Satellite, mode: ColorMode, owner?: string, nowMs 
 /** What the colours mean, for the legend under the colour picker (null = the filter chips already show it). */
 export type Legend = { gradient: string; ticks: string[] } | { swatches: [string, string][] } | null;
 export function legendFor(mode: ColorMode): Legend {
-  const bar = (r: Ramp) => `linear-gradient(90deg, ${r.stops.map(([, c], i) => `${c} ${Math.round((i / (r.stops.length - 1)) * 100)}%`).join(', ')})`;
+  const bar = rampBar;
   switch (mode) {
     case 'altitude': return { gradient: bar(RAMPS.altitude), ticks: ['300 km', '2,000', '40,000 km'] };
     case 'age': return { gradient: bar(RAMPS.age), ticks: ['1975', '2015', 'this year'] };
@@ -114,6 +114,22 @@ export function legendFor(mode: ColorMode): Legend {
     case 'fresh': return { gradient: bar(RAMPS.fresh), ticks: ['today', '3 days old', '2 weeks or more'] };
     case 'owner': return { swatches: [...OWNER_GROUPS.map(([name, color]) => [name, color] as [string, string]), ['Everyone else', OWNER_OTHER]] };
     default: return null;
+  }
+}
+
+/** A ramp as a CSS gradient, its stops evenly spaced. */
+function rampBar(r: Ramp): string {
+  return `linear-gradient(90deg, ${r.stops.map(([, c], i) => `${c} ${Math.round((i / (r.stops.length - 1)) * 100)}%`).join(', ')})`;
+}
+
+/** The small strip beside each choice of the color picker: hard bands for kinds (type, orbit, owner), a smooth ramp for a scale. */
+export function swatchFor(mode: ColorMode): string {
+  const bands = (colors: string[]) => `linear-gradient(90deg, ${colors.map((c, i) => `${c} ${((i / colors.length) * 100).toFixed(1)}% ${(((i + 1) / colors.length) * 100).toFixed(1)}%`).join(', ')})`;
+  switch (mode) {
+    case 'category': return bands(Object.values(CATEGORY_COLORS));
+    case 'orbit': return bands(Object.values(ORBIT_COLORS));
+    case 'owner': return bands([...OWNER_GROUPS.map(([, color]) => color), OWNER_OTHER]);
+    default: return rampBar(RAMPS[mode]);
   }
 }
 

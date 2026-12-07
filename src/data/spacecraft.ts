@@ -106,7 +106,7 @@ export const KIND_FACT: Record<ModelKind, string> = {
   electron: 'A small carbon-fibre rocket for small satellites; its engines’ pumps are driven by electric motors and batteries.',
   longmarch: 'China’s heavy launcher: a 5 m core stage burning hydrogen, with four kerosene boosters; it sent the Tiangong modules and probes to the Moon and Mars.',
   soyuzrocket: 'Descended from the first intercontinental missile and flying since 1957: four tapering boosters that peel away in a pattern called the Korolev cross.',
-  atlasv: 'A copper-coloured core with up to five solid boosters; it has launched rovers to Mars and probes to Pluto, with almost no failures in over a hundred flights.',
+  atlasv: 'A copper-colored core with up to five solid boosters; it has launched rovers to Mars and probes to Pluto, with almost no failures in over a hundred flights.',
   vulcan: 'United Launch Alliance’s successor to Atlas V and Delta IV: an orange core with two methane engines and up to six solid boosters.',
   ariane6: 'Europe’s launcher from 2024: a hydrogen core stage and upper stage, with two or four solid boosters strapped on.',
   newglenn: 'Blue Origin’s 98 m rocket, 7 m across; its first stage lands on a ship at sea, on six legs.',

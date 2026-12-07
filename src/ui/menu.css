@@ -221,6 +221,21 @@ kbd {
 .segmented button + button { border-left: 0; }
 .segmented button:hover { background: none; color: var(--text); transform: scale(1.03); }
 .segmented button.is-on { background: var(--lift); color: var(--text); }
+/* Color the dots by (Explore → Look): one row per choice, the chosen one lit like a segmented
+   button, each with a strip of its own colors on the right (bands for kinds, a ramp for a scale). */
+.color-modes { display: grid; gap: 1px; padding: 3px; border-radius: 19px; background: rgba(255, 255, 255, 0.05); }
+.color-modes button {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; padding: 0 12px 0 14px;
+  border: 0; border-radius: 999px; background: none; color: var(--muted); font: 600 13px var(--font-ui); text-align: left;
+  transition: color var(--fast), background var(--fast), transform var(--fast);
+}
+.color-modes button:hover { color: var(--text); transform: scale(1.02); }
+.color-modes button.is-on { background: var(--lift); color: var(--text); }
+.color-modes button:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.color-modes .cm-key { flex: none; width: 56px; height: 6px; border-radius: 3px; opacity: 0.75; transition: opacity var(--fast); }
+.color-modes button:hover .cm-key, .color-modes button.is-on .cm-key { opacity: 1; }
+.color-modes + .sec-help { margin-top: 8px; }
+@media (pointer: coarse) { .color-modes button { min-height: 40px; } }
 .set-row .segmented button { padding: 0 12px; }
 /* A switch: the same one for a layer, a setting, the monitor and the dome. */
 .row-toggle { min-height: 40px; font: 600 15px var(--font-ui); }
