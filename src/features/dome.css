@@ -5,6 +5,7 @@
 .dome-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; min-width: 0; }
 .dome-open-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 .dome-open-row .dome-open { flex: 1; }
+.dome-be-display { margin-top: 6px; }
 .dome-rec.is-rec { border-color: var(--red); color: var(--red); }
 .dome-status { min-height: 1.45em; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
 .dome-panel .field { margin-top: 8px; }

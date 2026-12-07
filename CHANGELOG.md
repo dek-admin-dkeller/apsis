@@ -9,8 +9,26 @@ The app's About links here.
 
 ## [Unreleased]
 
+### Added
+
+- **Settings → Display → Interface:** the size of the menus, the cards and the time bar on a
+  computer, at 90, 100, 115 or 130 %, for a large or a small screen. The picture and the names
+  in it keep their size.
+- **"Use this computer as the dome"** on the dome's page (Tools → Planetarium dome): pressed on
+  the computer wired to the projectors, that window becomes the dome display and shows its code,
+  as opening the `#display` address does. A dome display now loads only what the dome shows:
+  none of the lists and panels, and none of the services they ask (launches, the Deep Space
+  Network, space weather). Its code card also says where the code goes now (Tools, Planetarium
+  dome, Setup; it still said "Dome in the menu on the left").
+
 ### Changed
 
+- **A smaller interface, with the menu column floating free.** On a computer the menus, the cards
+  and the time bar are drawn a little smaller by default (88 % of their old size; Settings →
+  Interface at 115 % is about the old size). The menu column, and a menu's sidebar beside it, no
+  longer run from the top capsules to the bottom of the window: they have a height of their
+  own, centred on the left with room above and below, and the Interface setting makes them
+  taller or shorter as well as wider. A touch screen keeps its finger-sized menus.
 - **The time capsule rests a little smaller.** On a computer, while it is not pointed at, the
   time capsule at the bottom is drawn slightly smaller, and grows back slowly and smoothly when
   the pointer reaches it. (For a short while the top capsules and the menu column did the same;

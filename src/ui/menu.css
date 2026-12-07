@@ -303,12 +303,15 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
      them (`readChrome`) to centre the picture in what they leave free. They were written out as
      80, 380, 396, 412 and 476 in three files, and had to be changed together.
      The sizes are those of the polish of 1.0.3 (the owner found the first menu "a little big"):
-     about 15 % smaller than it was, and nothing under 12 px. A phone keeps its own (mobile.css). */
+     about 15 % smaller than it was, and nothing under 12 px. A phone keeps its own (mobile.css).
+     All of them are drawn at --ui-base times Settings → Interface (the zoom below). */
   :root {
-    --edge: 16px; /* from the window's edge to the interface */
+    --ui-base: 0.88; /* the interface's size on screen at "100%": smaller than its CSS sizes, at the owner's wish (6 Dec 2026). A touch screen keeps 1 (mobile.css). */
+    --edge: 18px; /* from the window's edge to the interface (16 px on screen at 0.88) */
     --top-h: 42px; /* the top capsules */
-    --top: 72px; /* where the column, the sidebar and the card begin: the edge, a capsule, 14 px */
+    --top: 74px; /* where the column, the sidebar and the card could begin: the edge, a capsule, 14 px */
     --rail: 72px; /* the menu column */
+    --col-h: 760px; /* the column's height, and an open sidebar's, where the window has room (see "the menu column") */
     --side-w: 340px; /* the sidebar a menu opens */
     --card-w: 352px; /* the card on the right */
     --timebar: 44px; /* the time capsule */
@@ -318,6 +321,12 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
     --dock-right: var(--card-w);
   }
   @media (max-width: 900px) { :root { --side-w: 272px; --card-w: 300px; } }
+  /* Settings → Interface: the whole interface layer drawn larger or smaller with `zoom`: --ui-base
+     (the default size) times --ui-zoom (the setting, set by applySettings). Every size here stays a
+     CSS pixel inside it, and things placed from an edge stay placed from that edge. readChrome()
+     in main.ts multiplies the tokens it reads by the zoom, for the camera's shift beside a sidebar
+     or a card. The picture, the name tags and the hover card are not inside #hud and keep their size. */
+  #hud { zoom: calc(var(--ui-base) * var(--ui-zoom, 1)); }
   #m-more { display: none; } /* a phone's fifth tab (the rule that lays out the column's buttons would show it) */
   #m-find { display: none; } /* a phone's way to the search, in Explore (`.side-find` would show it; the field is in the top capsule here) */
   /* ---- the top: two capsules, 16 px from the edges ---- */
@@ -378,8 +387,16 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   #yours-go { font: 600 13px var(--font-ui); }
 
   /* ---- the menu column ---- */
+  /* The column and an open sidebar float on the left, detached from the top capsules and the bottom
+     (the owner's wish): --col-h tall, centred in the room between --top and 40 px above the bottom,
+     and as tall as that room when the window is short. --col-h is a CSS pixel inside the zoom, so
+     a larger Interface setting makes the column taller as well as wider. */
+  #hud > :is(.rail, .dock-left) {
+    --col-room: calc(100% - var(--top) - 40px);
+    top: calc(var(--top) + max(0px, (var(--col-room) - var(--col-h)) / 2)); bottom: auto; height: min(var(--col-h), var(--col-room));
+  }
   #hud > .rail {
-    top: var(--top); bottom: 40px; left: var(--edge); width: var(--rail); padding: 6px 0; gap: 0; overflow: hidden auto; scrollbar-width: none;
+    left: var(--edge); width: var(--rail); padding: 6px 0; gap: 0; overflow: hidden auto; scrollbar-width: none;
     border: 1px solid var(--line); border-radius: 22px; background: var(--glass);
   }
   #hud > .rail::-webkit-scrollbar { display: none; }
@@ -430,7 +447,7 @@ output { color: var(--text); font: 600 13px var(--font-ui); }
   }
 
   /* ---- the sidebar: joined to the column, as tall as it ---- */
-  #hud > .dock-left { top: var(--top); bottom: 40px; left: calc(var(--edge) + var(--rail)); width: var(--dock-left); }
+  #hud > .dock-left { left: calc(var(--edge) + var(--rail)); width: var(--dock-left); } /* its top and height: the column's, above */
   .dock-left > .panel {
     height: 100%; max-height: none; border: 1px solid var(--line); border-left: 0; border-radius: 0 22px 22px 0;
     background: var(--glass); box-shadow: none;

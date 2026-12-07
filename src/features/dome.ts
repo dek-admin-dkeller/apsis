@@ -40,7 +40,7 @@ import * as THREE from 'three';
 import { DOME_DEFAULTS, DomeCamera, DomeRenderer, LONG_WAY_S, type DomeAim, type DomeOptions, type DomePicture } from '../render/dome.ts';
 import { cleanCode, newCode, openLink, type Link } from './domeLink.ts';
 import type { App } from '../ui/app.ts';
-import { $, fmtInt, sectionNote } from '../ui/dom.ts';
+import { $, fmtInt, isDomeDisplay, sectionNote } from '../ui/dom.ts';
 
 type OutputSize = 'window' | 2048 | 4096;
 
@@ -168,6 +168,7 @@ export function installDome(app: App): void {
       <button class="btn dome-here-btn" type="button" title="The dome picture over this window (one display, or trying the settings)">View here</button>
       <button class="btn dome-rec" type="button" disabled title="Save the dome picture as a video (a domemaster) to convert and play on the dome">Record</button>
     </div>
+    <button class="btn dome-be-display" type="button" title="For the computer wired to the projectors: this window becomes the dome's picture, the rest of Apsis is put away (only what the dome shows is loaded), and it shows a code. Type that code on your own computer, in Setup, to link the two over the network. To use this computer normally again, open the site's address without #display.">Use this computer as the dome</button>
     <div class="segmented dome-tabs" role="tablist"><button type="button" role="tab" data-dome-tab="show" class="is-on" aria-selected="true">Show</button><button type="button" role="tab" data-dome-tab="setup" aria-selected="false">Setup</button></div>
 
     <div class="dome-tab" data-dome-tab="show">
@@ -195,7 +196,7 @@ export function installDome(app: App): void {
 
     <div class="dome-tab" data-dome-tab="setup" hidden>
     <div class="group-label">A dome on another computer</div>
-    <p class="note">On the computer that feeds the dome, open <b class="dome-link-url"></b> and make that window fill its screen. It shows a code. Type it here: that computer then draws the dome by itself, at its own full speed, and follows everything you do on this one.</p>
+    <p class="note">On the computer that feeds the dome, open <b class="dome-link-url"></b> (or press “Use this computer as the dome” there) and make that window fill its screen. It shows a code. Type it here: that computer then draws the dome by itself, at its own full speed, and follows everything you do on this one.</p>
     <div class="dome-open-row dome-link-row">
       <input class="dome-link-code" type="text" maxlength="5" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="The dome display’s code" />
       <button class="btn dome-link-go" type="button">Link</button>
@@ -235,6 +236,13 @@ export function installDome(app: App): void {
   const openButton = panel.querySelector<HTMLButtonElement>('.dome-open')!;
   const recButton = panel.querySelector<HTMLButtonElement>('.dome-rec')!;
   const hereButton = panel.querySelector<HTMLButtonElement>('.dome-here-btn')!;
+  // This window becomes a dome display: the same page loaded again with #display, so it starts
+  // as one (the code, only the dome's picture, only what draws in it: main.ts, FEATURES).
+  // replaceState first: setting the hash would be read as a share link before the reload.
+  panel.querySelector<HTMLButtonElement>('.dome-be-display')!.addEventListener('click', () => {
+    history.replaceState(history.state, '', `${location.pathname}${location.search}#display`);
+    location.reload();
+  });
   const status = panel.querySelector<HTMLElement>('.dome-state')!;
   const outLine = panel.querySelector<HTMLElement>('.dome-out')!;
   const holdNote = panel.querySelector<HTMLElement>('.dome-hold-note')!;
@@ -1044,7 +1052,7 @@ export function installDome(app: App): void {
   const LAST_CODE = 'apsis.link.last';
   const OWN_CODE = 'apsis.link.code';
   /** Settings that belong to each computer and are not copied across. */
-  const OWN_SETTINGS = new Set(['landing', 'quality']);
+  const OWN_SETTINGS = new Set(['landing', 'quality', 'uiSize']);
   const wait = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms));
 
   type Mode = 'off' | 'satellite' | 'ground';
@@ -1385,7 +1393,7 @@ export function installDome(app: App): void {
     picture.camera.updateMatrixWorld();
   }
 
-  if (/(^|&)display(&|=|$)/.test(location.hash.slice(1))) {
+  if (isDomeDisplay()) {
     role = 'display';
     document.body.classList.add('dome-display');
     let code = '';
@@ -1405,7 +1413,7 @@ export function installDome(app: App): void {
     const plate = document.createElement('div');
     plate.className = 'dome-plate';
     plate.innerHTML = `<div class="dome-plate-in"><div class="dome-plate-name">Apsis · dome display</div><div class="dome-plate-code">${code}</div>
-      <p class="dome-plate-how">On your own computer open Apsis, press Dome in the menu on the left, and type this code.</p>
+      <p class="dome-plate-how">On your own computer open Apsis, then Tools, Planetarium dome, Setup, and type this code.</p>
       <p class="dome-plate-note">Double-click to fill the screen.</p></div>`;
     document.body.appendChild(plate);
     const note = plate.querySelector<HTMLElement>('.dome-plate-note')!;

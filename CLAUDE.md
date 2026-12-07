@@ -371,8 +371,12 @@ after the old bar-and-rail was called "elementary". On a computer (> 760 px):
   keys 1–5 work with the list closed. Choosing a view keeps the list open; going to another
   place closes it. `places.onView` and `preset()` mark the view in use; a drag or a wheel on
   the canvas clears the mark. Each menu
-  opens ONE panel in `.dock-left`, a sidebar 340 px wide, joined to the column and as tall as it
-  (`openPanel` / `showPanels` in `main.ts`; `PanelName` in `ui/app.ts`). **The column and its
+  opens ONE panel in `.dock-left`, a sidebar 340 px wide, joined to the column and as tall as it.
+  **The column floats** (6 Dec 2026, the owner's wish: "smaller and more detached"): it and the
+  sidebar share one rule, `--col-h` (760) tall and centred in the room between `--top` and 40 px
+  above the bottom, or as tall as that room in a short window; never `top` + `bottom` again, or
+  the Interface setting stops changing its height. Opening a menu's panel:
+  `openPanel` / `showPanels` in `main.ts`, `PanelName` in `ui/app.ts`. **The column and its
   menus are the same at the Earth, at every world and on the solar system**: the owner's first
   complaint was that the dome, the tools and the settings could only be reached at the Earth.
   Only what Explore, Layers and the monitor HOLD follows the place, and so do the views and speeds.
@@ -386,8 +390,9 @@ after the old bar-and-rail was called "elementary". On a computer (> 760 px):
   the time capsule runs to the edge, and `restBlocked()` does not count it. It ends when the card closes or another card opens;
   choosing another object shows it (`select()`, a launch, a pair, `cardChosen`), except while
   the browse bar is stepping (`body.browsing`).
-  **The sizes are one set of numbers** on `:root` in `menu.css` (a computer: `--edge` 16,
-  `--top-h` 42, `--top` 72, `--rail` 72, `--side-w` 340, `--card-w` 352, `--timebar` 44; a
+  **The sizes are one set of numbers** on `:root` in `menu.css` (a computer: `--edge` 18,
+  `--top-h` 42, `--top` 74, `--rail` 72, `--col-h` 760, `--side-w` 340, `--card-w` 352,
+  `--timebar` 44, all drawn at `--ui-base` 0.88 times the Interface setting; a
   touch screen wider than a phone sets them a finger's size in `mobile.css` section 1; under
   900 px wide the sidebar is 272 and a card 300). `main.ts` reads them (`readChrome()` into
   `chrome`) for `updateViewShift` and `Places.setSide`, and the time capsule's `--tb-left` /
@@ -498,6 +503,18 @@ The Settings panel is flat groups with one line per setting (`.set-row` for a tw
 set in Layers only. Controls that mean nothing on a phone carry `d-only`.
 
 The top says "Apsis" as the home page writes it (plain, not spaced capitals; no tagline).
+
+**Interface size** (Settings → Display → Interface, `uiSize`: '90' / '100' / '115' / '130', a
+computer only): `applySettings` sets `--ui-zoom` and `menu.css` draws `#hud` with
+`zoom: calc(var(--ui-base) * var(--ui-zoom))`, so every px inside stays a CSS pixel and what is
+placed from an edge stays placed from it. `--ui-base` is the default size, 0.88 (the owner wanted
+the default smaller, 6 Dec 2026); a touch screen sets it to 1 (mobile.css section 1), so its
+targets stay a finger's size. '100' is that default, not the CSS sizes.
+`readChrome()` multiplies the size tokens it reads by `#hud`'s computed zoom (1 on a phone), for
+`updateViewShift` and `Places.setSide`; `keepClear.ts` reads real boxes, which include the zoom.
+The canvas, the name tags (`#labels`), the hover card (`#tooltip`, placed at the pointer) and the
+overlays (About, the catalogue, the walkthrough…) are outside `#hud` and keep their size. A
+linked dome display keeps its own (`OWN_SETTINGS` in features/dome.ts).
 
 Settings are generic: any control with `data-setting="name"` edits `Settings[name]`
 (`src/ui/settings.ts`), persisted in `localStorage`. To add a toggle: add the field + default
@@ -2202,6 +2219,13 @@ dome, and a view from the Sun (built, then taken out in 1.0.2: the owner did not
     The display lets go of its code on `pagehide`, and a display that finds its code still
     taken at the broker (`unavailable-id`: its previous page not yet noticed as gone) asks again
     every 3 s for 45 s (`join()` in `domeLink.ts`) before saying the code is in use.
+  - **"Use this computer as the dome"** (`.dome-be-display`, under View here and Record): the
+    page is loaded again with `#display` (`history.replaceState` first: setting the hash would
+    be read as a share link). A `#display` page (`isDomeDisplay()` in `ui/dom.ts`) installs only
+    `DISPLAY_FEATURES` (main.ts: `ascent`, `dome`, `skyPaths`, what draws in the dome's
+    picture) and skips `warmLater()`: the link carries the place, selection, settings, clock and
+    camera, and none of that needs the lists, panels or the services behind them. A new feature
+    module that draws in the scene must be added to that set, or the dome will not show it.
   - **Keep it smooth on a display is the operator's switch** (1.0.2; it was the display's own,
     and the display has no controls). The display's output size is always its whole screen.
   - **Verified:** every part of following, between two tabs over the BroadcastChannel (select,

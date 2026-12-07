@@ -61,7 +61,7 @@ import { renderCrew, renderCrewSummary } from './ui/crew.ts';
 import { CUSTOM_NORAD_ID, Designer, isSimFragment, type CollisionPlan } from './ui/designer.ts';
 import { ImpactFlash } from './render/impactFlash.ts';
 import { clearTrainChoice, renderFeed } from './ui/feed.ts';
-import { $, fmt, fmtInt, fmtKm, fmtKmS, fmtRange, setClockZone, setText, setUnits } from './ui/dom.ts';
+import { $, fmt, fmtInt, fmtKm, fmtKmS, fmtRange, isDomeDisplay, setClockZone, setText, setUnits } from './ui/dom.ts';
 import { EncounterPanel, type Encounter, type EncounterFocus } from './ui/encounterPanel.ts';
 import { Filters } from './ui/filters.ts';
 import { HashTrace } from './ui/hashTrace.ts';
@@ -85,7 +85,7 @@ import { measure, nameSize } from './render/nameSize.ts';
 import { Labels } from './ui/labels.ts';
 import { DOCKED_KM, Monitor } from './ui/monitor.ts';
 import { Search } from './ui/search.ts';
-import { DEFAULT_SITE, SettingsStore, type Settings } from './ui/settings.ts';
+import { DEFAULT_SITE, SettingsStore, UI_SIZES, type Settings } from './ui/settings.ts';
 import { ShareDialog, warmShare } from './ui/share.ts';
 import { Sheets } from './ui/sheet.ts';
 import { ImpactHud } from './ui/impactHud.ts';
@@ -174,9 +174,12 @@ let lastTraceAt = -Infinity;
 const chrome = { edge: 16, rail: 72, side: 340, card: 352 };
 function readChrome(): void {
   const style = getComputedStyle(document.documentElement);
+  // Settings → Interface size draws the interface with CSS `zoom` (menu.css): its sizes on screen
+  // are the tokens times that. (A phone has no zoom: its computed value is 1 there.)
+  const zoom = parseFloat(getComputedStyle($('hud')).zoom) || 1;
   const px = (name: string, fallback: number): number => {
     const value = parseFloat(style.getPropertyValue(name));
-    return Number.isFinite(value) ? value : fallback;
+    return (Number.isFinite(value) ? value : fallback) * zoom;
   };
   chrome.edge = px('--edge', 16);
   chrome.rail = px('--rail', 72);
@@ -461,6 +464,14 @@ const timeControls = new TimeControls(
 
 let qualitySetting: Settings['quality'] | null = null;
 function applySettings(s: Settings, changed: keyof Settings | null): void {
+  if (changed === null || changed === 'uiSize') {
+    // The interface's size (menu.css: `zoom` on #hud, a computer only). The class tells
+    // keepClear.ts that the boxes it keeps names out of have changed.
+    document.documentElement.style.setProperty('--ui-zoom', String(Number(s.uiSize) / 100));
+    for (const size of UI_SIZES) document.body.classList.toggle(`ui-size-${size}`, s.uiSize === size);
+    readChrome();
+    if (changed) showPanels();
+  }
   cloud.setColorMode(s.colorMode);
   for (const mode of ['category', 'orbit', 'altitude']) document.body.classList.toggle(`color-${mode}`, s.colorMode === mode);
   if (changed === null || changed === 'colorMode') renderLegend(s.colorMode);
@@ -3438,26 +3449,33 @@ const search = new Search(app, searchProviders);
 // module that fails to load or to set itself up is reported and skipped: an optional extra
 // must never stop the tracker from starting.
 type Installer = (app: App) => void;
-const FEATURES: (() => Promise<Installer>)[] = [
-  () => import('./features/radio.ts').then((m) => m.installRadio),
-  () => import('./features/changes.ts').then((m) => m.installChanges),
-  () => import('./features/weather.ts').then((m) => m.installWeather),
-  () => import('./features/launches.ts').then((m) => m.installLaunches),
-  () => import('./features/tonight.ts').then((m) => m.installTonight),
-  () => import('./features/report.ts').then((m) => m.installReport),
-  () => import('./features/growth.ts').then((m) => m.installGrowth),
-  () => import('./features/commands.ts').then((m) => m.installCommands),
-  () => import('./features/flybys.ts').then((m) => m.installFlybys),
-  () => import('./features/fireballs.ts').then((m) => m.installFireballs),
-  () => import('./features/showers.ts').then((m) => m.installShowers),
-  () => import('./features/dsn.ts').then((m) => m.installDsn),
-  () => import('./features/bell.ts').then((m) => m.installBell),
-  () => import('./features/ascent.ts').then((m) => m.installAscent),
-  () => import('./features/launchWindows.ts').then((m) => m.installLaunchWindows),
-  () => import('./features/dome.ts').then((m) => m.installDome),
-  () => import('./features/skyPaths.ts').then((m) => m.installSkyPaths),
+const FEATURES: [name: string, load: () => Promise<Installer>][] = [
+  ['radio', () => import('./features/radio.ts').then((m) => m.installRadio)],
+  ['changes', () => import('./features/changes.ts').then((m) => m.installChanges)],
+  ['weather', () => import('./features/weather.ts').then((m) => m.installWeather)],
+  ['launches', () => import('./features/launches.ts').then((m) => m.installLaunches)],
+  ['tonight', () => import('./features/tonight.ts').then((m) => m.installTonight)],
+  ['report', () => import('./features/report.ts').then((m) => m.installReport)],
+  ['growth', () => import('./features/growth.ts').then((m) => m.installGrowth)],
+  ['commands', () => import('./features/commands.ts').then((m) => m.installCommands)],
+  ['flybys', () => import('./features/flybys.ts').then((m) => m.installFlybys)],
+  ['fireballs', () => import('./features/fireballs.ts').then((m) => m.installFireballs)],
+  ['showers', () => import('./features/showers.ts').then((m) => m.installShowers)],
+  ['dsn', () => import('./features/dsn.ts').then((m) => m.installDsn)],
+  ['bell', () => import('./features/bell.ts').then((m) => m.installBell)],
+  ['ascent', () => import('./features/ascent.ts').then((m) => m.installAscent)],
+  ['launchWindows', () => import('./features/launchWindows.ts').then((m) => m.installLaunchWindows)],
+  ['dome', () => import('./features/dome.ts').then((m) => m.installDome)],
+  ['skyPaths', () => import('./features/skyPaths.ts').then((m) => m.installSkyPaths)],
 ];
-void Promise.all(FEATURES.map((load) => load().catch((error: unknown) => {
+// A dome display (`#display`: only the dome's picture, following an operator elsewhere) loads the
+// dome and what draws in the picture it shows (launch climbs, the sky view's satellite paths),
+// and none of the lists and panels or the services they ask (Launch Library, DSN, NOAA…). The
+// link carries only the place, selection, settings, clock and camera, none of which needs them.
+const DISPLAY_FEATURES = new Set(['ascent', 'dome', 'skyPaths']);
+const DOME_DISPLAY = isDomeDisplay();
+const featuresHere = DOME_DISPLAY ? FEATURES.filter(([name]) => DISPLAY_FEATURES.has(name)) : FEATURES;
+void Promise.all(featuresHere.map(([, load]) => load().catch((error: unknown) => {
   console.error('A feature module failed to load', error);
   return null;
 }))).then((installers) => {
@@ -3645,7 +3663,7 @@ async function boot(): Promise<void> {
     markLoaded();
     performance.mark('apsis:loaded');
     landing.ready(first.sats.length);
-    warmLater();
+    if (!DOME_DISPLAY) warmLater(); // the share window's QR library and the contact timeline: never on a dome display
     startGlobeIcons(); // the worlds' icons for the grids, held back until now (ui/globeIcon.ts)
     places.started(); // the solar system is built out of sight from here on
     const home = homeView();

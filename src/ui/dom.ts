@@ -3,6 +3,15 @@
 export const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
 /**
+ * This page is a planetarium dome's display (`#display` in the address; features/dome.ts): only
+ * the dome's picture, following an operator on another computer. main.ts then loads only what
+ * draws in that picture.
+ */
+export function isDomeDisplay(): boolean {
+  return /(^|&)display(&|=|$)/.test(location.hash.slice(1));
+}
+
+/**
  * Put text in an element only if it is not already there. Writing the same text again still
  * replaces the text node, and the browser then restyles and lays out the line anew: for a line
  * redrawn every frame or every quarter second (the clock at speed, the status line) that is

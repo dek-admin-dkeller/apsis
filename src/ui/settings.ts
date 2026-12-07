@@ -64,6 +64,7 @@ export interface Settings {
    */
   defaults: number;
   hoverCard: boolean; // the small card that appears when pointing at an object
+  uiSize: UiSize; // the size of the interface on a computer, in per cent (the picture is not affected): menu.css, readChrome() in main.ts
   cabin: CabinKind; // what a ride-along looks out of: nothing in the way, the Cupola, a flight deck (render/firstPerson.ts)
   landing: boolean; // the welcome page shown when the site opens
   // rendering
@@ -119,6 +120,7 @@ const DEFAULTS: Settings = {
   clockZone: 'local',
   defaults: 2,
   hoverCard: true,
+  uiSize: '100',
   cabin: 'cupola',
   landing: true,
   glass: true,
@@ -132,6 +134,10 @@ const STORAGE_KEY = 'orbithash.settings.v2';
 
 /** The ground station used until the visitor sets their own (so a module can say "this is only an example place"). */
 export const DEFAULT_SITE = { name: DEFAULTS.siteName, latDeg: DEFAULTS.siteLat, lonDeg: DEFAULTS.siteLon };
+
+/** The interface sizes offered in Settings → Display, in per cent: the buttons' `data-value`s. */
+export const UI_SIZES = ['90', '100', '115', '130'] as const;
+export type UiSize = (typeof UI_SIZES)[number];
 
 export class SettingsStore {
   readonly settings: Settings;
@@ -160,6 +166,7 @@ export class SettingsStore {
       } catch { /* nothing to take over */ }
     }
     if (saved.cabin !== 'open' && saved.cabin !== 'cupola' && saved.cabin !== 'deck') delete saved.cabin;
+    if (!UI_SIZES.includes(saved.uiSize as UiSize)) delete saved.uiSize;
     this.settings = { ...DEFAULTS, ...saved, defaults: DEFAULTS.defaults };
 
     for (const group of this.groups) {
