@@ -9,6 +9,13 @@ The app's About links here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **No more blurred or black band beside the capsules at the top and bottom** (seen in Chrome on a
+  Mac). While the interface rested, the whole width of the top bar and of the time bar was faded,
+  and the browser drew the empty stretch between the capsules as a blurred or black band. Now
+  only the capsules fade.
+
 ## [1.1.0] - 2026-12-06
 
 The update for the next review at the Culp Planetarium, in one release. It was built on the `dev`
