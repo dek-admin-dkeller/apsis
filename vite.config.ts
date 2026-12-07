@@ -14,7 +14,7 @@ const { version } = JSON.parse(readFileSync(new URL('./package.json', import.met
  * before. The names carry a hash, so the links are written at build time from the bundle.
  */
 function preloadFirstFonts(): Plugin {
-  const FIRST = [/^assets\/inter-latin-wght-normal-[\w-]+\.woff2$/, /^assets\/space-grotesk-latin-wght-normal-[\w-]+\.woff2$/];
+  const FIRST = [/^assets\/inter-latin-opsz-normal-[\w-]+\.woff2$/, /^assets\/space-grotesk-latin-wght-normal-[\w-]+\.woff2$/];
   return {
     name: 'apsis-preload-first-fonts',
     apply: 'build',

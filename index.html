@@ -35,7 +35,9 @@
   <body>
     <canvas id="scene"></canvas>
 
-    <!-- Welcome page: shown first, while the tracker loads behind it -->
+    <!-- Home page: shown first, while the tracker loads behind it. Design "Scale" (1.0.5): the live globe
+         behind the headline, then a journey outwards in six pictures of the tracker, each at the
+         distance written beside it, with a logarithmic ruler down the left (drawn by src/ui/landing.ts). -->
     <div id="landing">
       <header class="ld-top">
         <span class="ld-mark">
@@ -50,160 +52,295 @@
         </span>
         <!-- Buttons, not links with #anchors: any #hash in the address means "share link" to this page. -->
         <nav class="ld-nav" aria-label="On this page">
-          <button data-ld-jump="ld-features">What it does</button>
-          <button data-ld-jump="ld-how">How it works</button>
-          <button data-ld-jump="ld-all">Features</button>
+          <button type="button" data-ld-jump="ld-screening">Screening</button>
+          <button type="button" data-ld-jump="ld-catalogue">Earth orbit</button>
+          <button type="button" data-ld-jump="ld-system">Solar system</button>
+          <button type="button" data-ld-jump="ld-dome">On a dome</button>
         </nav>
-        <button class="ld-button ld-small" data-ld-enter>Open the tracker</button>
+        <button type="button" class="ld-button ld-small" data-ld-enter>Open the tracker</button>
       </header>
 
       <!-- Everything below the bar scrolls in here, so the bar itself can never move. -->
       <div class="ld-scroll" id="landing-scroll">
       <main class="ld-main">
         <div class="ld-copy">
-          <h1>Everything in orbit, from the Earth to Pluto, right now.</h1>
-          <p class="ld-lede">Every tracked satellite, rocket stage and fragment around the Earth, moving in real time on a 3D globe. Zoom out and the planets, their moons and the spacecraft exploring them are each where they really are today. Follow any one of them, watch for close approaches, or fly to Mars.</p>
+          <h1>Everything up there, exactly where it is.</h1>
+          <p class="ld-lede">Every tracked satellite, rocket stage and fragment, <span data-ld-count>19,572</span> in all, screened for close approaches as they move. The planets and moons at their true size and distance. In a browser or on a phone, and on the 50-foot dome of HPU’s Culp Planetarium.</p>
           <div class="ld-go">
-            <button id="landing-enter" class="ld-button" data-ld-enter>Open the tracker</button>
+            <button type="button" id="landing-enter" class="ld-button" data-ld-enter>Open the tracker</button>
             <p id="landing-status" class="ld-status" aria-live="polite">Getting the catalogue ready</p>
           </div>
         </div>
       </main>
 
       <div class="ld-body">
-        <!-- Real screens from the tracker. The tabs and captions come from SHOTS in src/ui/featureList.ts;
-             the pictures are retaken with `npm run shots`. -->
-        <section class="ld-section" id="ld-features">
-          <div class="ld-head">
-            <h2>A tracking console in a browser tab</h2>
-            <p class="ld-intro">From low Earth orbit to the edge of the solar system, with nothing to install and no account. These are real screens.</p>
-          </div>
-          <div class="ld-tabs" id="ld-tabs" role="tablist" aria-label="Screens"></div>
-          <figure class="ld-screen" id="ld-screen">
-            <img id="ld-shot" alt="" decoding="async" />
-            <figcaption id="ld-shot-text"></figcaption>
-          </figure>
-        </section>
+        <div class="ld-col ld-premise">
+          <p>Every picture below is the tracker itself, at the distance written beside it.</p>
+          <p>From two satellites a few kilometres apart to the edge of the planets. The ruler on the left is logarithmic: each step down it is ten times farther than the last.</p>
+        </div>
 
-        <!-- The search, shown rather than described: a live drawing that runs the project's own hash table. -->
-        <section class="ld-section" id="ld-how">
-          <div class="ld-head">
-            <h2>How Apsis finds what is close</h2>
-            <p class="ld-intro">Eight steps, from the question to the code that answers it. Use the arrows, or ← and → on the keyboard.</p>
-          </div>
-          <!-- Eight scenes (src/ui/howSlides.ts), drawn here when the page starts. -->
-          <div id="ld-slides"></div>
-          <div class="ld-head ld-head-demo">
-            <h3>Try it live</h3>
-            <p class="ld-intro">The obvious way measures every dot against every other one; the grid gets the same answer with a fraction of the work. Switch between them and watch the count.</p>
-          </div>
-          <div class="ld-demo">
-            <div class="ld-demo-stage">
-              <canvas id="ld-demo-canvas" aria-label="Dots drifting in a box. In one mode a line joins every pair; in the other a grid is drawn and lines join only neighbours."></canvas>
-            </div>
-            <div class="ld-demo-side">
-              <div class="ld-switch" id="ld-demo-mode" role="group" aria-label="Method">
-                <button data-mode="all">Measure every pair</button><button data-mode="grid" class="is-on">Use the grid</button>
+        <!-- The journey. Each stop's distance is its data-km (kilometres, read off the screen the picture
+             was taken from: scripts/build-landing-pictures.py says which); the ruler is drawn from them. -->
+        <div class="ld-journey" id="ld-journey">
+          <div class="ld-ruler" id="ld-ruler" aria-hidden="true"></div>
+
+          <section class="ld-stop" id="ld-screening" data-km="5.14" aria-labelledby="ld-s1">
+            <figure class="ld-shot" style="--pos: 50% 50%">
+              <picture>
+                <source media="(max-width: 760px)" srcset="./landing/approach-phone.webp" width="690" height="1035" />
+                <img src="./slides/approach.webp" width="1300" height="1035" loading="lazy" decoding="async" alt="Two Starlink satellites over the night side of the Earth, each inside the outline of its screening cell, with a label reading 5.14 km between them" />
+              </picture>
+              <figcaption class="ld-dist"><span class="ld-num">5.14<small>km</small></span><span class="ld-what">Two Starlink satellites passing each other, each inside its screening cell.</span></figcaption>
+            </figure>
+            <div class="ld-stop-body">
+              <h2 id="ld-s1">Every pair, screened about once a second</h2>
+              <div class="ld-text">
+                <p>With the monitor on, Apsis checks all <span data-ld-count>19,572</span> objects for close passes as they move, and up to 24 hours ahead. Measuring each one against every other would take <b data-ld-pairs-exact>191,521,806</b> distance checks. Instead, space is cut into cubes as wide as the alert distance, and each object is measured only against its own cube and the 26 around it.</p>
+                <p>Any close pass opens in a view of its own: both objects in 3D, their cells, and the range as it changes, with a report to print or save. Public orbit data is good to about a kilometre, so Apsis shows where to look, not whether two objects will collide.</p>
+                <button type="button" class="ld-button is-quiet" data-ld-deck>How the screening works</button>
               </div>
-              <dl class="ld-count">
-                <div><dt>Objects</dt><dd id="ld-demo-n">0</dd></div>
-                <div><dt>Measurements this instant</dt><dd id="ld-demo-checks">0</dd></div>
-                <div><dt>Close pairs found</dt><dd id="ld-demo-pairs">0</dd></div>
-              </dl>
-              <p class="ld-demo-note">Space is cut into squares as wide as the alert distance, and each dot is filed under its square in a hash table. Two dots that close must be in the same square or in squares that touch, so each dot is measured only against those. The pairs found are the same either way.</p>
+              <!-- The method in one still figure, in two dimensions: a square here is a cube in the tracker. -->
+              <figure class="ld-method">
+                <svg class="ld-grid" viewBox="0 0 640 360" role="img" aria-labelledby="ld-grid-title">
+                  <title id="ld-grid-title">A grid of square cells with scattered objects. Object A’s cell and the eight around it are shaded. A is measured against B, D and E in those cells; B is close. C, outside the shaded block, is never measured.</title>
+                  <g class="ld-g-lines">
+                    <path d="M40 12v336M96 12v336M152 12v336M208 12v336M264 12v336M320 12v336M376 12v336M432 12v336M488 12v336M544 12v336M600 12v336" />
+                    <path d="M40 12h560M40 68h560M40 124h560M40 180h560M40 236h560M40 292h560M40 348h560" />
+                  </g>
+                  <rect class="ld-g-block" x="208" y="68" width="168" height="168" />
+                  <rect class="ld-g-own" x="264" y="124" width="56" height="56" />
+                  <g class="ld-g-tried">
+                    <line x1="300" y1="160" x2="228" y2="92" />
+                    <line x1="300" y1="160" x2="356" y2="98" />
+                  </g>
+                  <line class="ld-g-found" x1="300" y1="160" x2="328" y2="192" />
+                  <g class="ld-g-far">
+                    <circle cx="72" cy="44" r="6" /><circle cx="130" cy="210" r="6" /><circle cx="168" cy="300" r="6" /><circle cx="420" cy="40" r="6" /><circle cx="462" cy="166" r="6" /><circle cx="574" cy="98" r="6" /><circle cx="570" cy="318" r="6" /><circle cx="404" cy="300" r="6" /><circle cx="110" cy="128" r="6" /><circle cx="246" cy="322" r="6" />
+                  </g>
+                  <g class="ld-g-dots">
+                    <circle cx="300" cy="160" r="7.5" /><circle cx="328" cy="192" r="7.5" /><circle cx="228" cy="92" r="7.5" /><circle cx="356" cy="98" r="7.5" /><circle cx="514" cy="262" r="7.5" />
+                  </g>
+                  <text x="276" y="186">A</text><text x="338" y="214">B</text><text x="210" y="84">D</text><text x="366" y="90">E</text><text x="526" y="258">C</text>
+                </svg>
+                <figcaption class="ld-legend">
+                  <span><b>Each square is a cell</b> as wide as the alert distance, 10 km. In 3D it is a cube.</span>
+                  <span><b>A is measured</b> only against B, D and E, in its own cell and the eight around it.</span>
+                  <span><b>B is close</b> to A, and is found.</span>
+                  <span><b>C is never measured.</b> It is too far away to be close.</span>
+                </figcaption>
+              </figure>
+              <!-- From the project's benchmark (`npm run bench`, figures as in README.md): a measurement, so not live.
+                   Each cell's data-label heads it on a phone, where the rows are laid out as small blocks. -->
+              <div class="ld-bench">
+                <h3>The benchmark</h3>
+                <div class="ld-table-wrap">
+                  <table class="ld-table">
+                    <thead><tr><th scope="col">Objects</th><th scope="col">Distance checks, every pair</th><th scope="col">With the grid</th><th scope="col">Time, every pair</th><th scope="col">With the grid</th><th scope="col">Faster by</th></tr></thead>
+                    <tbody>
+                      <tr><td data-label="Objects">1,000</td><td data-label="Distance checks, every pair">499,500</td><td class="is-grid" data-label="With the grid">0</td><td data-label="Time, every pair">0.9 ms</td><td class="is-grid" data-label="With the grid">0.95 ms</td><td data-label="Faster by">0.9×</td></tr>
+                      <tr><td data-label="Objects">10,000</td><td data-label="Distance checks, every pair">49,995,000</td><td class="is-grid" data-label="With the grid">30</td><td data-label="Time, every pair">87 ms</td><td class="is-grid" data-label="With the grid">9.0 ms</td><td data-label="Faster by">10×</td></tr>
+                      <tr class="is-catalogue"><td data-label="Objects">19,572, the catalogue</td><td data-label="Distance checks, every pair">191,521,806</td><td class="is-grid" data-label="With the grid">154</td><td data-label="Time, every pair">335 ms</td><td class="is-grid" data-label="With the grid">18 ms</td><td data-label="Faster by">18.5×</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p class="ld-note">One screening pass, from the project’s benchmark. Both ways find the same pairs at every size; the grid pays off as the catalogue grows.</p>
+              </div>
             </div>
+          </section>
+
+          <section class="ld-stop" data-km="417" aria-labelledby="ld-s2">
+            <figure class="ld-shot" style="--pos: 50% 40%">
+              <picture>
+                <source media="(max-width: 760px)" srcset="./landing/station-phone.webp" width="780" height="1170" />
+                <img src="./landing/station-1600.webp" srcset="./landing/station-1600.webp 1600w, ./landing/station-2560.webp 2560w" sizes="100vw" width="2560" height="1440" loading="lazy" decoding="async" alt="The International Space Station in Apsis, its 3D model above the night side of the Earth, with the edge of the atmosphere and the stars behind" />
+              </picture>
+              <figcaption class="ld-dist"><span class="ld-num">417<small>km</small></span><span class="ld-what">The International Space Station, at its height above the Earth.</span></figcaption>
+            </figure>
+            <div class="ld-stop-body">
+              <h2 id="ld-s2">Follow any one of them</h2>
+              <div class="ld-text">
+                <p>Search by name, nickname, number, a type such as “telescope”, a place or a time, and stay with what you find: its height, speed and period, its path over the ground, the next pass over you, and when its radio was last heard. Or ride along, from the craft’s own point of view.</p>
+                <p><span id="ld-kind-count">127</span> kinds of spacecraft are modelled in 3D, built in code from reference photos.</p>
+                <!-- Presses #gallery-open, the catalogue of every model; hidden while that button is not on the page. -->
+                <button type="button" class="ld-button is-quiet" id="landing-models" hidden>See every model</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="ld-stop" data-km="763" aria-labelledby="ld-s3">
+            <figure class="ld-shot" style="--pos: 50% 60%">
+              <picture>
+                <source media="(max-width: 760px)" srcset="./landing/ground-phone.webp" width="733" height="1100" />
+                <img src="./landing/ground-1600.webp" srcset="./landing/ground-1600.webp 1600w, ./landing/ground-1850.webp 1850w" sizes="100vw" width="1850" height="1100" loading="lazy" decoding="async" alt="The Himalaya seen from 763 km in Apsis: snow along the range, green plains to the south, the lakes of the Tibetan Plateau, two Starlink satellites named" />
+              </picture>
+              <figcaption class="ld-dist"><span class="ld-num">763<small>km</small></span><span class="ld-what">The camera above the Himalaya, with two Starlink satellites passing beneath it.</span></figcaption>
+            </figure>
+            <div class="ld-stop-body">
+              <h2 id="ld-s3">The ground, sharp all the way down</h2>
+              <div class="ld-text">
+                <p>Close in, the Earth is drawn from NASA’s imagery: the day, the lights at night, the clouds and the relief, with the names of countries. Behind it is the real sky: 15,556 stars, the 88 constellations, and the Milky Way as ESA’s Gaia mapped it.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="ld-stop" id="ld-catalogue" data-km="14493" aria-labelledby="ld-s4">
+            <figure class="ld-shot" style="--pos: 50% 50%">
+              <picture>
+                <source media="(max-width: 760px)" srcset="./landing/catalogue-phone.webp" width="747" height="1120" />
+                <img src="./landing/catalogue-1600.webp" srcset="./landing/catalogue-1600.webp 1600w, ./landing/catalogue-2010.webp 2010w" sizes="100vw" width="2010" height="1120" loading="lazy" decoding="async" alt="The Earth from 14,493 km in Apsis, wrapped in the dots of the tracked catalogue, with the Space Station, Hubble, Terra and other satellites named" />
+              </picture>
+              <figcaption class="ld-dist"><span class="ld-num">14,493<small>km</small></span><span class="ld-what">The camera above the Earth, with the whole catalogue around it.</span></figcaption>
+            </figure>
+            <div class="ld-stop-body">
+              <h2 id="ld-s4">The whole catalogue, live</h2>
+              <div class="ld-text">
+                <p>Every tracked satellite, rocket stage and fragment, from CelesTrak and U.S. Space Force tracking, refreshed about every two hours. All <span data-ld-count>19,572</span> are placed with SGP4 several times a second, and can be coloured by type, orbit, height, owner, launch year, tilt or the age of their data.</p>
+                <p>Launches are drawn climbing from the pad (the climb is an estimate), and tonight’s bright passes are listed for where you are.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="ld-stop" data-km="169000000" aria-labelledby="ld-s5">
+            <figure class="ld-shot" style="--pos: 50% 50%">
+              <picture>
+                <source media="(max-width: 760px)" srcset="./landing/mars-phone.webp" width="780" height="1170" />
+                <img src="./landing/mars-1600.webp" srcset="./landing/mars-1600.webp 1600w, ./landing/mars-2560.webp 2560w" sizes="100vw" width="2560" height="1440" loading="lazy" decoding="async" alt="Mars in Apsis, lit as it was on 6 December 2026, with the orbits of the spacecraft working around it" />
+              </picture>
+              <figcaption class="ld-dist"><span class="ld-num">169<small>million km</small></span><span class="ld-what">Mars from the Earth on 6 December 2026, with the craft that orbit it.</span></figcaption>
+            </figure>
+            <div class="ld-stop-body">
+              <h2 id="ld-s5">Other worlds, as they are now</h2>
+              <div class="ld-text">
+                <p>Every planet, Pluto and 21 moons can be visited, mapped from NASA’s missions and Solar System Scope, lit and turning as they are at this moment. On Mars, the paths Curiosity and Perseverance have driven and the historic landing sites; around it, the craft in orbit, screened for close approaches like the Earth’s.</p>
+                <p>The Deep Space Network shows which dishes are talking to which craft.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="ld-stop" id="ld-system" data-km="4500000000" aria-labelledby="ld-s6">
+            <figure class="ld-shot" style="--pos: 50% 50%">
+              <picture>
+                <source media="(max-width: 760px)" srcset="./landing/system-phone.webp" width="780" height="1170" />
+                <img src="./landing/system-1600.webp" srcset="./landing/system-1600.webp 1600w, ./landing/system-2560.webp 2560w" sizes="100vw" width="2560" height="1440" loading="lazy" decoding="async" alt="The solar system at true scale in Apsis: the Sun with the inner planets close around it, the orbits of Jupiter, Saturn, Uranus and Neptune wide around them, the Milky Way behind" />
+              </picture>
+              <figcaption class="ld-dist"><span class="ld-num">4.5<small>billion km</small></span><span class="ld-what">Neptune from the Sun, at the edge of the planets.</span></figcaption>
+            </figure>
+            <div class="ld-stop-body">
+              <h2 id="ld-s6">The solar system, at true scale</h2>
+              <div class="ld-text">
+                <p>Zoom out and the satellites fade as the Earth takes its place among the planets, each where it is today. 45 bodies (the Sun, eight planets, Pluto and 35 moons) placed by the app’s own calculation, checked against NASA JPL Horizons, and the spacecraft out there, from Webb to the Voyagers, on Horizons trajectories. Every distance and size is in proportion.</p>
+                <p>Time runs paused, reversed, or at a day, a week, a month or a year a second.</p>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section class="ld-sec ld-col" id="ld-dome" aria-labelledby="ld-dome-title">
+          <div class="ld-dome">
+            <div class="ld-dome-text">
+              <h2 id="ld-dome-title">On a planetarium dome</h2>
+              <p>Apsis draws the round fisheye picture a dome is fed with, up to 4,096 pixels across, from a calm camera of its own, with names drawn for the audience and a seat aboard the Space Station.</p>
+              <p>The computer that drives the projectors opens the site and shows a five-character code. The presenter types it in, and the dome follows. Nothing is installed on either.</p>
+              <p class="ld-pilot">First run on the 50-foot dome of HPU’s Culp Planetarium in December 2026.</p>
+            </div>
+            <img src="./landing/dome-1000.webp" srcset="./landing/dome-600.webp 600w, ./landing/dome-1000.webp 1000w" sizes="(max-width: 760px) 88vw, 500px" width="1000" height="1000" loading="lazy" decoding="async" alt="The dome’s picture from Apsis: a round fisheye view with the Earth and its tracked objects at the front and the constellations overhead" />
           </div>
-          <div class="ld-scale">
-            <table class="ld-sum">
-              <caption>The same idea at full size</caption>
-              <tr><th scope="row">Objects in the catalogue</th><td data-ld-count>19,572</td></tr>
-              <tr><th scope="row">Measurements, every object against every other</th><td data-ld-pairs-exact>191,521,806</td></tr>
-              <tr><th scope="row">Measurements with the grid, in three dimensions</th><td>a few hundred</td></tr>
-            </table>
-            <div class="ld-prose">
-              <p>Positions come from public orbit data and a standard model, SGP4, run for the whole catalogue several times a second in the background. To look hours ahead, the same grid is used with wider cells and each candidate is then checked with the full model.</p>
-              <p>The same grid screens the spacecraft at every other world, from the orbiters at Mars to the craft round the Moon.</p>
-              <p>Public orbit data is good to about a kilometre. Apsis shows where to look and how the search is done. It does not say whether two objects will collide.</p>
-              <button class="ld-text-button" id="landing-how">Read the full walkthrough, with live numbers from the tracker</button>
+        </section>
+
+        <!-- Where it runs: only what exists today. No institution beyond the dome's, no contact details. -->
+        <section class="ld-sec ld-col" id="ld-runs" aria-labelledby="ld-runs-title">
+          <h2 id="ld-runs-title">Where it runs</h2>
+          <div class="ld-rooms">
+            <div><h3>In a classroom or a talk</h3><p>A guided overview from the Earth to the Webb telescope, an autoplay that needs no hands, and the screening explained step by step with the real code on screen.</p></div>
+            <div><h3>At a desk</h3><p>Close approaches as they happen and a day ahead, a report for any pass, orbit changes between downloads, and a lab for designing an orbit and testing it against the catalogue.</p></div>
+            <div><h3>On a phone</h3><p>Tonight’s bright passes from where you stand, the sky in the direction you hold the phone, and launches drawn as they climb. It can be added to the home screen.</p></div>
+          </div>
+        </section>
+
+        <!-- The list is drawn by src/ui/landing.ts from FEATURES in src/ui/featureList.ts: edit it there. -->
+        <section class="ld-sec ld-col" id="ld-all" aria-labelledby="ld-all-title">
+          <h2 id="ld-all-title">Everything it does</h2>
+          <div class="ld-index" id="ld-feature-list"></div>
+        </section>
+
+        <section class="ld-sec ld-col" aria-labelledby="ld-data-title">
+          <div class="ld-data">
+            <h2 id="ld-data-title">Built on public data</h2>
+            <div>
+              <p>Orbits and the catalogue from CelesTrak. Spacecraft, moons, asteroids and fireballs from NASA JPL. Space weather from NOAA, radio records from the SatNOGS volunteer network, launches from The Space Devs, imagery from NASA and Solar System Scope, and the sky from the HYG database, Stellarium and ESA’s Gaia.</p>
+              <p>No account, no tracking, nothing to install. Your settings and watchlist stay in this browser.</p>
+              <button type="button" class="ld-button is-quiet" data-ld-about>Every source and licence</button>
             </div>
           </div>
         </section>
 
-        <!-- Drawn by src/ui/landing.ts from the tracker's own 3D models once it has loaded. -->
-        <section class="ld-section" id="ld-craft">
-          <div class="ld-head">
-            <h2><span id="ld-kind-count">127</span> kinds of spacecraft</h2>
-            <p class="ld-intro">From a CubeSat to the Webb telescope, the Mars rovers, Starship and the Tesla Roadster, every object is drawn as a model like these. They are built in code from reference photos, so nothing has to be downloaded to show them.</p>
-          </div>
-          <!-- Every model, in one row that scrolls sideways (src/ui/landing.ts); the arrows move it a pageful. -->
-          <div class="ld-plate-wrap">
-            <button class="ld-plate-arrow" id="ld-plate-back" aria-label="Earlier models" disabled>‹</button>
-            <div class="ld-plate" id="ld-plate"></div>
-            <button class="ld-plate-arrow is-on" id="ld-plate-on" aria-label="More models">›</button>
-          </div>
-          <!-- Presses #gallery-open, the catalogue of every model; hidden while that button is not on the page. -->
-          <button class="ld-text-button" id="landing-models" hidden>See all models</button>
-        </section>
-
-        <!-- The list itself is drawn by src/ui/landing.ts from src/ui/featureList.ts: edit it there. -->
-        <section class="ld-section" id="ld-all">
-          <div class="ld-head">
-            <h2>Everything you can do</h2>
-            <p class="ld-intro">Six areas. Choose one: each card says what a feature does and where to find it.</p>
-          </div>
-          <div class="ld-ex" id="ld-feature-list"></div>
-          <button class="ld-button" data-ld-enter>Open the tracker</button>
-        </section>
-
-        <!-- Who it is for, in four plain columns: only things that exist today (src/ui/landing.css, .ld-for). -->
-        <section class="ld-section" id="ld-for">
-          <div class="ld-head">
-            <h2>From one screen to a planetarium dome</h2>
-            <p class="ld-intro">Apsis began as a way to watch close approaches. It is now built to be shown to a room as much as to be used alone.</p>
-          </div>
-          <div class="ld-for">
-            <div>
-              <h3>On a planetarium dome</h3>
-              <p>Apsis draws itself as the round fisheye picture a dome is fed with, from a calm camera of its own, with names for the audience and a view from inside the Space Station. The dome’s computer follows the presenter’s over a five-character code. First shown on a 50-foot dome in December 2026.</p>
-            </div>
-            <div>
-              <h3>In a classroom or a talk</h3>
-              <p>A guided overview from the Earth to the edge of the solar system, an autoplay that needs no hands, and eight scenes that explain the search behind the screening with the real code on screen.</p>
-            </div>
-            <div>
-              <h3>At a desk</h3>
-              <p>Every tracked object screened for close approaches as it happens and hours ahead, a report for any pass, orbit changes between downloads, and a lab for designing an orbit and testing it against the catalogue.</p>
-            </div>
-            <div>
-              <h3>Under the real sky</h3>
-              <p>Tonight’s bright passes from where you stand, the sky as your phone sees it, and launches drawn as they climb.</p>
-            </div>
-          </div>
-          <p class="ld-next">In active development. Next for domes: frame-exact films for theatres that play video, and saved show scripts.</p>
-        </section>
-
-        <!-- Where the name comes from: the logo taken apart, with its two apsides marked. -->
-        <section class="ld-name">
-          <figure class="ld-orbit" aria-hidden="true">
-            <div class="ld-turn">
-              <svg viewBox="0 0 500 400" preserveAspectRatio="none">
-                <line x1="20" y1="200" x2="480" y2="200" />
-                <ellipse cx="250" cy="200" rx="230" ry="184" />
-              </svg>
-              <i class="ld-earth"></i>
-              <div class="ld-clip"><div class="ld-sat"><i></i></div></div>
-              <span class="ld-tag ld-peri">periapsis<small>nearest point</small></span>
-              <span class="ld-tag ld-apo">apoapsis<small>farthest point</small></span>
-            </div>
-          </figure>
-          <p><dfn>apsis</dfn>, noun. Either of the two points on an orbit that lie nearest to and farthest from the body being orbited. A satellite is fastest at the near one and slowest at the far one, which is how the dot in the drawing moves.</p>
+        <section class="ld-close ld-col" aria-labelledby="ld-close-title">
+          <h2 id="ld-close-title">The closest approach<br /> to everything.</h2>
+          <button type="button" class="ld-button" data-ld-enter>Open the tracker</button>
         </section>
 
         <footer class="ld-foot">
-          <p>Orbital data from CelesTrak, deep-space positions from NASA JPL, imagery from NASA and Solar System Scope.</p>
-          <p>Nothing to install and no account. Runs in a browser on a computer, a phone or a planetarium dome.</p>
+          <div class="ld-foot-in">
+            <div>
+              <span class="ld-mark">
+                <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+                  <g transform="rotate(-30 16 16)">
+                    <path d="M27.5 16a11.5 7 0 1 1-3.4-4.95" fill="none" stroke="#e8f1fb" stroke-width="1.9" stroke-linecap="round" />
+                    <circle cx="12.4" cy="16" r="3.3" fill="#e8f1fb" />
+                    <circle cx="26.7" cy="13.3" r="2.1" fill="#7fe3ff" />
+                  </g>
+                </svg>
+                Apsis
+              </span>
+              <p class="ld-ver">Version <span id="ld-version">1.0</span></p>
+            </div>
+            <nav class="ld-foot-links" aria-label="More">
+              <button type="button" data-ld-about>About and credits</button>
+              <button type="button" data-ld-deck>How the screening works</button>
+              <a href="https://github.com/dek-admin-dkeller/apsis/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">What changed</a>
+              <button type="button" data-ld-enter>Open the tracker</button>
+            </nav>
+            <p class="ld-word"><dfn>apsis</dfn>, noun: either of the two points on an orbit nearest to and farthest from the body it goes round. A satellite is fastest at the near one and slowest at the far one.</p>
+          </div>
         </footer>
       </div>
+      </div>
+
+      <!-- "How the screening works": a window above the page (src/ui/landing.ts opens it). The eight scenes
+           (src/ui/howSlides.ts) are drawn into #ld-slides, the live demo (src/ui/hashDemo.ts) below them. -->
+      <div class="ld-deck is-hidden" id="ld-deck" role="dialog" aria-modal="true" aria-labelledby="ld-deck-title">
+        <div class="ld-deck-win">
+          <header class="ld-deck-head">
+            <h2 id="ld-deck-title">How the screening works</h2>
+            <button type="button" class="ld-x" id="ld-deck-close" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg></button>
+          </header>
+          <div class="ld-deck-body" id="ld-deck-body">
+            <p class="ld-deck-intro">Eight steps, from the question to the code that answers it. Use the arrows, or ← and → on the keyboard.</p>
+            <div id="ld-slides"></div>
+            <h3 class="ld-deck-sub">Try it live</h3>
+            <p class="ld-deck-intro">The obvious way measures every dot against every other one; the grid gets the same answer with a fraction of the work. Switch between them and watch the count.</p>
+            <div class="ld-demo">
+              <div class="ld-demo-stage">
+                <canvas id="ld-demo-canvas" aria-label="Dots drifting in a box. In one mode a line joins every pair; in the other a grid is drawn and lines join only neighbours."></canvas>
+              </div>
+              <div class="ld-demo-side">
+                <div class="ld-switch" id="ld-demo-mode" role="group" aria-label="Method">
+                  <button type="button" data-mode="all">Measure every pair</button><button type="button" data-mode="grid" class="is-on">Use the grid</button>
+                </div>
+                <dl class="ld-count">
+                  <div><dt>Objects</dt><dd id="ld-demo-n">0</dd></div>
+                  <div><dt>Measurements this instant</dt><dd id="ld-demo-checks">0</dd></div>
+                  <div><dt>Close pairs found</dt><dd id="ld-demo-pairs">0</dd></div>
+                </dl>
+                <p class="ld-demo-note">Space is cut into squares as wide as the alert distance, and each dot is filed under its square in a hash table. Two dots that close must be in the same square or in squares that touch, so each dot is measured only against those. The pairs found are the same either way.</p>
+              </div>
+            </div>
+            <div class="ld-deck-foot">
+              <p>Positions come from public orbit data and a standard model, SGP4, run for the whole catalogue several times a second in the background. To look hours ahead, the same grid is used with wider cells and each candidate is then checked with the full model. The same grid screens the spacecraft at every other world.</p>
+              <button type="button" class="ld-text-button" id="landing-how">Read the full walkthrough, with live numbers from the tracker</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1528,86 +1665,131 @@
          Only what Apsis is and where everything in it comes from (the owner's wish, 1.0.2: the
          list of updates that used to be here had become too long; CHANGELOG.md has the record).
          Every source the app or its build reads belongs here, and IMAGE_CREDITS (src/space/imagery.ts)
-         is drawn into #about-maps by main.ts. -->
+         is drawn into #about-maps by main.ts. The window's look and its row of sections are
+         ui/about.css and ui/about.ts (1.0.5, the home page's design "Scale"): each credit is a row,
+         what it is, who and where, and its licence at the right. -->
     <div id="about" class="overlay is-hidden">
-      <div class="panel about-card">
-        <header class="panel-head"><h2>About and credits</h2><button class="icon-btn" id="about-close" aria-label="Close">×</button></header>
-        <div class="about-body">
-          <p>Apsis shows every tracked object in Earth orbit, screens them for close approaches in real time, and puts them in the solar system at its true scale. All of it rests on the public data and work credited below.</p>
-          <p class="about-links"><button class="link" id="about-how">How it works</button><button class="link" id="about-features">Every feature</button></p>
-          <p class="about-warn">For learning and curiosity only. Positions are predictions from public orbital data, good to roughly a kilometre. Do not use Apsis for operational decisions.</p>
+      <div class="ab-win" role="dialog" aria-modal="true" aria-labelledby="about-title">
+        <header class="ab-head">
+          <h2 id="about-title">Apsis</h2>
+          <p class="ab-id"><b class="ab-ver">Version</b>The closest approach to everything.</p>
+        </header>
+        <button class="ab-x" type="button" id="about-close" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
+        <nav class="ab-nav" id="about-nav" aria-label="Sections">
+          <button type="button" data-ab="ab-what" aria-current="true">About</button>
+          <button type="button" data-ab="ab-live">Live data</button>
+          <button type="button" data-ab="ab-sky">The sky</button>
+          <button type="button" data-ab="ab-earth">The Earth</button>
+          <button type="button" data-ab="ab-worlds">Other worlds</button>
+          <button type="button" data-ab="ab-calc">Worked out in the app</button>
+          <button type="button" data-ab="ab-built">Built with</button>
+          <button type="button" data-ab="ab-copy">This copy</button>
+          <button type="button" data-ab="ab-privacy">Your privacy</button>
+        </nav>
+        <div class="ab-main" id="about-main">
+          <section class="ab-sec" id="ab-what">
+            <h3>What it is</h3>
+            <div>
+              <p class="ab-lead">Apsis shows every tracked object in Earth orbit, screens them for close approaches in real time, and puts them in the solar system at its true scale. All of it rests on the public data and work credited below.</p>
+              <p class="ab-lead">It runs in a browser, with nothing to install and no account. First run on the 50-foot dome of HPU’s Culp Planetarium in December 2026.</p>
+              <p class="ab-links"><button class="ab-pill" type="button" id="about-how">How it works</button><button class="ab-pill" type="button" id="about-features">Every feature</button></p>
+              <p class="about-warn">For learning and curiosity only. Positions are predictions from public orbital data, good to roughly a kilometre. Do not use Apsis for operational decisions.</p>
+            </div>
+          </section>
 
-          <h3>Live data</h3>
-          <dl class="kv plain-dd credits">
-            <div><dt>Orbits and catalogue</dt><dd><a href="https://celestrak.org" target="_blank" rel="noopener noreferrer">CelesTrak</a>: GP element sets and the SATCAT catalogue, from U.S. Space Force tracking. The site takes new elements every 2 hours and the catalogue once a day</dd></div>
-            <div><dt>Radio records</dt><dd><a href="https://satnogs.org" target="_blank" rel="noopener noreferrer">SatNOGS</a>, a volunteer ground-station network of the Libre Space Foundation, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA</a></dd></div>
-            <div><dt>Beyond Earth orbit</dt><dd>Spacecraft paths and the moons' orbits from <a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noopener noreferrer">NASA / JPL Horizons</a></dd></div>
-            <div><dt>Asteroids and fireballs</dt><dd>Close approaches and fireball reports from <a href="https://cneos.jpl.nasa.gov" target="_blank" rel="noopener noreferrer">NASA / JPL CNEOS</a>, the Center for Near Earth Object Studies</dd></div>
-            <div><dt>Mars rover paths</dt><dd>The missions' "Where is the rover" traverse maps, courtesy <a href="https://mars.nasa.gov" target="_blank" rel="noopener noreferrer">NASA / JPL-Caltech</a></dd></div>
-            <div><dt>Launches</dt><dd><a href="https://thespacedevs.com" target="_blank" rel="noopener noreferrer">The Space Devs</a>, Launch Library 2; each launch's page on Space Launch Now. A rocket's climb is an estimate made in the app from the pad, the time and the target orbit, not tracking data</dd></div>
-            <div><dt>People in space</dt><dd>The people-in-space list of <a href="https://corquaid.github.io/international-space-station-APIs/" target="_blank" rel="noopener noreferrer">International Space Station APIs</a> (corquaid), with The Space Devs' astronaut list when it cannot be reached</dd></div>
-            <div><dt>Space weather and aurora</dt><dd><a href="https://www.swpc.noaa.gov" target="_blank" rel="noopener noreferrer">NOAA Space Weather Prediction Center</a>: the aurora forecast, the Kp index and the Sun's 10.7 cm radio flux</dd></div>
-            <div><dt>Deep Space Network</dt><dd><a href="https://eyes.nasa.gov/dsn/dsn.html" target="_blank" rel="noopener noreferrer">NASA DSN Now</a>: which dishes are talking to which spacecraft</dd></div>
-            <div><dt>Photos and descriptions</dt><dd><a href="https://www.wikipedia.org" target="_blank" rel="noopener noreferrer">Wikipedia</a>, CC BY-SA; each photo links to its page and licence</dd></div>
-            <div><dt>Operator logos</dt><dd>Loaded from each operator's Wikipedia article; they are trademarks of their owners, shown only to identify who runs an object</dd></div>
-            <div><dt>Close-up ground</dt><dd>The Earth from <a href="https://nasa-gibs.github.io/gibs-api-docs/" target="_blank" rel="noopener noreferrer">NASA GIBS</a>; the Moon (Lunar Reconnaissance Orbiter: NASA / GSFC / Arizona State University), Mars (the Viking orbiters: NASA / JPL / USGS), Mercury (MESSENGER: NASA / Johns Hopkins APL / Carnegie Institution) and a few of Saturn's moons from <a href="https://trek.nasa.gov" target="_blank" rel="noopener noreferrer">NASA Solar System Treks</a></dd></div>
-          </dl>
+          <section class="ab-sec" id="ab-live">
+            <h3>Live data</h3>
+            <dl class="ab-credits">
+              <div><dt>Orbits and catalogue</dt><dd><a href="https://celestrak.org" target="_blank" rel="noopener noreferrer">CelesTrak</a>: GP element sets and the SATCAT catalogue, from U.S. Space Force tracking. The site takes new elements every 2 hours and the catalogue once a day</dd></div>
+              <div><dt>Radio records</dt><dd><a href="https://satnogs.org" target="_blank" rel="noopener noreferrer">SatNOGS</a>, a volunteer ground-station network of the Libre Space Foundation</dd><dd class="ab-lic"><a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA</a></dd></div>
+              <div><dt>Beyond Earth orbit</dt><dd>Spacecraft paths and the moons' orbits from <a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noopener noreferrer">NASA / JPL Horizons</a></dd></div>
+              <div><dt>Asteroids and fireballs</dt><dd>Close approaches and fireball reports from <a href="https://cneos.jpl.nasa.gov" target="_blank" rel="noopener noreferrer">NASA / JPL CNEOS</a>, the Center for Near Earth Object Studies</dd></div>
+              <div><dt>Mars rover paths</dt><dd>The missions' "Where is the rover" traverse maps, courtesy <a href="https://mars.nasa.gov" target="_blank" rel="noopener noreferrer">NASA / JPL-Caltech</a></dd></div>
+              <div><dt>Launches</dt><dd><a href="https://thespacedevs.com" target="_blank" rel="noopener noreferrer">The Space Devs</a>, Launch Library 2; each launch's page on Space Launch Now. A rocket's climb is an estimate made in the app from the pad, the time and the target orbit, not tracking data</dd></div>
+              <div><dt>People in space</dt><dd>The people-in-space list of <a href="https://corquaid.github.io/international-space-station-APIs/" target="_blank" rel="noopener noreferrer">International Space Station APIs</a> (corquaid), with The Space Devs' astronaut list when it cannot be reached</dd></div>
+              <div><dt>Space weather and aurora</dt><dd><a href="https://www.swpc.noaa.gov" target="_blank" rel="noopener noreferrer">NOAA Space Weather Prediction Center</a>: the aurora forecast, the Kp index and the Sun's 10.7 cm radio flux</dd></div>
+              <div><dt>Deep Space Network</dt><dd><a href="https://eyes.nasa.gov/dsn/dsn.html" target="_blank" rel="noopener noreferrer">NASA DSN Now</a>: which dishes are talking to which spacecraft</dd></div>
+              <div><dt>Photos and descriptions</dt><dd><a href="https://www.wikipedia.org" target="_blank" rel="noopener noreferrer">Wikipedia</a>; each photo links to its page and licence</dd><dd class="ab-lic">CC BY-SA</dd></div>
+              <div><dt>Operator logos</dt><dd>Loaded from each operator's Wikipedia article; they are trademarks of their owners, shown only to identify who runs an object</dd></div>
+              <div><dt>Close-up ground</dt><dd>The Earth from <a href="https://nasa-gibs.github.io/gibs-api-docs/" target="_blank" rel="noopener noreferrer">NASA GIBS</a>; the Moon (Lunar Reconnaissance Orbiter: NASA / GSFC / Arizona State University), Mars (the Viking orbiters: NASA / JPL / USGS), Mercury (MESSENGER: NASA / Johns Hopkins APL / Carnegie Institution) and a few of Saturn's moons from <a href="https://trek.nasa.gov" target="_blank" rel="noopener noreferrer">NASA Solar System Treks</a></dd></div>
+            </dl>
+          </section>
 
-          <h3>The sky</h3>
-          <dl class="kv plain-dd credits">
-            <div><dt>Stars</dt><dd>The <a href="https://codeberg.org/astronexus/hyg" target="_blank" rel="noopener noreferrer">HYG Database</a> v4.4 by David Nash (astronexus), compiled from ESA's Hipparcos catalogue, the Yale Bright Star Catalogue and the Gliese catalogue, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Apsis keeps the 15,556 stars of magnitude 7.0 and brighter</dd></div>
-            <div><dt>Constellations</dt><dd>Figures, names and the IAU boundaries from <a href="https://github.com/Stellarium/stellarium/tree/v26.3/skycultures/modern_iau" target="_blank" rel="noopener noreferrer">Stellarium</a>'s "Modern (IAU)" sky culture by Stellarium's team, v26.3, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>; the figures are those of the IAU and Sky &amp; Telescope, the boundaries Delporte's of 1930 as transcribed by P. Barbier</dd></div>
-            <div><dt>The Milky Way</dt><dd><a href="https://sci.esa.int/web/gaia/-/the-colour-of-the-sky-from-gaia-s-early-data-release-3-equirectangular-projection" target="_blank" rel="noopener noreferrer">The colour of the sky from Gaia's Early Data Release 3</a>. Copyright: ESA/Gaia/DPAC; <a href="https://creativecommons.org/licenses/by-sa/3.0/igo/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0 IGO</a>. Acknowledgement: A. Moitinho. Apsis turned it from galactic to equatorial coordinates, took out the stars it draws itself, and made it smaller</dd></div>
-            <div><dt>Sun, Moon and planets</dt><dd>Placed in the sky by the app's own calculation (below), the same one the solar system uses</dd></div>
-          </dl>
+          <section class="ab-sec" id="ab-sky">
+            <h3>The sky</h3>
+            <dl class="ab-credits">
+              <div><dt>Stars</dt><dd>The <a href="https://codeberg.org/astronexus/hyg" target="_blank" rel="noopener noreferrer">HYG Database</a> v4.4 by David Nash (astronexus), compiled from ESA's Hipparcos catalogue, the Yale Bright Star Catalogue and the Gliese catalogue. Apsis keeps the 15,556 stars of magnitude 7.0 and brighter</dd><dd class="ab-lic"><a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></dd></div>
+              <div><dt>Constellations</dt><dd>Figures, names and the IAU boundaries from <a href="https://github.com/Stellarium/stellarium/tree/v26.3/skycultures/modern_iau" target="_blank" rel="noopener noreferrer">Stellarium</a>'s "Modern (IAU)" sky culture by Stellarium's team, v26.3; the figures are those of the IAU and Sky &amp; Telescope, the boundaries Delporte's of 1930 as transcribed by P. Barbier</dd><dd class="ab-lic"><a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></dd></div>
+              <div><dt>The Milky Way</dt><dd><a href="https://sci.esa.int/web/gaia/-/the-colour-of-the-sky-from-gaia-s-early-data-release-3-equirectangular-projection" target="_blank" rel="noopener noreferrer">The colour of the sky from Gaia's Early Data Release 3</a>. Copyright: ESA/Gaia/DPAC. Acknowledgement: A. Moitinho. Apsis turned it from galactic to equatorial coordinates, took out the stars it draws itself, and made it smaller</dd><dd class="ab-lic"><a href="https://creativecommons.org/licenses/by-sa/3.0/igo/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0 IGO</a></dd></div>
+              <div><dt>Sun, Moon and planets</dt><dd>Placed in the sky by the app's own calculation (below), the same one the solar system uses</dd></div>
+            </dl>
+          </section>
 
-          <h3>The Earth</h3>
-          <dl class="kv plain-dd credits">
-            <div><dt>Day</dt><dd>NASA Earth Observatory, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/" target="_blank" rel="noopener noreferrer">Blue Marble Next Generation</a></dd></div>
-            <div><dt>Night lights</dt><dd>NASA Earth Observatory / NASA Goddard, <a href="https://blackmarble.gsfc.nasa.gov/" target="_blank" rel="noopener noreferrer">Black Marble 2016</a> (Suomi NPP VIIRS)</dd></div>
-            <div><dt>Clouds</dt><dd>NASA Goddard, the Blue Marble 2002 cloud layer (MODIS)</dd></div>
-            <div><dt>Relief shading</dt><dd>NOAA National Centers for Environmental Information, the <a href="https://www.ncei.noaa.gov/products/etopo-global-relief-model" target="_blank" rel="noopener noreferrer">ETOPO1</a> global relief model</dd></div>
-            <div><dt>Water</dt><dd>NASA's MODIS land and water mask (MOD44W), via NASA GIBS</dd></div>
-            <div><dt>Borders and country names</dt><dd><a href="https://www.naturalearthdata.com" target="_blank" rel="noopener noreferrer">Natural Earth</a>, via the world-atlas package</dd></div>
-            <div><dt>Licence</dt><dd>All public domain</dd></div>
-          </dl>
+          <section class="ab-sec" id="ab-earth">
+            <h3>The Earth</h3>
+            <dl class="ab-credits">
+              <div><dt>Day</dt><dd>NASA Earth Observatory, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/" target="_blank" rel="noopener noreferrer">Blue Marble Next Generation</a></dd><dd class="ab-lic">Public domain</dd></div>
+              <div><dt>Night lights</dt><dd>NASA Earth Observatory / NASA Goddard, <a href="https://blackmarble.gsfc.nasa.gov/" target="_blank" rel="noopener noreferrer">Black Marble 2016</a> (Suomi NPP VIIRS)</dd><dd class="ab-lic">Public domain</dd></div>
+              <div><dt>Clouds</dt><dd>NASA Goddard, the Blue Marble 2002 cloud layer (MODIS)</dd><dd class="ab-lic">Public domain</dd></div>
+              <div><dt>Relief shading</dt><dd>NOAA National Centers for Environmental Information, the <a href="https://www.ncei.noaa.gov/products/etopo-global-relief-model" target="_blank" rel="noopener noreferrer">ETOPO1</a> global relief model</dd><dd class="ab-lic">Public domain</dd></div>
+              <div><dt>Water</dt><dd>NASA's MODIS land and water mask (MOD44W), via NASA GIBS</dd><dd class="ab-lic">Public domain</dd></div>
+              <div><dt>Borders and country names</dt><dd><a href="https://www.naturalearthdata.com" target="_blank" rel="noopener noreferrer">Natural Earth</a>, via the world-atlas package</dd><dd class="ab-lic">Public domain</dd></div>
+            </dl>
+          </section>
 
-          <h3>Other worlds</h3>
-          <p>Maps from NASA's missions (public domain) and, for the Sun, the giant planets, Saturn's rings and Venus's clouds, from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener noreferrer">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Landing sites are placed from each mission's published coordinates.</p>
-          <details class="about-maps">
-            <summary>Every map, with its source and licence</summary>
-            <ul id="about-maps"></ul>
-          </details>
+          <section class="ab-sec" id="ab-worlds">
+            <h3>Other worlds</h3>
+            <div>
+              <dl class="ab-credits">
+                <div><dt>Planets and moons</dt><dd>Maps from NASA's missions</dd><dd class="ab-lic">Public domain</dd></div>
+                <div><dt>The Sun and the giant planets</dt><dd>The Sun, the giant planets, Saturn's rings and Venus's clouds from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener noreferrer">Solar System Scope</a></dd><dd class="ab-lic"><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></dd></div>
+                <div><dt>Landing sites</dt><dd>Placed from each mission's published coordinates</dd></div>
+              </dl>
+              <details class="about-maps">
+                <summary>Every map, with its source and licence</summary>
+                <ul id="about-maps"></ul>
+              </details>
+            </div>
+          </section>
 
-          <h3>Worked out in the app</h3>
-          <dl class="kv plain-dd credits">
-            <div><dt>Satellites</dt><dd>SGP4, the model the element sets are made for, from the CelesTrak elements</dd></div>
-            <div><dt>Planets</dt><dd>VSOP87 (P. Bretagnon and G. Francou); before 1900, after 2100 and for Pluto, JPL's table of approximate positions</dd></div>
-            <div><dt>The Moon</dt><dd>J. Meeus, <i>Astronomical Algorithms</i>, after M. Chapront-Touzé and J. Chapront's ELP-2000/82</dd></div>
-            <div><dt>Moons of other planets</dt><dd>Orbits fitted to sixty years of JPL Horizons positions</dd></div>
-            <div><dt>Turning of each world</dt><dd>The IAU's models of the rotation of the planets and moons</dd></div>
-            <div><dt>Sizes and facts</dt><dd>JPL's tables of planetary satellites and NASA's planetary fact sheets (NSSDC)</dd></div>
-            <div><dt>Eclipses and transits</dt><dd>Worked out from the same positions, checked against NASA's eclipse and transit catalogues and IMCCE's tables of Jupiter's moons</dd></div>
-            <div><dt>Break-ups in the designer</dt><dd>NASA's standard break-up model</dd></div>
-          </dl>
+          <section class="ab-sec" id="ab-calc">
+            <h3>Worked out in the app</h3>
+            <dl class="ab-credits">
+              <div><dt>Satellites</dt><dd>SGP4, the model the element sets are made for, from the CelesTrak elements</dd></div>
+              <div><dt>Planets</dt><dd>VSOP87 (P. Bretagnon and G. Francou); before 1900, after 2100 and for Pluto, JPL's table of approximate positions</dd></div>
+              <div><dt>The Moon</dt><dd>J. Meeus, <i>Astronomical Algorithms</i>, after M. Chapront-Touzé and J. Chapront's ELP-2000/82</dd></div>
+              <div><dt>Moons of other planets</dt><dd>Orbits fitted to sixty years of JPL Horizons positions</dd></div>
+              <div><dt>Turning of each world</dt><dd>The IAU's models of the rotation of the planets and moons</dd></div>
+              <div><dt>Sizes and facts</dt><dd>JPL's tables of planetary satellites and NASA's planetary fact sheets (NSSDC)</dd></div>
+              <div><dt>Eclipses and transits</dt><dd>Worked out from the same positions, checked against NASA's eclipse and transit catalogues and IMCCE's tables of Jupiter's moons</dd></div>
+              <div><dt>Break-ups in the designer</dt><dd>NASA's standard break-up model</dd></div>
+            </dl>
+          </section>
 
-          <h3>Built with</h3>
-          <dl class="kv plain-dd credits">
-            <div><dt>3D rendering</dt><dd>three.js, MIT licence</dd></div>
-            <div><dt>Orbit propagation</dt><dd>satellite.js (SGP4), MIT licence</dd></div>
-            <div><dt>Linking a dome computer</dt><dd>PeerJS, MIT licence, and its public broker, which only introduces the two computers to each other</dd></div>
-            <div><dt>QR codes</dt><dd>qrcode-generator, MIT licence</dd></div>
-            <div><dt>Typefaces</dt><dd>Manrope (the tracker), Inter and Space Grotesk (the home page), JetBrains Mono, all under the SIL Open Font Licence</dd></div>
-          </dl>
+          <section class="ab-sec" id="ab-built">
+            <h3>Built with</h3>
+            <dl class="ab-credits">
+              <div><dt>3D rendering</dt><dd>three.js</dd><dd class="ab-lic">MIT licence</dd></div>
+              <div><dt>Orbit propagation</dt><dd>satellite.js (SGP4)</dd><dd class="ab-lic">MIT licence</dd></div>
+              <div><dt>Linking a dome computer</dt><dd>PeerJS, and its public broker, which only introduces the two computers to each other</dd><dd class="ab-lic">MIT licence</dd></div>
+              <div><dt>QR codes</dt><dd>qrcode-generator</dd><dd class="ab-lic">MIT licence</dd></div>
+              <div><dt>Typefaces</dt><dd>Manrope (the tracker), Inter (the home page and this window), Space Grotesk (the loading screen), JetBrains Mono</dd><dd class="ab-lic">SIL Open Font Licence</dd></div>
+            </dl>
+          </section>
 
-          <h3>This copy</h3>
-          <dl class="kv plain-dd">
-            <div><dt id="about-data-label">Data loaded</dt><dd id="about-data">–</dd></div>
-            <div><dt>Version</dt><dd><span id="about-version">–</span> · <a href="https://github.com/dek-admin-dkeller/apsis/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">what changed in each release</a></dd></div>
-            <div><dt>This device</dt><dd id="about-diag">–</dd></div>
-          </dl>
-          <h3>Your privacy</h3>
-          <p>Apsis has no accounts and no tracking. Your settings, watchlist and, if you share it, your location are kept only in this browser. Selecting an object asks Wikipedia for its article.</p>
+          <section class="ab-sec" id="ab-copy">
+            <h3>This copy</h3>
+            <dl class="ab-credits">
+              <div><dt id="about-data-label">Data loaded</dt><dd id="about-data">–</dd></div>
+              <div><dt>Version</dt><dd id="about-version">–</dd><dd class="ab-lic"><a href="https://github.com/dek-admin-dkeller/apsis/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">What changed in each release</a></dd></div>
+              <div><dt>This device</dt><dd id="about-diag">–</dd></div>
+            </dl>
+          </section>
+
+          <section class="ab-sec" id="ab-privacy">
+            <h3>Your privacy</h3>
+            <p class="ab-lead is-quiet">Apsis has no accounts and no tracking. Your settings, watchlist and, if you share it, your location are kept only in this browser. Selecting an object asks Wikipedia for its article.</p>
+          </section>
         </div>
       </div>
     </div>

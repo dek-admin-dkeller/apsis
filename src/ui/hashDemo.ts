@@ -1,5 +1,6 @@
 /**
- * The home page's live drawing of the search.
+ * The home page's live drawing of the search, under the scenes in its "How the screening works"
+ * window (ui/landing.ts switches it on only while that window is open).
  *
  * A hundred or so dots drift about in a box. In one mode a line is drawn for every pair that
  * would have to be measured the obvious way — every dot against every other — and the box

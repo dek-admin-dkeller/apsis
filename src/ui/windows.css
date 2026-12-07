@@ -1,8 +1,9 @@
 /*
  * Every window that is not the sidebar or a card, in the 1.0.3 look (graphite, Manrope, round
- * controls, one accent, no glows): How it works, Keyboard shortcuts, About, Share, the spacecraft
+ * controls, one accent, no glows): How it works, Keyboard shortcuts, Share, the spacecraft
  * catalogue, the contact timeline, the tour and autopilot captions, the first-person banner, the
- * hover card, the search suggestions and the toast.
+ * hover card, the search suggestions and the toast. (About and credits has the home page's look
+ * since 1.0.5: ui/about.css.)
  *
  * It only restyles: every id and class here belongs to the file that builds the window
  * (index.html, ui/gallery.ts, ui/contacts.ts, ui/tour.ts, ui/cinema.ts, render/firstPerson.ts).
@@ -64,21 +65,6 @@
   body .keys dt { font: 600 13px var(--font-ui); color: var(--text); }
   body .keys dd { font: 500 13px/1.4 var(--font-ui); color: var(--muted); }
   body .keys-group { margin: 14px 24px 2px; font: 600 13px var(--font-ui); color: var(--muted); }
-
-  /* ---- About and credits ---- */
-  body .about-card { width: min(620px, 100%); }
-  body .about-body { gap: 12px; padding: 4px 24px 24px; font: 500 13px/1.55 var(--font-ui); }
-  body .about-body > p:first-child { font-size: 15px; }
-  body .about-body h3 { margin-top: 10px; font: 600 13px var(--font-ui); color: var(--muted); }
-  body .about-body a, body .about-maps summary { color: var(--accent); text-decoration: none; }
-  body .about-body a:hover { text-decoration: underline; }
-  body .about-links { gap: 8px; }
-  body .about-links .link { height: 32px; padding: 0 14px; border-radius: 999px; background: var(--lift); color: var(--text); font: 600 13px var(--font-ui); text-decoration: none; transition: transform var(--fast), background var(--fast); }
-  body .about-links .link:hover { background: #383a40; transform: scale(1.03); }
-  body .about-warn { padding: 12px 16px; border: 0; border-radius: 16px; background: var(--cell); color: var(--text); }
-  body .about-body .credits > div { padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
-  body .about-body .credits dt { color: var(--muted); font: 500 13px/1.5 var(--font-ui); }
-  body .about-body .credits dd { color: var(--text); font: 500 13px/1.5 var(--font-ui); }
 
   /* ---- Share ---- */
   body .share-body { gap: 28px; padding: 8px 24px 24px; }

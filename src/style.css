@@ -1210,14 +1210,8 @@ canvas.chart.square { height: auto; aspect-ratio: 1; max-width: 240px; margin: 0
 .sky-label.is-figure { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.55; }
 .sky-label.is-figure::before { display: none; }
 
-/* ---------- about and credits ---------- */
+/* ---------- the status line's links, the shortcuts window's title (About and credits: ui/about.css) ---------- */
 
-.about-card { width: min(560px, 100%); max-height: 100%; overflow: auto; }
-.about-body { display: grid; gap: 10px; padding: 4px 14px 16px; font-size: 13px; line-height: 1.55; }
-.about-body h3 { margin-top: 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
-.about-body a { color: var(--cyan); }
-.about-body .link { font-size: inherit; }
-.about-warn { padding: 8px 10px; border-left: 2px solid var(--amber); background: rgba(90, 162, 255, 0.07); color: var(--text); }
 .statusbar .link { font-size: 12px; color: var(--muted); }
 .statusbar .link:hover { color: var(--text); }
 .keys-card .panel-head h2 { flex: 1; }
@@ -1333,7 +1327,6 @@ canvas.chart.square { height: auto; aspect-ratio: 1; max-width: 240px; margin: 0
   font-size: 15px;
   line-height: 1.5;
 }
-#about-diag { font-family: var(--font-ui); font-size: 12px; text-align: right; }
 
 /* A section reserved for a feature module (src/features/) stays out of sight until that module
    has put something in it — so a module that is missing or failed to start leaves no empty box. */
@@ -1468,15 +1461,6 @@ body.on-rocket #tooltip { display: none; }
 .launch-climb.is-live:hover { background: rgba(90, 162, 255, 0.12); }
 @media (max-width: 760px) { .ascent-tag { width: 200px; } }
 
-/* About and credits: what each credit is on the left, who and where on the right, read left to right. */
-.about-links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
-.about-body .credits > div { display: grid; grid-template-columns: minmax(8.5em, 32%) 1fr; gap: 12px; }
-.about-body .credits dt { flex: initial; }
-.about-body .credits dd { text-align: left; font-size: 13px; line-height: 1.5; color: #c4d2e2; }
-.about-maps summary { cursor: pointer; color: var(--cyan); font-size: 13px; }
-.about-maps ul { margin: 8px 0 0; padding-left: 16px; display: grid; gap: 6px; font-size: 12px; line-height: 1.45; color: var(--muted); }
-.about-maps b { color: var(--text); font-weight: 600; }
-@media (max-width: 760px) { .about-body .credits > div { grid-template-columns: 1fr; gap: 2px; } }
 
 
 .at-real { margin-top: 6px; font-size: 12px; color: #9af2c2; }
