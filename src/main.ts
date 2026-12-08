@@ -3237,6 +3237,13 @@ const app: App = {
   goEarth: () => (places.elsewhere ? places.visit('earth') : Promise.resolve()),
   focusSearch: (text) => search.focus(text),
   flyToGround: (latDeg, lonDeg, altitudeKm = 2500, look) => {
+    // A place on the Earth chosen while at another world or on the solar system ("go to paris"):
+    // back to the Earth first, then fly there. Flown at once, the tracker's camera moved out of
+    // sight and nothing happened on screen.
+    if (places.elsewhere) {
+      void places.visit('earth').then(() => app.flyToGround(latDeg, lonDeg, altitudeKm, look));
+      return;
+    }
     if (fp.mode !== 'off') fp.exit();
     closeEncounter(true);
     if (selected) select(null);
