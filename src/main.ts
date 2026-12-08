@@ -3312,6 +3312,18 @@ const app: App = {
     else if (what === 'howto') flip(howto.isOpen, () => (howto.isOpen ? howto.close() : howto.open()));
     else if (what === 'keys') flip(!keysOverlay.classList.contains('is-hidden'), () => setKeys(keysOverlay.classList.contains('is-hidden')));
     else if (what === 'share') openShare();
+    else if ((what === 'picture' || what === 'record') && isPhone()) {
+      toast('Saving a picture and recording a video are on a computer.', 4000); // their rows are hidden on a phone
+    } else if (what === 'record') flip(cinema.isRecording, () => $('record').click());
+    else {
+      // A row that IS its button: press it, so a search does exactly what the menu does (an
+      // Earth-only row, the contact timeline, goes to the Earth first: Sidebar listens for that).
+      const ROW: Partial<Record<typeof what, string>> = {
+        picture: 'shot', contacts: 'contacts-open', catalogue: 'gallery-open', tour: 'tour-start', about: 'about-open', homepage: 'landing-open',
+      };
+      const id = ROW[what];
+      if (id) $(id).click();
+    }
   },
   openSection: (name) => {
     if (isPhone() && name === 'tonight') {

@@ -87,6 +87,9 @@ The app's About links here.
 - **The search finds Launch windows and the Planetarium dome.** "launch window" found the Wind
   spacecraft and "launch windows" found nothing; "dome" found Go home and Rome. Both tools now
   have rows of their own (on a phone, where there is no dome, the dome's row says it needs a computer).
+  So does every other tool that had none: Asteroid fly-bys, Fireballs, Meteor showers, the Deep
+  Space Network, Save a picture, Record a video (on or off), the Contact timeline, the Spacecraft
+  catalogue, Take the tour, About and credits, and the Home page.
 - **No more blurred band across the top and beside the time capsule** (Chrome, on Windows and on
   a Mac). The site blurred the wide, invisible strips that hold the capsules instead of the
   capsules themselves: the rules that switch the blur off were written twice, with and without
