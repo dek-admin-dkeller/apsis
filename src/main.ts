@@ -3312,6 +3312,11 @@ const app: App = {
       toast('Tonight’s passes are in the sky view: open Sky from the place button above the tab bar, then tap the eye beside the cross.', 6000);
       return;
     }
+    if (isPhone() && name === 'dome') {
+      // The dome is a computer's only (its row is hidden on a phone): the search can still name it.
+      toast('The planetarium dome needs a computer: it opens a second window for the projector.', 5000);
+      return;
+    }
     if (isPhone() && inspector.isOpen) select(null); // one sheet at a time on a phone
     sidebar.open(name);
   },

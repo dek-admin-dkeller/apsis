@@ -79,6 +79,12 @@ The app's About links here.
 
 ### Fixed
 
+- **"Go to Mars" goes to Mars.** The search gave the lift for "go to" or "fly to" only to cities
+  on the Earth, so "go to mars" offered Marseille and left the planet out, and "go to jupiter"
+  offered a satellite called JUPITER 3. Worlds and spacecraft beyond Earth orbit get the same lift now.
+- **The search finds Launch windows and the Planetarium dome.** "launch window" found the Wind
+  spacecraft and "launch windows" found nothing; "dome" found Go home and Rome. Both tools now
+  have rows of their own (on a phone, where there is no dome, the dome's row says it needs a computer).
 - **No more blurred band across the top and beside the time capsule** (Chrome, on Windows and on
   a Mac). The site blurred the wide, invisible strips that hold the capsules instead of the
   capsules themselves: the rules that switch the blur off were written twice, with and without

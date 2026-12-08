@@ -119,6 +119,9 @@ export function installCommands(app: App): void {
     section('growth', 'growth by year,growth,by year,history,since 1957', 'Open growth by year');
     section('designer', 'design a satellite,designer,design,my own satellite', 'Open the satellite designer');
     section('monitor', 'close approaches,close approach panel,conjunctions,open the monitor', 'Open the close-approach monitor');
+    // "launch window" must find the tool, not the Wind spacecraft (a misspelling of "window").
+    section('windows', 'launch windows,launch window,windows,window,cola,collision avoidance,launch collision avoidance,lift off times', 'Open launch windows: lift-off times that keep clear of what is in orbit');
+    section('dome', 'planetarium dome,planetarium,dome,fulldome,domemaster,fisheye', 'Open the planetarium dome');
     section('watchlist', 'watchlist,watch list,starred,favourites,favorites', 'Open the watchlist');
     section('appearance', 'colours,colors,colour by,color by,appearance,marker size', 'Open the color and marker settings');
 

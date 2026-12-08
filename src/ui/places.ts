@@ -48,6 +48,7 @@ import { modelThumbnail } from '../render/satModels.ts';
 import { $, fmt, fmtInt, fmtKm, fmtKmS, fmtPerHour, getUnits, lengthUnit, lengthValue } from './dom.ts';
 import { clockStamp, duration } from './inspector.ts';
 import { PlaceWatch } from './placeWatch.ts';
+import { normalize, withoutVerb } from './searchMatch.ts';
 
 export interface PlacesHost {
   kit: SceneKit;
@@ -1648,10 +1649,18 @@ export class Places {
     const local = (centre: BodyId | null): boolean => at !== null && centre !== null && (centre === at || BODIES[centre].parent === at || BODIES[at].parent === centre);
     const here = at ? `At ${BODIES[at].name}` : '';
     const lift = (score: number, isLocal: boolean): number => (isLocal ? Math.min(1, score + 0.12) : score);
-    const system = this.host.match(query, 'solar system', 'planets', 'the solar system', 'map of the solar system');
+    // "go to mars", "fly to jupiter": score the name without the verb, and give a world or a craft
+    // the same lift for a verb of travel that the cities get (features/commands.ts). Without it
+    // "go to mars" found Marseille (its "mars" with the lift) and left the planet out of the list.
+    const { bare, going } = withoutVerb(normalize(query));
+    const match = (...texts: string[]): number => {
+      const score = Math.max(this.host.match(query, ...texts), bare ? this.host.match(bare, ...texts) : 0);
+      return score > 0 && going ? Math.min(1, score + 0.1) : score;
+    };
+    const system = match('solar system', 'planets', 'the solar system', 'map of the solar system');
     if (system > 0) hits.push({ title: 'The solar system', note: 'Every planet, where it is now', group: 'Beyond Earth orbit', score: system, run: () => void this.travel({ kind: 'map', focus: null }) });
     for (const body of BODY_LIST) {
-      const score = this.host.match(query, body.name, ...(body.id === 'moon' ? ['the moon', 'luna'] : body.id === 'sun' ? ['the sun'] : body.id === 'earth' ? ['the earth', 'home planet'] : []));
+      const score = match(body.name, ...(body.id === 'moon' ? ['the moon', 'luna'] : body.id === 'sun' ? ['the sun'] : body.id === 'earth' ? ['the earth', 'home planet'] : []));
       // The Earth is a world like the others: from anywhere else, its row goes there (in the
       // tracker the Earth's own views, "View the whole Earth", answer instead).
       if (score <= 0 || (body.id === 'earth' && this.spot === 'tracker')) continue;
@@ -1659,7 +1668,7 @@ export class Places {
       hits.push({ title: body.name, note: kindText(body), group: near ? here : 'Beyond Earth orbit', score: lift(score, near), run: () => this.goBody(body.id) });
     }
     for (const craft of this.crafts) {
-      const score = this.host.match(query, craft.name, craft.short, ...craft.aliases);
+      const score = match(craft.name, craft.short, ...craft.aliases);
       const near = local(craft.centre);
       if (score > 0) hits.push({ title: craft.name, note: craft.role, group: near ? here : 'Beyond Earth orbit', score: lift(score, near), run: () => this.showCraft(craft) });
     }
