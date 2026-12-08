@@ -88,7 +88,7 @@ const fragmentShader = /* glsl */ `
     float x = c + d * (0.35 + 1.3 * c * (1.0 - c)) - 0.04;
     // Edges thin out over a kilometre or two (a couple of pixels from the Station) rather than
     // ending like paper, but no softer: soft edges read as a blurred picture; thick cloud is opaque.
-    float edge = 0.035 + 0.25 * fp / 40.0;
+    float edge = 0.05 + 0.25 * fp / 40.0;
     float solid = smoothstep(0.5 - edge, 0.5 + edge * 1.6, x);
     float veil = c * c * 0.30;                     // thin high cloud, everywhere there is some cover
     return vec2(max(solid, veil), clamp((x - 0.5) * 2.0, 0.0, 1.0));
@@ -171,7 +171,19 @@ const fragmentShader = /* glsl */ `
       lumps += (here - 0.5) * 0.22 * (1.0 - smoothstep(1.0, 3.0, fp));
     }
     float shade = 0.80 + 0.22 * cloud.y - 0.18 * clamp(shadow - cloud.x, 0.0, 1.0) + lumps;
-    vec3 top = vec3(0.97, 0.98, 1.0) * shade * (0.03 + 1.02 * max(muS + 0.03, 0.0)) * sunAtTops + vec3(0.003, 0.0035, 0.005);
+    // Cloud tops scatter light out of their depth, not only off a surface: under a low Sun they stay
+    // brighter than a flat field would (a gentler curve than the cosine).
+    vec3 top = vec3(0.97, 0.98, 1.0) * shade * (0.04 + 1.01 * pow(max(muS + 0.03, 0.0), 0.75)) * sunAtTops + vec3(0.003, 0.0035, 0.005);
+
+    // ---- White balance, as a camera on the Station sets it: for the sunlight where the Station is.
+    // Without it every cloud under an afternoon Sun was tan and the air's blue a murky teal. It is
+    // set no further than for a Sun 17° up, so the reds of the terminator stay red.
+    float muEye = dot(normalize(uEyeE), uSunE);
+    vec3 eyeSun = exp(-TAU_AIR * 0.55 * airMass(max(muEye, 0.3) + 0.025));
+    vec3 balance = dot(eyeSun, vec3(0.2126, 0.7152, 0.0722)) / eyeSun;
+    top *= balance;
+    air *= balance;
+    airAbove *= balance;
 
     // ---- Put together over the ground (premultiplied): rgb is added, (1 − alpha) of the ground stays.
     float throughGround = dot(T, vec3(0.3, 0.45, 0.25));   // one number for the ground's dimming

@@ -283,6 +283,12 @@ another: the grid figure and the benchmark table):
   (`--accent`) is the ONLY colour and marks state only: the ruler's stop marks, the live dot, the
   focus ring (and About's current section). No cards, no glows; a control under the pointer
   grows a little. Sentence case, no numbered markers, no arrows on buttons.
+- **The journey's scroll motion** (end of `landing.css`, 7 Dec 2026): each `.ld-shot img` scales
+  1.16 → 1 as its stop comes up (a camera pulling back) and `.ld-dist` rises a little slower than
+  the page. Scroll-driven CSS only (`animation-timeline`, inside `@supports` and
+  `prefers-reduced-motion: no-preference`), transform only, no script. The picture's timeline is
+  NAMED on its frame (`view-timeline: --ld-shot`): `.ld-shot` has `overflow: hidden`, which makes
+  it a scroll container, and a plain `view()` on the img measured that box and never moved.
 - **The journey** (`#ld-journey`): six `section.ld-stop`, each a full-width picture of the tracker
   (`figure.ld-shot`: a `<picture>` whose `<source media="(max-width: 760px)">` is the phone's own
   crop) with its distance set large (`.ld-dist`) and the stop's words under it: 5.14 km

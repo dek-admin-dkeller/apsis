@@ -35,6 +35,24 @@ The app's About links here.
 
 ### Changed
 
+- **The Earth from a ride-along is clearer.**
+  - **By day:** the open sea is a deep, clear blue (it was nearly black, and the air over it a
+    murky teal), and the clouds are white. They had come out tan under an afternoon Sun, because
+    the picture is now white-balanced for the sunlight where the craft is, as a camera on the
+    Station would be. Clouds stay brighter under a low Sun and have slightly softer edges; the
+    reds of sunrise and sunset at the terminator stay.
+  - **By night:** the ground is dark, as from the Station: the land a faint grey-blue shape (its
+    daytime colors showed as a muddy brown) and the cities' lights the brightest thing, as
+    points rather than smudges.
+  - **No line down the middle:** the craft's own orbit and ground track run straight under the
+    eye, and were drawn as one bright line from the horizon down the view. They are left out
+    while riding along.
+- **The flight deck has no gap** between the glare shield under the windscreen and the
+  instrument panel (the outside showed through a 6 cm slot).
+- **The home page's journey moves as you scroll:** each stop's picture starts a little close and
+  settles to its frame as it comes up the page, like a camera pulling back, and its distance
+  rides up over it a little more slowly than the page. It is done by the browser itself (no
+  script), and is left out for anyone who asks their system for less motion.
 - **Color the dots by** (Explore, Look) is now a list: one row for each choice, each with a
   short strip of its own colors (bands for kinds, a smooth ramp for a scale), the chosen one
   lit. It replaces the grid of buttons, where Data age sat alone on the last row. The

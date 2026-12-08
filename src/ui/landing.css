@@ -420,3 +420,29 @@ body.home-open :is(#hud, #tooltip, #reticle, #range-tag) { opacity: 0 !important
 @media (prefers-reduced-motion: reduce) {
   html #landing, #landing *, #landing *::before, #landing *::after { transition: none !important; }
 }
+
+/* ---- The journey's one motion: the camera pulling back. ----
+   As a stop's picture comes up the page it starts a little close and settles to its frame, the
+   trip outwards made felt, and its distance rides up over it a little more slowly than the page.
+   Scroll-driven CSS (animation-timeline: view()), so the browser runs it on the compositor with
+   no script and no layout: transform only. A browser without it, or anyone who asks for less
+   motion, sees the page as it was. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* The timeline is the frame's, named: the frame clips its picture (overflow: hidden), which
+       makes it a scroll box of its own, and a plain view() on the picture measured that box. */
+    .ld-shot { view-timeline: --ld-shot block; }
+    .ld-shot img {
+      animation: ld-pull-back linear both;
+      animation-timeline: --ld-shot;
+      animation-range: entry 0% cover 50%;
+    }
+    .ld-dist {
+      animation: ld-dist-rise linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+  }
+}
+@keyframes ld-pull-back { from { transform: scale(1.16); } to { transform: scale(1); } }
+@keyframes ld-dist-rise { from { transform: translateY(56px); } to { transform: translateY(-28px); } }

@@ -2730,8 +2730,11 @@ function updateSelection(realSeconds: number): void {
   const s = store.settings;
   const passDrawn = s.skyPaths && fp.mode === 'ground';
   const inCabin = cabinView.active;
-  orbit.enabled = s.orbitPath && !passDrawn && !inCabin;
-  track.trackOn = s.groundTrack && !inCabin;
+  // Riding along, the craft's own orbit and its ground track run straight under the eye: each
+  // was drawn as one line from the horizon down the middle of the view (seen in the open view, 7 Dec).
+  const ridingSelf = fp.mode === 'satellite' && !!fp.rideFrame;
+  orbit.enabled = s.orbitPath && !passDrawn && !inCabin && !ridingSelf;
+  track.trackOn = s.groundTrack && !inCabin && !ridingSelf;
   track.footprintOn = s.footprint && !inCabin;
   track.nadirOn = !passDrawn;
   orbit.update(clock.time, realSeconds);

@@ -233,9 +233,11 @@ export function buildFlightDeck(): CabinSpec {
     const ga = toward(a, 0.24), gb = toward(b, 0.24);
     parts.add('dark', quad(at(a, SILL), at(b, SILL), at(gb, SILL), at(ga, SILL), 2)); // the shield's top
     parts.add('dark', quad(at(ga, SILL), at(gb, SILL), at(gb, SILL - 0.07), at(ga, SILL - 0.07), 2)); // its lip
-    const pa = toward(a, 0.30), pb = toward(b, 0.30);
+    // the panel's top tucks just behind the lip (it began 6 cm further back once, and the
+    // outside showed through the slot between them)
+    const pa = toward(a, 0.245), pb = toward(b, 0.245);
     const fa = toward(a, 0.36), fb = toward(b, 0.36);
-    parts.add('panel', quad(at(pa, SILL - 0.07), at(pb, SILL - 0.07), at(fb, FLOOR + 0.15), at(fa, FLOOR + 0.15), 1));
+    parts.add('panel', quad(at(pa, SILL - 0.06), at(pb, SILL - 0.06), at(fb, FLOOR + 0.15), at(fa, FLOOR + 0.15), 1));
     parts.add('dark', quad(at(fa, FLOOR + 0.15), at(fb, FLOOR + 0.15), at(fb, FLOOR), at(fa, FLOOR), 2));
     // the glass displays across the middle four panels
     if (k >= 1 && k <= 4) {
@@ -243,7 +245,7 @@ export function buildFlightDeck(): CabinSpec {
       if (n.dot(at(pa, 0)) > 0) n.negate();
       const along = at(pb, 0).sub(at(pa, 0)).normalize();
       const count = k === 1 || k === 4 ? 1 : 2;
-      const face = [at(fa, FLOOR + 0.15), at(fb, FLOOR + 0.15), at(pb, SILL - 0.07), at(pa, SILL - 0.07)];
+      const face = [at(fa, FLOOR + 0.15), at(fb, FLOOR + 0.15), at(pb, SILL - 0.06), at(pa, SILL - 0.06)];
       for (let i = 0; i < count; i++) {
         const s = count === 1 ? 0.5 : 0.28 + i * 0.44;
         const centre = bilinear(face, s, 0.76).addScaledVector(n, 0.012);

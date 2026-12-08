@@ -320,8 +320,11 @@ const fragmentShader = /* glsl */ `
   }
   // The Sun mirrored by the sea (Cox and Munk's wave slopes: a wide, bright patch, tighter where
   // the wind drops), on whatever the picture shows as water: dark, and clearly bluer than red.
+  float orbitWater(vec3 ground) {
+    return smoothstep(1.3, 2.2, ground.b / max(ground.r, 0.003)) * smoothstep(0.9, 1.15, ground.b / max(ground.g, 0.003)) * (1.0 - smoothstep(0.12, 0.3, ground.b));
+  }
   vec3 orbitGlint(vec3 ground, vec3 N) {
-    float water = smoothstep(1.3, 2.2, ground.b / max(ground.r, 0.003)) * smoothstep(0.9, 1.15, ground.b / max(ground.g, 0.003)) * (1.0 - smoothstep(0.12, 0.3, ground.b));
+    float water = orbitWater(ground);
     if (water < 0.01) return vec3(0.0);
     vec3 V = normalize(uEyeE - N * 6.371);
     vec3 H = normalize(uSun + V);
@@ -362,6 +365,9 @@ const fragmentShader = /* glsl */ `
     float sun = dot(N, uSun);
     float day = smoothstep(-0.10, 0.20, sun);          // same day / night edge as the globe
     vec3 ground = texture2D(uMap, vUv).rgb;
+    // From the Station the open sea is a deep, clear blue; the photographs' sea is nearly black
+    // (and the air's blue over it read as a murky teal). Riding along, the water is lifted to it.
+    if (uOrbit > 0.0) ground += vec3(0.007, 0.022, 0.058) * orbitWater(ground) * uOrbit;
     vec3 lit = ground * (0.05 + 1.1 * max(sun, 0.0));  // same daylight as the globe
     if (uOrbit > 0.0 && sun > 0.0) {
       // max() keeps the other operand when one is NaN (D3D and Metal alike): the glint's maths
@@ -372,6 +378,10 @@ const fragmentShader = /* glsl */ `
     // Night: far away, exactly the globe's faint tone; near the ground, bright moonlight.
     vec3 moonlight = mix(vec3(0.030, 0.038, 0.060), vec3(0.105, 0.135, 0.205), uClose);
     vec3 night = ground * moonlight + vec3(0.0022, 0.0030, 0.0055);
+    // Riding along, the night side is dark, as from the Station: the land only a faint grey-blue
+    // shape (its daytime colours read as a muddy brown under the night exposure), the cities'
+    // lights the brightest thing on it.
+    night = mix(night, vec3(dot(ground, vec3(0.3, 0.5, 0.2))) * vec3(0.016, 0.021, 0.032) + vec3(0.0010, 0.0014, 0.0026), uOrbit);
 
     // City lights, looked up in the globe's whole-Earth picture by latitude and longitude.
     // (Tiles stop short of the poles, so N.x and N.z are never both zero here.)
@@ -393,7 +403,8 @@ const fragmentShader = /* glsl */ `
       if (uOrbit > 0.0) {
         float dense = smoothstep(0.05, 0.6, brightness);
         float points = smoothstep(0.78 - 0.38 * dense, 0.92 - 0.22 * dense, orbitNoise(N * 6000.0)) * (0.6 + 0.8 * orbitNoise(N * 1500.0));
-        lights *= mix(1.0, 0.12 + 0.2 * dense + 2.2 * points, uOrbit);
+        // (the glow under the points kept low: from the Station a city is its lights, not a smudge)
+        lights *= mix(1.0, 0.05 + 0.12 * dense + 2.6 * points, uOrbit);
       }
     }
 

@@ -317,6 +317,32 @@ To try at the dome: that a second laptop typing the same code takes the dome ove
 whether four seconds is the right length for "a long way" (it is one number,
 `LONG_WAY_S`); how the cut feels after a big drag.
 
+### Changed on 7 Dec, the evening before the next session at the dome
+
+- **The Earth from a ride-along** (open, Cupola, flight deck) is clearer. By day the sea is a deep
+  blue and the clouds white, white-balanced for the sunlight where the craft is. By night the
+  ground is dark and the cities are points of light. The craft's own orbit line and ground track
+  are no longer drawn as a line down the middle of the open view.
+- **The flight deck's** slot between the glare shield and the instrument panel is closed.
+- A pass over the dome with the dome picture in one window, riding in each cabin: no errors.
+  Frame rates could not be measured on the development machine that evening (its window was not
+  on screen), so the frame rate is the thing to read at the dome (below).
+
+**On the day, at the dome computer (Renderbox):**
+1. Use an up-to-date Chrome or Edge, with hardware acceleration on (Settings, System). Open the
+   site with `#display` there; it shows a five-character code. Type it on the operator's
+   computer (Tools, Planetarium dome, Setup).
+2. Make the dome display full screen (double-click it, or F11). The operator's link line then
+   says what it draws: aim for "the dome 2,160 pixels across" or more and about 60 frames a
+   second. Fewer pixels means the window is not full screen or the desktop is smaller than 4K.
+3. Leave **Keep it smooth** on unless the line shows a steady frame rate at full detail; off
+   draws full sharpness whatever the speed.
+4. Before the audience comes in: ride along with the Space Station in each cabin, fly to Mars
+   and back (the long way is cut through black), and try Freeze and Cut. **Reload the dome**
+   restarts the dome computer's page from the operator's seat if anything looks wrong.
+5. If the link will not open on their network, the fallback is the first session's: open Apsis on
+   Renderbox itself and drive it there.
+
 ## What Apsis could do on a dome
 
 Roughly in order of value for HPU, and of effort.
