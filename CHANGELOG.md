@@ -79,6 +79,13 @@ The app's About links here.
 
 ### Fixed
 
+- **The solar system was blank** (10 Dec 2026): no stars, no Milky Way, no planets. JPL Horizons
+  has answered zeros for Parker Solar Probe's position since 22 November, the download turned
+  that into an orbit of empty numbers, and one position that is not a number made the whole
+  picture's depth range meaningless. The app now leaves out a craft whose orbit cannot be used
+  (and the depth range ignores any such position); the download carries Parker's orbit forward
+  from its last real position, keeps a craft's previous orbit when Horizons cannot give a new one,
+  and never writes an orbit that is not numbers.
 - **No more blurred band across the top and beside the time capsule** (Chrome, on Windows and on
   a Mac). The site blurred the wide, invisible strips that hold the capsules instead of the
   capsules themselves: the rules that switch the blur off were written twice, with and without

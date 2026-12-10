@@ -41,10 +41,39 @@ async function read(fresh: boolean): Promise<DeepData | null> {
     data.moons ??= {};
     data.flybys ??= [];
     data.fireballs ??= [];
+    // A craft whose motion is not a set of real numbers is left out: one NaN in a position
+    // reaches the solar system's depth range and its floating origin, and the whole picture
+    // went blank (Dec 2026: Horizons answered zeros for Parker Solar Probe, which became an
+    // orbit with null elements in the published file).
+    const usable = data.craft.filter((craft) => usableMotion(craft.motion));
+    if (usable.length < data.craft.length) {
+      const left = data.craft.filter((craft) => !usable.includes(craft)).map((craft) => craft.id ?? '?');
+      console.warn(`deep.json: left out ${left.join(', ')} (no usable position in this copy of the file)`);
+      data.craft = usable;
+    }
     return data;
   } catch {
     return null;
   }
+}
+
+const real = (...values: unknown[]): boolean => values.every((v) => typeof v === 'number' && Number.isFinite(v));
+
+/** Is this a motion the maths below can turn into finite positions? */
+export function usableMotion(motion: Motion | null | undefined): boolean {
+  if (!motion) return false;
+  if (motion.type === 'elements') {
+    const rates = motion.rates;
+    return real(motion.epochMs, motion.aKm, motion.e, motion.incl, motion.node, motion.peri, motion.m0)
+      && motion.aKm !== 0 && motion.e >= 0 && (motion.e < 1) === (motion.aKm > 0)
+      && (!rates || (real(rates.node, rates.peri, rates.m) && Array.isArray(rates.axis) && rates.axis.length === 3 && real(...rates.axis)));
+  }
+  if (motion.type === 'surface') return real(motion.latDeg, motion.lonDeg);
+  if (motion.type === 'samples') {
+    return real(motion.t0Ms, motion.stepMs) && motion.stepMs > 0 && Array.isArray(motion.xyz)
+      && motion.xyz.length >= 3 && motion.xyz.length % 3 === 0 && motion.xyz.every((v) => Number.isFinite(v));
+  }
+  return false;
 }
 
 /**

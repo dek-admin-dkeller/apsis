@@ -32,7 +32,8 @@
 //   --facts      no network at all: rewrite each craft's name, dates, mass and text from
 //                deep-craft.mjs, keeping every position as downloaded
 // Nothing here is fatal: a craft that
-// cannot be placed is skipped with a line in the log, a list that cannot be read is carried
+// cannot be placed keeps the orbit the file already had for it (or is skipped, with a line in
+// the log, if it had none), a list that cannot be read is carried
 // over from the file already on disk, and if no craft at all could be placed the old file is
 // left untouched. The exit code is always 0, so an outage can never break a deploy.
 
@@ -88,6 +89,39 @@ async function vectorsWithin(target, centre, times) {
 }
 
 const run = vectorRun;
+
+/**
+ * Horizons answers ZEROS, not an error, for moments a trajectory file does not cover: since late
+ * Nov 2026 every position of Parker Solar Probe after its file's end is 0, 0, 0. Such a state
+ * turned into an orbit of nulls in the published file, and the app's solar system went blank.
+ */
+const empty = (state) => Math.hypot(...state.pos) === 0 || Math.hypot(...state.vel) === 0;
+
+/**
+ * The states asked for, less any Horizons answered with zeros. If the first one (the epoch) is
+ * empty, the craft's last real state in the 90 days before it is used instead, and its orbit is
+ * carried forward from then: right for a craft coasting round the Sun, which is when this
+ * happens (a file of predictions that has run out); the log says so.
+ */
+async function knownStates(row, centre, later, epoch) {
+  const states = (await vectorsWithin(row.horizons, CODE[centre], later)).filter((state) => !empty(state));
+  if (states.length > 0 && Math.abs(states[0].tMs - epoch) < 1000) return { states, at: epoch };
+  const past = (await run(row.horizons, CODE[centre], epoch - 90 * DAY, epoch, 1440)).filter((state) => !empty(state));
+  if (past.length === 0) throw new Error('Horizons gives only zeros for it, today and for the last 90 days');
+  const last = past[past.length - 1];
+  console.log(`    ${row.id}: Horizons has no position after ${new Date(last.tMs).toISOString().slice(0, 10)}; its orbit from then is carried forward`);
+  return { states: [last], at: last.tMs };
+}
+
+/** Is a stored motion one the app can turn into positions? (The app checks the same: src/space/deep.ts, usableMotion.) */
+function usable(motion) {
+  if (!motion) return false;
+  const real = (...values) => values.every((v) => typeof v === 'number' && Number.isFinite(v));
+  if (motion.type === 'elements') return real(motion.epochMs, motion.aKm, motion.e, motion.incl, motion.node, motion.peri, motion.m0) && motion.aKm !== 0;
+  if (motion.type === 'surface') return real(motion.latDeg, motion.lonDeg);
+  if (motion.type === 'samples') return real(motion.t0Ms, motion.stepMs) && Array.isArray(motion.xyz) && motion.xyz.length >= 3 && real(...motion.xyz);
+  return false;
+}
 
 /**
  * Is a craft that is "round the Sun" in fact deep inside a planet's reach right now (a gravity
@@ -151,16 +185,16 @@ async function placeCraft(row, epoch, reference) {
 
   // An orbit about `centre` … unless a planet has hold of it at the moment.
   let centre = row.centre;
-  let states = await vectorsWithin(row.horizons, CODE[centre], later);
+  let { states, at } = await knownStates(row, centre, later, epoch);
   if (centre === 'sun') {
-    const holder = planetHolding(states[0].pos, epoch);
+    const holder = planetHolding(states[0].pos, at);
     if (holder) {
       console.log(`    ${row.id}: inside the reach of ${holder} today, so its orbit is given about ${holder}`);
       centre = holder;
-      states = await vectorsWithin(row.horizons, CODE[centre], later);
+      ({ states, at } = await knownStates(row, centre, later, epoch));
     }
   }
-  const el = stateToElements(states[0].pos, states[0].vel, BODIES[centre].gm, epoch);
+  const el = stateToElements(states[0].pos, states[0].vel, BODIES[centre].gm, at);
   const motion = tidy(el);
   // Round a planet or a moon the orbit itself turns: measure how fast (see measuredRates).
   const rates = centre !== 'sun' && el.e < 1 ? measuredRates(states, centre, el) : null;
@@ -233,7 +267,10 @@ function measuredRates(states, centre, el) {
 
 /** Elements with ten significant figures (a millimetre in an orbit round the Moon, 15 km at Voyager's distance). */
 function tidy(el) {
-  return { type: 'elements', epochMs: el.epochMs, aKm: sig(el.aKm), e: sig(el.e), incl: sig(el.incl), node: sig(el.node), peri: sig(el.peri), m0: sig(el.m0) };
+  const motion = { type: 'elements', epochMs: el.epochMs, aKm: sig(el.aKm), e: sig(el.e), incl: sig(el.incl), node: sig(el.node), peri: sig(el.peri), m0: sig(el.m0) };
+  // Never write an orbit that is not numbers (JSON turns NaN into null, and the app cannot draw it).
+  if (!usable(motion)) throw new Error('no usable orbit from the position Horizons gave');
+  return motion;
 }
 
 /** One craft as the file holds it: the table's facts (the optional ones only where the table has them), then where it is. */
@@ -246,7 +283,7 @@ function craftRecord(row, centre, motion) {
   return { ...record, motion };
 }
 
-async function allCraft(epoch, reference, have = new Map()) {
+async function allCraft(epoch, reference, have = new Map(), before = new Map()) {
   const craft = [];
   for (const row of CRAFT) {
     // --only-new: a craft the file already places keeps its position; only its facts are refreshed.
@@ -260,7 +297,12 @@ async function allCraft(epoch, reference, have = new Map()) {
       const how = motion.type === 'elements' ? `orbit about ${centre} (e ${motion.e.toFixed(3)}${motion.rates ? ', measured rates' : ''})` : motion.type === 'samples' ? `${motion.xyz.length / 3} positions about ${centre}` : `on ${centre} at ${motion.latDeg}°, ${motion.lonDeg}°`;
       console.log(`  ${row.id}: ${how}`);
     } catch (error) {
-      console.log(`  ${row.id}: skipped (${error.message})`);
+      // Keep what the file already had for it, if that is usable: better a few days old than gone.
+      const old = before.get(row.id);
+      if (old && usable(old.motion)) {
+        craft.push(craftRecord(row, old.centre, old.motion));
+        console.log(`  ${row.id}: kept the orbit from the previous download (${error.message})`);
+      } else console.log(`  ${row.id}: skipped (${error.message})`);
     }
   }
   return craft;
@@ -390,7 +432,7 @@ async function main() {
     // No network: the same positions, with whatever deep-craft.mjs now says about each craft.
     if (!previous) return console.error('  there is no deep.json to rewrite');
     const rows = new Map(CRAFT.map((row) => [row.id, row]));
-    const craft = previous.craft.filter((c) => rows.has(c.id)).map((c) => craftRecord(rows.get(c.id), c.centre, c.motion));
+    const craft = previous.craft.filter((c) => rows.has(c.id) && usable(c.motion)).map((c) => craftRecord(rows.get(c.id), c.centre, c.motion));
     await writeFile(OUT, JSON.stringify({ ...previous, craft }));
     console.log(`  rewrote the facts of ${craft.length} spacecraft from deep-craft.mjs; positions untouched (${previous.fetchedAt})`);
     return;
@@ -425,7 +467,7 @@ async function main() {
   const epoch = Math.floor(Date.now() / 60000) * 60000;
   const reference = { craft: {}, moons: {} };
 
-  const craft = await allCraft(epoch, reference.craft);
+  const craft = await allCraft(epoch, reference.craft, new Map(), new Map((previous?.craft ?? []).map((c) => [c.id, c])));
   const placed = craft.filter((c) => c.motion.type !== 'surface').length;
   if (placed === 0) {
     console.error('  Horizons placed no spacecraft at all — keeping the existing file untouched');

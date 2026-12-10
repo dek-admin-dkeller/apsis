@@ -934,7 +934,12 @@ craftPosition(craft, t) → km about craft.centre      bodyPosition / bodyRelati
   browser propagates with (`stateToElements`), so the round trip is exact at the epoch. A
   craft "round the Sun" that is inside a planet's sphere of influence at that moment (a
   gravity assist, an arrival) is given about that planet instead. A craft Horizons cannot
-  place is skipped with a log line; the script never fails a build.
+  place keeps the orbit the previous file had for it (or is skipped) with a log line; the script
+  never fails a build. **Horizons answers ZEROS, not an error, past the end of some trajectory
+  files** (Parker Solar Probe since 22 Nov 2026): `knownStates` drops such states and carries the
+  orbit forward from the last real one in the 90 days before; `tidy` refuses to write an orbit that
+  is not numbers. The app checks too (`usableMotion` in `space/deep.ts` leaves out such a craft;
+  `tuneDepth` skips a position that is not a number): one NaN blanked the whole solar system.
 - `imagery.ts`: one map per visitable body (2:1, longitude 0 in the middle, east right) in
   `public/textures/space/`, each with a 256 px `<name>_s.jpg` beside it for the solar-system
   view, made by `scripts/build-space-maps.py` (run by hand; Pillow), plus NASA Trek tile

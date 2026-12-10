@@ -2020,6 +2020,9 @@ export class SpaceView {
     for (const item of this.items) {
       if (!item.shown) continue;
       const distance = eye.distanceTo(item.pos), reach = item.radius * item.reach;
+      // One position that is not a number would make the whole range NaN and blank the picture,
+      // stars and all (Dec 2026, a craft with an empty orbit in deep.json): leave it out.
+      if (!Number.isFinite(distance + reach)) continue;
       clear = Math.min(clear, distance - reach);
       far = Math.max(far, distance + reach);
     }
