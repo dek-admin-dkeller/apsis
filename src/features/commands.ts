@@ -90,6 +90,15 @@ export function installCommands(app: App): void {
     opens('howto', 'how it works,how does it work,walkthrough,hashing,explain', 'Open How it works, the walkthrough of the hashing');
     opens('keys', 'shortcuts,keyboard shortcuts,keys,controls,help', 'Show the controls and keyboard shortcuts');
     opens('share', 'share,share link,link,qr code', 'Share this view as a link or a QR code');
+    // The rows of Tools and Help that are buttons, by the names the menus give them.
+    opens('picture', 'save a picture,save picture,picture,screenshot,screen shot,snapshot,take a picture', 'Save a picture of the view as it is now');
+    opens('contacts', 'contact timeline,contacts,contact,station contacts,ground station contacts', 'Open the contact timeline: when your ground stations can see your starred objects');
+    opens('catalogue', 'spacecraft catalogue,spacecraft catalog,catalogue,catalog,model catalogue,model catalog,every model,all models,spacecraft models,gallery', 'Open the spacecraft catalogue: every 3D model');
+    opens('tour', 'take the tour,tour,guided tour,welcome tour,introduction', 'Take the tour: a short guided look around');
+    opens('about', 'about and credits,about,credits,about apsis,data sources,sources,licences,licenses,version', 'Open About and credits');
+    opens('homepage', 'home page,homepage,landing page,front page,start page', 'Open the home page');
+    onOff('record', 'record a video,record video,record,video,recording,screen recording,film',
+      'Start recording a video of the view', 'Stop recording', () => 'Record a video of the view, or stop the recording');
 
     const view = (which: ViewName, phrases: string, text: string): void => add('View', phrases, false, () => ({ text, run: () => app.view(which) }));
     view('home', 'home,reset,reset view', 'Go home: the whole Earth, the present, everything closed');
@@ -111,6 +120,10 @@ export function installCommands(app: App): void {
     const section = (name: SectionName, phrases: string, text: string): void => add('Panel', phrases, false, () => ({ text, run: () => app.openSection(name) }));
     section('tonight', 'visible tonight,tonight,bright passes,passes tonight,what can i see', 'Show the bright passes visible tonight');
     section('launches', 'launches,upcoming launches,next launch,rocket launches,launch schedule', 'Show the upcoming launches');
+    section('showers', 'meteor showers,meteor shower,showers,meteors,shooting stars', 'Show the meteor showers, active and next');
+    section('fireballs', 'fireballs,fireball,bolides,bolide', 'Show the recent fireballs');
+    section('flybys', 'asteroid fly bys,asteroid flybys,fly bys,flybys,flyby,asteroids,near earth asteroids', 'Show the asteroid fly-bys, soonest first');
+    section('dsn', 'deep space network,dsn,dsn now,deep space dishes,dishes', 'Show the Deep Space Network: which spacecraft are in contact now');
     section('changes', 'orbit changes,changes,manoeuvres,maneuvers,what changed', 'Show which orbits have changed since the last update');
     section('newest', 'newest in orbit,newest,latest launches,new objects,recent launches', 'Show the newest objects in orbit');
     section('trains', 'satellite trains,trains,starlink train', 'Show the satellite trains');
@@ -119,6 +132,9 @@ export function installCommands(app: App): void {
     section('growth', 'growth by year,growth,by year,history,since 1957', 'Open growth by year');
     section('designer', 'design a satellite,designer,design,my own satellite', 'Open the satellite designer');
     section('monitor', 'close approaches,close approach panel,conjunctions,open the monitor', 'Open the close-approach monitor');
+    // "launch window" must find the tool, not the Wind spacecraft (a misspelling of "window").
+    section('windows', 'launch windows,launch window,windows,window,cola,collision avoidance,launch collision avoidance,lift off times', 'Open launch windows: lift-off times that keep clear of what is in orbit');
+    section('dome', 'planetarium dome,planetarium,dome,fulldome,domemaster,fisheye', 'Open the planetarium dome');
     section('watchlist', 'watchlist,watch list,starred,favourites,favorites', 'Open the watchlist');
     section('appearance', 'colours,colors,colour by,color by,appearance,marker size', 'Open the color and marker settings');
 

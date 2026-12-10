@@ -3237,6 +3237,13 @@ const app: App = {
   goEarth: () => (places.elsewhere ? places.visit('earth') : Promise.resolve()),
   focusSearch: (text) => search.focus(text),
   flyToGround: (latDeg, lonDeg, altitudeKm = 2500, look) => {
+    // A place on the Earth chosen while at another world or on the solar system ("go to paris"):
+    // back to the Earth first, then fly there. Flown at once, the tracker's camera moved out of
+    // sight and nothing happened on screen.
+    if (places.elsewhere) {
+      void places.visit('earth').then(() => app.flyToGround(latDeg, lonDeg, altitudeKm, look));
+      return;
+    }
     if (fp.mode !== 'off') fp.exit();
     closeEncounter(true);
     if (selected) select(null);
@@ -3305,11 +3312,28 @@ const app: App = {
     else if (what === 'howto') flip(howto.isOpen, () => (howto.isOpen ? howto.close() : howto.open()));
     else if (what === 'keys') flip(!keysOverlay.classList.contains('is-hidden'), () => setKeys(keysOverlay.classList.contains('is-hidden')));
     else if (what === 'share') openShare();
+    else if ((what === 'picture' || what === 'record') && isPhone()) {
+      toast('Saving a picture and recording a video are on a computer.', 4000); // their rows are hidden on a phone
+    } else if (what === 'record') flip(cinema.isRecording, () => $('record').click());
+    else {
+      // A row that IS its button: press it, so a search does exactly what the menu does (an
+      // Earth-only row, the contact timeline, goes to the Earth first: Sidebar listens for that).
+      const ROW: Partial<Record<typeof what, string>> = {
+        picture: 'shot', contacts: 'contacts-open', catalogue: 'gallery-open', tour: 'tour-start', about: 'about-open', homepage: 'landing-open',
+      };
+      const id = ROW[what];
+      if (id) $(id).click();
+    }
   },
   openSection: (name) => {
     if (isPhone() && name === 'tonight') {
       // On a phone that list belongs to the full-screen sky view, where you can hold the phone up to it.
       toast('Tonight’s passes are in the sky view: open Sky from the place button above the tab bar, then tap the eye beside the cross.', 6000);
+      return;
+    }
+    if (isPhone() && name === 'dome') {
+      // The dome is a computer's only (its row is hidden on a phone): the search can still name it.
+      toast('The planetarium dome needs a computer: it opens a second window for the projector.', 5000);
       return;
     }
     if (isPhone() && inspector.isOpen) select(null); // one sheet at a time on a phone

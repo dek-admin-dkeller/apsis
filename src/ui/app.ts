@@ -43,7 +43,9 @@ export interface FrameInfo {
 }
 
 /** Things that can be switched on or off (or just opened) by name. */
-export type Toggle = 'monitor' | 'cells' | 'autopilot' | 'sky' | 'ride' | 'fullscreen' | 'howto' | 'keys' | 'share';
+export type Toggle = 'monitor' | 'cells' | 'autopilot' | 'sky' | 'ride' | 'fullscreen' | 'howto' | 'keys' | 'share'
+  // the menu rows that are buttons rather than sections (Tools and Help): toggle() presses the row itself
+  | 'picture' | 'record' | 'contacts' | 'catalogue' | 'tour' | 'about' | 'homepage';
 export type ViewName = 'home' | 'earth' | 'leo' | 'geo' | 'moon';
 /**
  * The menus of the sidebar, by the name on each one's button in the rail (`data-panel`). 'objects'
